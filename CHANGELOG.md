@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — 2026-12-04
+
+- Test only: the redaction test carried a token-shaped literal in
+  `test/store.test.mjs`, the kind of string secret scanners flag even when the
+  value is fabricated. The token is now assembled at runtime. No runtime change.
+
 ## 0.1.1 — 2026-12-04
 
 - Fix: the skill provider was registered through `ctx.skills`, which throws in

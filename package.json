@@ -1,6 +1,6 @@
 {
   "name": "dsh-self-improvement",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Self-improvement loop for the DSH agent: a Markdown learning store, four model-callable tools, local signal detection, a promotion ledger that needs human approval, and a panel to read and edit it all.",
   "type": "module",
   "main": "lib/index.js",

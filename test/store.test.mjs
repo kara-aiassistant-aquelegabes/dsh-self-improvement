@@ -112,15 +112,18 @@ A person wrote this by hand, with an extra field below.
 
 test('redact masks a secret before it reaches the file', () => {
   const dir = tempDir();
+  // Built at runtime so the repository carries no token-shaped literal, which
+  // secret scanners flag even when the value is obviously fabricated.
+  const fake = ['ghp', 'A'.repeat(8), 'B'.repeat(8)].join('_');
   const store = openStore({
     dir,
-    redact: (text) => text.replace(/ghp_[A-Za-z0-9]{16,}/g, '[redacted]'),
+    redact: (text) => text.replace(/gh[pousr]_[A-Za-z0-9_]{12,}/g, '[redacted]'),
   });
   store.ensure();
-  store.log({ ...base, details: 'Token ghp_abcdefghijklmnopqrstuvwx leaked into the log.' });
+  store.log({ ...base, details: `Token ${fake} leaked into the log.` });
   const text = read(dir, 'LEARNINGS.md');
   assert.match(text, /\[redacted\]/);
-  assert.doesNotMatch(text, /ghp_abcdefghijklmnopqrstuvwx/);
+  assert.doesNotMatch(text, new RegExp(fake));
 });
 
 test('the entry size limit refuses instead of truncating', () => {
