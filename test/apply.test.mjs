@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { apply } from '../lib/index.js';
+import { resetLiveConfig } from '../lib/live.js';
+
+function fakeContext() {
+  const handlers = new Map();
+  const tools = new Map();
+  const effects = [];
+  let route;
+  let provider;
+  const ctx = {
+    logger: () => ({ info() {}, warn() {}, error() {} }),
+    get: () => undefined,
+    on: (name, fn) => {
+      const list = handlers.get(name) ?? [];
+      list.push(fn);
+      handlers.set(name, list);
+      return () => {};
+    },
+    effect: (fn) => {
+      effects.push(fn);
+    },
+    webServer: {
+      register: (options) => {
+        route = options;
+        return () => {};
+      },
+    },
+    tools: { register: (tool) => tools.set(tool.name, tool) },
+    skills: {
+      registerProvider: (create) => {
+        provider = create({ signal: new AbortController().signal, invalidate() {} });
+        return () => {};
+      },
+    },
+  };
+  const emit = (name, ...args) => {
+    for (const fn of handlers.get(name) ?? []) fn(...args);
+  };
+  return { ctx, tools, effects, route: () => route, provider: () => provider, emit };
+}
+
+function mount(overrides = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-'));
+  const fake = fakeContext();
+  resetLiveConfig();
+  apply(fake.ctx, {
+    dataDir: dir,
+    exposeSkill: true,
+    capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 1, cooldownTurns: 1 },
+    ...overrides,
+  });
+  return { dir, ...fake };
+}
+
+test('apply registers four tools, the route and the skill provider', async () => {
+  const { tools, route, provider, dir } = mount();
+  assert.deepEqual([...tools.keys()].sort(), ['learning_log', 'learning_promote', 'learning_search', 'learning_update']);
+  assert.equal(route().path, '/self-improvement');
+  assert.equal(route().kind, 'prefix');
+  const skills = await provider().list();
+  assert.equal(skills.length, 1);
+  assert.equal(skills[0].name, 'learning-loop');
+  const loaded = await provider().get();
+  assert.match(loaded.content, /# Learning loop/);
+  assert.ok(fs.existsSync(path.join(dir, 'LEARNINGS.md')));
+});
+
+test('a correction steers once, and the session budget then stops it', () => {
+  const { emit } = mount();
+  const steered = [];
+  const agent = { session: { id: 's1' }, steer: (text) => steered.push(text) };
+  emit('session/event', { id: 's1' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'Não é isso, olha o exit code.' }] } });
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  assert.match(steered[0], /Learning signal/);
+  emit('agent/turn-stopping', { agent, turn: 2 });
+  assert.equal(steered.length, 1, 'maxPerSession must hold');
+});
+
+test('logging the entry cancels the nudge', () => {
+  const { emit } = mount({ capture: { enabled: true, nudge: true, maxPerTurn: 2, maxPerSession: 5, cooldownTurns: 1 } });
+  const steered = [];
+  const agent = { session: { id: 's2' }, steer: (text) => steered.push(text) };
+  emit('session/event', { id: 's2' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'that is wrong' }] } });
+  emit('session/event', { id: 's2' }, { type: 'tool/call', data: { callId: 'c1', name: 'learning_log' } });
+  emit('agent/turn-stopping', { agent, turn: 3 });
+  assert.equal(steered.length, 0);
+});
+
+test('a tool failure is a signal unless the tool is ignored', () => {
+  const { emit } = mount({ capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 5, cooldownTurns: 1, ignoreTools: ['read'] } });
+  const steered = [];
+  const agent = { session: { id: 's3' }, steer: (text) => steered.push(text) };
+  emit('session/event', { id: 's3' }, { type: 'tool/call', data: { callId: 'c1', name: 'read' } });
+  emit('session/event', { id: 's3' }, { type: 'tool/result', data: { message: { callId: 'c1', isError: true, content: [] } } });
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 0, 'an ignored tool must not nudge');
+  emit('session/event', { id: 's3' }, { type: 'tool/call', data: { callId: 'c2', name: 'bash' } });
+  emit('session/event', { id: 's3' }, { type: 'tool/result', data: { message: { callId: 'c2', isError: true, content: [] } } });
+  emit('agent/turn-stopping', { agent, turn: 2 });
+  assert.equal(steered.length, 1);
+});
+
+test('the nudge can be turned off and detection still works', () => {
+  const { emit } = mount({ capture: { enabled: true, nudge: false } });
+  const steered = [];
+  const agent = { session: { id: 's4' }, steer: (text) => steered.push(text) };
+  emit('session/event', { id: 's4' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'está errado' }] } });
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 0);
+});
+
+test('the route answers summary over a real server', async () => {
+  const { route, dir } = mount();
+  const http = await import('node:http');
+  const server = http.createServer(route().handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = server.address().port;
+    const res = await fetch(`http://127.0.0.1:${port}/self-improvement/summary`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.stats.dir, dir);
+  } finally {
+    server.close();
+  }
+});
