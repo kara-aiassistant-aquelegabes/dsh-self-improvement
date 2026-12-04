@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.6 — 2026-12-04
+
+- `/self-improvement/health` reports the `settings` namespace the Plugins page
+  would render: whether the service is there, which namespaces it lists, and
+  whether this plugin's entry carries a schema. A missing field and a missing
+  namespace look identical in the browser, and this tells them apart.
+- Note for whoever reads the UI: the form is not on the package page. The plugin
+  manager renders it in the detail of a component row (`RowDetail` receives
+  `form: formFor(rowId)`; `PackageDetail` receives none).
+
 ## 0.1.5 — 2026-12-04
 
 - Fix: no setting appeared on the Plugins page, not even `dataDir`. The harness
