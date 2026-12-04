@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.5 — 2026-12-04
+
+- Fix: no setting appeared on the Plugins page, not even `dataDir`. The harness
+  renders only fields whose schema is marked volatile (`volatileForm` in
+  `dsh-settings` returns nothing for a plain schema), and this bundle marked
+  none. `language`, every `capture` field and `panel.refreshSeconds` are now
+  `.volatile()`, which is exactly the set the plugin reads on each use. The
+  mount-time fields (`dataDir`, `exposeSkill`, `redact`, `limits`, `promotion`)
+  stay out of the form on purpose and are read from the profile patch.
+- Fix: a volatile field parses to a live reference read with `.get()`, not a
+  plain value. `liveConfig` now unwraps the whole configuration before returning
+  it, and caches the unwrapped value; before that, a cache hit handed references
+  back and `Number(ref)` produced `NaN`.
+- README: the configuration table says which fields the page renders and which
+  belong in the patch.
+- Tests: every live field is asserted volatile, a parsed configuration is
+  unwrapped before use, and the nudge budget proves the numbers arrive as numbers.
+
 ## 0.1.4 — 2026-12-04
 
 - Entries are written in English by default, like `AGENTS.md` and the skills. A

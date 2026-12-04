@@ -210,8 +210,14 @@ each file is preserved and ignored, which is the safe place for your own notes.
 
 ## Configuration
 
-All defaults are in `lib/config.js` and every one is editable on the Plugins
-page.
+All defaults are in `lib/config.js`. The Plugins page only renders fields the
+harness calls volatile, which here means the fields the plugin reads on every
+use: `language`, everything under `capture`, and `panel.refreshSeconds`. Changing
+one of those takes effect without a restart.
+
+The rest is read when the plugin mounts, so it belongs in the profile patch
+(`config:` under the `self-improvement` entry) and applies on the next reload:
+`dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 
 | Field | Default | Meaning |
 |---|---|---|

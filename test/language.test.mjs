@@ -8,6 +8,7 @@ import { Config } from '../lib/config.js';
 import { openStore } from '../lib/store.js';
 import { registerTools } from '../lib/tools.js';
 import { createSkillProvider } from '../lib/provider.js';
+import { plain } from '../lib/live.js';
 
 /** A store in a throwaway directory with the mounted tools. */
 function setup(config = {}) {
@@ -29,11 +30,17 @@ function setup(config = {}) {
 }
 
 test('English is the default, and an empty setting falls back to it', () => {
-  assert.equal(Config({}).language, DEFAULT_LANGUAGE);
+  assert.equal(plain(Config({})).language, DEFAULT_LANGUAGE);
   assert.equal(DEFAULT_LANGUAGE, 'en');
   assert.equal(languageOf(undefined), 'en');
   assert.equal(languageOf('   '), 'en');
   assert.equal(languageOf('pt-BR'), 'pt-BR');
+});
+
+test('the language field is volatile, which is what puts it in the Plugins form', () => {
+  assert.equal(Config.dict.language.meta?.volatile, true);
+  assert.equal(typeof Config({}).language.get, 'function', 'a volatile field parses to a live reference');
+  assert.equal(Config({}).language.get(), 'en');
 });
 
 test('a known code becomes a name, an unknown one is used as written', () => {
