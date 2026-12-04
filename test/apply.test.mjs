@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { apply } from '../lib/index.js';
 import { resetLiveConfig } from '../lib/live.js';
+import { Config } from '../lib/config.js';
 
 function fakeContext() {
   const handlers = new Map();
@@ -165,4 +166,29 @@ test('a language change reaches the tool descriptions on the next turn', () => {
   assert.match(tools.get('learning_log').description, /in Brazilian Portuguese\./);
   assert.match(tools.get('learning_update').description, /in Brazilian Portuguese\./);
   assert.match(tools.get('learning_promote').description, /in Brazilian Portuguese\./);
+});
+
+test('a configuration parsed from the schema is unwrapped before use', () => {
+  // The live settings form means the schema fields are volatile, so `apply`
+  // receives references instead of plain values. A reference is truthy and NaN
+  // as a number, so the nudge budget is what proves the unwrapping happened.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-'));
+  const fake = fakeContext();
+  resetLiveConfig();
+  apply(
+    fake.ctx,
+    Config({
+      dataDir: dir,
+      exposeSkill: false,
+      capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 1, cooldownTurns: 1 },
+    }),
+  );
+  const steered = [];
+  const agent = { session: { id: 's7' }, steer: (input) => steered.push(input) };
+  fake.emit('session/event', { id: 's7' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'Não é isso.' }] } });
+  fake.emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  fake.emit('session/event', { id: 's7' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'está errado de novo' }] } });
+  fake.emit('agent/turn-stopping', { agent, turn: 2 });
+  assert.equal(steered.length, 1, 'maxPerSession must be read as a number, not as a reference');
 });
