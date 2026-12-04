@@ -155,6 +155,29 @@ test('the route answers summary over a real server', async () => {
   }
 });
 
+test('the health route reports what the settings service knows', async () => {
+  const { route, ctx } = mount();
+  ctx.settings = {
+    describe: () => [
+      { ns: 'other-plugin', schema: {}, value: {} },
+      { ns: 'self-improvement', schema: {}, autoGenerate: true, revision: 3, value: { language: 'en' } },
+    ],
+  };
+  const http = await import('node:http');
+  const server = http.createServer(route().handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = server.address().port;
+    const body = await (await fetch(`http://127.0.0.1:${port}/self-improvement/health`)).json();
+    assert.equal(body.settings.available, true);
+    assert.deepEqual(body.settings.namespaces, ['other-plugin', 'self-improvement']);
+    assert.equal(body.settings.ours.hasSchema, true);
+    assert.equal(body.settings.ours.revision, 3);
+  } finally {
+    server.close();
+  }
+});
+
 test('a language change reaches the tool descriptions on the next turn', () => {
   const { ctx, tools, emit } = mount();
   assert.match(tools.get('learning_log').description, /in English\./);
