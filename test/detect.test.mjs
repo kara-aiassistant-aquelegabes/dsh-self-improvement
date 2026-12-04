@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classify, compilePatterns, failureText, isFailure, nudgeText, userText } from '../lib/detect.js';
+import { classify, compilePatterns, failureText, isFailure, nudgeMessage, nudgeText, userText } from '../lib/detect.js';
 import { CAPABILITY_PATTERNS, CORRECTION_PATTERNS } from '../lib/config.js';
 
 const compiled = compilePatterns({ correction: CORRECTION_PATTERNS, capability: CAPABILITY_PATTERNS });
@@ -61,4 +61,16 @@ test('the nudge names the signal and the tool', () => {
   assert.match(text, /learning_log/);
   assert.match(text, /corrected you/);
   assert.match(text, /não é isso/);
+});
+
+test('the nudge is a user message object, not a bare string', () => {
+  const message = nudgeMessage('tool_error', 'bash');
+  assert.equal(message.role, 'user');
+  assert.equal(typeof message.id, 'string');
+  assert.match(message.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.deepEqual(message.content, [{ type: 'text', text: nudgeText('tool_error', 'bash') }]);
+  assert.equal(message.source.kind, 'self-improvement');
+  assert.equal(message.source.form, 'notice');
+  assert.equal(typeof message.source.summary, 'string');
+  assert.notEqual(nudgeMessage('tool_error', 'bash').id, message.id, 'each nudge needs its own identity');
 });

@@ -73,19 +73,37 @@ test('apply registers four tools, the route and the skill provider', async () =>
 test('a correction steers once, and the session budget then stops it', () => {
   const { emit } = mount();
   const steered = [];
-  const agent = { session: { id: 's1' }, steer: (text) => steered.push(text) };
+  const agent = { session: { id: 's1' }, steer: (input) => steered.push(input) };
   emit('session/event', { id: 's1' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'Não é isso, olha o exit code.' }] } });
   emit('agent/turn-stopping', { agent, turn: 1 });
   assert.equal(steered.length, 1);
-  assert.match(steered[0], /Learning signal/);
+  assert.match(steered[0].content[0].text, /Learning signal/);
   emit('agent/turn-stopping', { agent, turn: 2 });
   assert.equal(steered.length, 1, 'maxPerSession must hold');
+});
+
+test('the steer payload is a message object the inbox log can store', () => {
+  const { emit } = mount();
+  const steered = [];
+  const agent = { session: { id: 's5' }, steer: (input) => steered.push(input) };
+  emit('session/event', { id: 's5' }, { type: 'tool/call', data: { callId: 'c1', name: 'bash' } });
+  emit('session/event', { id: 's5' }, { type: 'tool/result', data: { message: { callId: 'c1', isError: true, content: [] } } });
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  const [message] = steered;
+  assert.equal(typeof message, 'object', 'a bare string corrupts the session log');
+  for (const key of ['id', 'role', 'content', 'source']) assert.ok(key in message, `message requires ${key}`);
+  assert.equal(message.role, 'user');
+  assert.equal(typeof message.id, 'string');
+  assert.ok(Array.isArray(message.content));
+  assert.equal(typeof message.source.kind, 'string');
+  assert.ok(message.source.kind.length > 0);
 });
 
 test('logging the entry cancels the nudge', () => {
   const { emit } = mount({ capture: { enabled: true, nudge: true, maxPerTurn: 2, maxPerSession: 5, cooldownTurns: 1 } });
   const steered = [];
-  const agent = { session: { id: 's2' }, steer: (text) => steered.push(text) };
+  const agent = { session: { id: 's2' }, steer: (input) => steered.push(input) };
   emit('session/event', { id: 's2' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'that is wrong' }] } });
   emit('session/event', { id: 's2' }, { type: 'tool/call', data: { callId: 'c1', name: 'learning_log' } });
   emit('agent/turn-stopping', { agent, turn: 3 });
@@ -95,7 +113,7 @@ test('logging the entry cancels the nudge', () => {
 test('a tool failure is a signal unless the tool is ignored', () => {
   const { emit } = mount({ capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 5, cooldownTurns: 1, ignoreTools: ['read'] } });
   const steered = [];
-  const agent = { session: { id: 's3' }, steer: (text) => steered.push(text) };
+  const agent = { session: { id: 's3' }, steer: (input) => steered.push(input) };
   emit('session/event', { id: 's3' }, { type: 'tool/call', data: { callId: 'c1', name: 'read' } });
   emit('session/event', { id: 's3' }, { type: 'tool/result', data: { message: { callId: 'c1', isError: true, content: [] } } });
   emit('agent/turn-stopping', { agent, turn: 1 });
@@ -109,7 +127,7 @@ test('a tool failure is a signal unless the tool is ignored', () => {
 test('the nudge can be turned off and detection still works', () => {
   const { emit } = mount({ capture: { enabled: true, nudge: false } });
   const steered = [];
-  const agent = { session: { id: 's4' }, steer: (text) => steered.push(text) };
+  const agent = { session: { id: 's4' }, steer: (input) => steered.push(input) };
   emit('session/event', { id: 's4' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'está errado' }] } });
   emit('agent/turn-stopping', { agent, turn: 1 });
   assert.equal(steered.length, 0);
