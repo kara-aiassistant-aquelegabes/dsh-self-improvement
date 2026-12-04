@@ -128,6 +128,24 @@ Without `--write` it only reports. The script keeps every event and every `seq`,
 replaces each string with the message the plugin meant to send, and validates the
 result with the harness's own reader when it can find it (`--dsh-root`).
 
+### Language
+
+Entries are written in English by default, the same language `AGENTS.md` and the
+skills use, whatever language the conversation is in. The store outlives the
+session and lands next to those files; a store with two languages cannot be
+searched with one query.
+
+The setting is `language` (`en` by default, then `pt-BR`, `es`, `fr`, `de`, `it`,
+`ja`, `zh-CN`, or any other code or plain name). The plugin appends the
+instruction to the descriptions of `learning_log`, `learning_update` and
+`learning_promote`, and to the body of the bundled skill. A tool description is
+fixed when the tool is registered, so a change swaps the four registrations on
+the next turn boundary. Pattern slugs, ids, keys and tags stay ASCII English in
+every language.
+
+The panel does not translate entries; the language decides what the model writes
+from now on, not what is already in the files.
+
 ### The skill
 
 `learning-loop` is published as a skill provider, reading `skill/SKILL.md` from
@@ -197,6 +215,7 @@ page.
 
 | Field | Default | Meaning |
 |---|---|---|
+| `language` | `en` | language every entry is written in |
 | `dataDir` | `$DSH_HOME/self-improvement` | where the Markdown lives |
 | `exposeSkill` | `true` | publish `skill/SKILL.md` as the `learning-loop` skill |
 | `capture.enabled` | `true` | watch the session for signals |

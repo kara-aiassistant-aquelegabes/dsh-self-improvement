@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.4 — 2026-12-04
+
+- Entries are written in English by default, like `AGENTS.md` and the skills. A
+  store that mixes two languages cannot be searched with one query, and the
+  conversation language no longer decides what lands in the file.
+- New setting `language` (`en` by default; `pt-BR`, `es`, `fr`, `de`, `it`, `ja`,
+  `zh-CN`, or any other code or name). The directive is appended to the
+  descriptions of `learning_log`, `learning_update` and `learning_promote`, and to
+  the body of the bundled skill. `registerTools` now returns a `sync` that swaps
+  the four registrations when the setting changed, called on `turn/start`.
+- The bundled skill gained a `Language` section documenting the default and the
+  setting.
+- Tests: the default, the code-to-name mapping, the directive in each writing
+  tool, the re-registration on a turn boundary, and the skill body.
+
 ## 0.1.3 — 2026-12-04
 
 - Fix, breaking for anyone who ran 0.1.2: the nudge called `agent.steer(text)`

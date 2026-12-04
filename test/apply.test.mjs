@@ -14,7 +14,12 @@ function fakeContext() {
   let provider;
   const ctx = {
     logger: () => ({ info() {}, warn() {}, error() {} }),
-    get: (key) => (key === 'skills' ? ctx.skills : undefined),
+    get: (key) => {
+      if (key === 'skills') return ctx.skills;
+      if (key === 'settings') return ctx.settings;
+      return undefined;
+    },
+    settings: undefined,
     on: (name, fn) => {
       const list = handlers.get(name) ?? [];
       list.push(fn);
@@ -147,4 +152,17 @@ test('the route answers summary over a real server', async () => {
   } finally {
     server.close();
   }
+});
+
+test('a language change reaches the tool descriptions on the next turn', () => {
+  const { ctx, tools, emit } = mount();
+  assert.match(tools.get('learning_log').description, /in English\./);
+  // The settings service is what a live deployment edits; the plugin reads it
+  // on demand, so the test only has to hand over a new value.
+  ctx.settings = { describe: () => [{ ns: 'self-improvement', value: { language: 'pt-BR' } }] };
+  resetLiveConfig();
+  emit('session/event', { id: 's6' }, { type: 'turn/start', data: {} });
+  assert.match(tools.get('learning_log').description, /in Brazilian Portuguese\./);
+  assert.match(tools.get('learning_update').description, /in Brazilian Portuguese\./);
+  assert.match(tools.get('learning_promote').description, /in Brazilian Portuguese\./);
 });
