@@ -14,7 +14,7 @@ function fakeContext() {
   let provider;
   const ctx = {
     logger: () => ({ info() {}, warn() {}, error() {} }),
-    get: () => undefined,
+    get: (key) => (key === 'skills' ? ctx.skills : undefined),
     on: (name, fn) => {
       const list = handlers.get(name) ?? [];
       list.push(fn);

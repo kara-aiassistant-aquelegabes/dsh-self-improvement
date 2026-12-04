@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 — 2026-12-04
+
+- Fix: the skill provider was registered through `ctx.skills`, which throws in
+  cordis unless `skills` is declared for injection. The whole plugin entry failed
+  to activate with `cannot get property "skills" without inject`. The service is
+  now read with `ctx.get('skills')`, so the skill stays optional and the entry
+  mounts.
+- `/self-improvement/health` reports the published skill name, so a mount can be
+  verified without a session.
+
 ## 0.1.0 — 2026-12-04
 
 First release.
