@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.7 — 2026-12-04
+
+- The language switch lives in this plugin's own panel. The Plugins page never
+  opens a configuration surface for this bundle: the plugin manager makes a
+  component row clickable only when the bundle registers a `plugins.row.config`
+  slot (`configure.has(row)` reads `ledger.rows`, filled from that slot), and it
+  hands the form model to that slot instead of rendering one itself.
+- New `POST /self-improvement/language` writes the setting through the settings
+  service, the same write the Plugins form would perform, and clears the live
+  cache. `language` is volatile, so cordis applies it in place with no remount.
+- `/self-improvement/summary` returns the current language and the known codes,
+  which the picker renders.
+- Tests: the route writes through the settings service with the entry revision,
+  refuses an empty value, and fails cleanly when no settings service is mounted.
+
 ## 0.1.6 — 2026-12-04
 
 - `/self-improvement/health` reports the `settings` namespace the Plugins page
