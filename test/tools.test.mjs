@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { openStore } from '../lib/store.js';
+import { registerTools } from '../lib/tools.js';
+import { dateAfter } from '../lib/ids.js';
+
+function setup() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tools-'));
+  const store = openStore({ dir });
+  store.ensure();
+  const tools = new Map();
+  const ctx = { tools: { register: (tool) => tools.set(tool.name, tool) } };
+  registerTools(ctx, {
+    configOf: () => ({ promotion: { reviewAfterDays: 30 } }),
+    store,
+    dshHome: dir,
+    note: () => {},
+  });
+  return { dir, store, tools };
+}
+
+const base = {
+  type: 'correction',
+  summary: 'Claimed a pass without reading the exit code.',
+  details: 'The command exited 1.',
+  action: 'Read the exit code first.',
+  pattern: 'verify-exit-code',
+  area: 'tests',
+};
+
+test('learning_log records an entry and reports its id', async () => {
+  const { tools } = setup();
+  const result = await tools.get('learning_log').execute(base, {});
+  assert.match(result.id, /^LRN-\d{8}-001$/);
+  assert.equal(result.created, true);
+  assert.equal(result.count, 1);
+  assert.equal(result.promotion, null);
+});
+
+test('logging the same pattern twice updates the count', async () => {
+  const { tools } = setup();
+  const first = await tools.get('learning_log').execute(base, {});
+  const second = await tools.get('learning_log').execute({ ...base, details: 'Again today.' }, {});
+  assert.equal(second.id, first.id);
+  assert.equal(second.created, false);
+  assert.equal(second.count, 2);
+});
+
+test('an unknown type is refused with a useful message', async () => {
+  const { tools } = setup();
+  await assert.rejects(() => tools.get('learning_log').execute({ ...base, type: 'whatever' }, {}), /type must be one of/);
+});
+
+test('a missing summary is refused before anything is written', async () => {
+  const { tools } = setup();
+  await assert.rejects(() => tools.get('learning_log').execute({ ...base, summary: '' }, {}), /summary is required/);
+});
+
+test('learning_search returns entries and counters', async () => {
+  const { tools } = setup();
+  await tools.get('learning_log').execute(base, {});
+  const found = await tools.get('learning_search').execute({ query: 'exit code' }, {});
+  assert.equal(found.total, 1);
+  assert.equal(found.counts.byStatus.pending, 1);
+  assert.equal(found.entries[0].pattern, 'verify-exit-code');
+});
+
+test('learning_update changes status and rejects an invalid one', async () => {
+  const { tools } = setup();
+  const { id } = await tools.get('learning_log').execute(base, {});
+  await assert.rejects(() => tools.get('learning_update').execute({ id, status: 'done' }, {}), /status must be one of/);
+  const updated = await tools.get('learning_update').execute({ id, status: 'resolved' }, {});
+  assert.equal(updated.status, 'resolved');
+});
+
+test('learning_promote proposes without writing the target', async () => {
+  const { tools, dir } = setup();
+  const { id } = await tools.get('learning_log').execute(base, {});
+  const proposal = await tools.get('learning_promote').execute(
+    { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.' },
+    { agent: { session: { cwd: dir } } },
+  );
+  assert.match(proposal.promotionId, /^PMO-\d{8}-001$/);
+  assert.equal(proposal.requiresApproval, true);
+  assert.equal(proposal.path, path.join(dir, 'AGENTS.md'));
+  assert.equal(fs.existsSync(proposal.path), false, 'the proposal must not create the target');
+  assert.match(proposal.snippet, /Read the exit code/);
+});
+
+test('recording an applied promotion sets a review date', async () => {
+  const { tools, dir } = setup();
+  const { id } = await tools.get('learning_log').execute(base, {});
+  const proposal = await tools.get('learning_promote').execute(
+    { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.' },
+    { agent: { session: { cwd: dir } } },
+  );
+  const applied = await tools.get('learning_update').execute(
+    { promotionId: proposal.promotionId, state: 'applied', note: 'written to AGENTS.md' },
+    {},
+  );
+  assert.equal(applied.state, 'applied');
+  assert.equal(applied.review, dateAfter(30));
+});
+
+test('a promotion id passed as an entry id is refused', async () => {
+  const { tools, dir } = setup();
+  const { id } = await tools.get('learning_log').execute(base, {});
+  const proposal = await tools.get('learning_promote').execute(
+    { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.' },
+    { agent: { session: { cwd: dir } } },
+  );
+  await assert.rejects(() => tools.get('learning_update').execute({ id: proposal.promotionId, status: 'resolved' }, {}));
+});

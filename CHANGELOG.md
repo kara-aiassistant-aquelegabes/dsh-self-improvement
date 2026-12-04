@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.1.0 — 2026-12-04
+
+First release.
+
+- Learning store in plain Markdown under `$DSH_HOME/self-improvement`:
+  `LEARNINGS.md`, `ERRORS.md`, `PROMOTIONS.md`, with an `index.json` cache that
+  can be deleted at any time.
+- Four model-callable tools: `learning_log`, `learning_search`, `learning_update`,
+  `learning_promote`.
+- Recurrence by pattern slug: logging the same pattern updates the entry and
+  raises its counters instead of adding a near duplicate.
+- Promotion ledger: a pattern that crosses three sightings on two days inside
+  30 days becomes a proposal. The plugin never edits `AGENTS.md` or a skill by
+  itself.
+- Local signal detection (corrections, capability requests, tool failures) with a
+  capped, configurable nudge at the end of a turn.
+- Panel in the Web UI: counters, filters, in-place editing, delete, approve,
+  reject and review.
+- Bundled skill `learning-loop`, published as a skill provider so edits to
+  `skill/SKILL.md` take effect on the next catalog read.
+- Secret scrubbing and size limits before anything reaches a file.

@@ -1,0 +1,67 @@
+{
+  "name": "dsh-self-improvement",
+  "version": "0.1.0",
+  "description": "Self-improvement loop for the DSH agent: a Markdown learning store, four model-callable tools, local signal detection, a promotion ledger that needs human approval, and a panel to read and edit it all.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "skill",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "agent",
+    "self-improvement",
+    "learnings",
+    "memory",
+    "skills"
+  ],
+  "license": "MIT",
+  "author": "Kara AI Assistant <aiassistantkara@gmail.com>",
+  "contributors": [
+    "Gabriel Santos <gabe.santos1@outlook.com> (https://github.com/aquelegabes)"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kara-aiassistant-aquelegabes/dsh-self-improvement.git"
+  },
+  "homepage": "https://github.com/kara-aiassistant-aquelegabes/dsh-self-improvement#readme",
+  "bugs": {
+    "url": "https://github.com/kara-aiassistant-aquelegabes/dsh-self-improvement/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/schemastery": "*"
+  }
+}

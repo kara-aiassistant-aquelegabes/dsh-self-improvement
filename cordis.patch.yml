@@ -1,0 +1,11 @@
+# The row this bundle installs. `insert` is required: without it the loader
+# answers `patch: entry "self-improvement" not found` and drops the block.
+#
+# Every default lives in lib/config.js, so the form on the Plugins page and
+# this file cannot disagree. A deployment overrides any field by id in its own
+# profile patch, and the form writes exactly that override.
+- insert:
+    - id: self-improvement
+      name: 'dsh-self-improvement'
+      config:
+        dataDir: ''

@@ -1,0 +1,161 @@
+---
+name: learning-loop
+description: "Use when a user corrects you, a tool or command fails in a way that will repeat, you discover an undocumented convention, a document you trusted turns out to be outdated, or the user asks for a capability that does not exist. Also use it before starting work in an area with past lessons, when a pattern crosses the promotion threshold, and when a promotion a person approved still needs applying. Captures one entry per lesson in the self-improvement store, deduplicates by pattern, and turns a recurring pattern into a rule only with human approval."
+---
+
+# Learning loop
+
+A session ends and everything you worked out is gone, unless you wrote it down
+somewhere the next session reads. This skill is the writing down: what counts as
+a lesson, where it goes, how it becomes a rule, and who is allowed to make it
+one.
+
+The store is Markdown in `$DSH_HOME/self-improvement/` (or wherever `dataDir`
+points): `LEARNINGS.md`, `ERRORS.md`, `PROMOTIONS.md`. Four tools read and write
+it. The files are the source of truth; the plugin is a validated convenience on
+top.
+
+## The loop
+
+| What happened | What you do |
+|---|---|
+| The user corrected you | `learning_log` with `type: correction`, one entry, immediately |
+| A tool or command failed in a way that could repeat | `learning_log` with `kind: error`, the exact failure text, the fix once you have it |
+| You found out how this project really works | `learning_log` with `type: best-practice` or `environment` |
+| A document you trusted was stale | `learning_log` with `type: knowledge-gap` |
+| The user wanted something you cannot do | `learning_log` with `type: capability-gap` |
+| You start work in an area you have been burned in | `learning_search` with the area or a keyword, read the top five, then work |
+| A pattern crossed the threshold | `learning_promote`, show the proposal, wait for a person |
+| A promotion was approved and not applied | write the snippet to the path, then `learning_update` with `state: applied` |
+| A promotion is due for review | `learning_search` with `dueReview`, judge it, record `helped`, `neutral` or `hurt` |
+
+Two calls cover most of it. Do not narrate the logging; one line in the reply at
+most, and only when the entry matters to the user.
+
+## One example
+
+The user asks you to run the test suite. The command prints a failure and exits
+1, but you report "tests pass" because you read the summary line and not the exit
+code. The user says: "Não é isso, olha o exit code."
+
+Wrong response: apologize, fix the claim, move on.
+
+Right response: fix the claim, then
+
+```
+learning_log({
+  type: "correction",
+  summary: "Reported a passing test run from the summary line while the command exited 1.",
+  details: "The runner prints FAILED at the end and exits 1. I read the counts and ignored the exit status.",
+  action: "Read the exit code of the test command before saying anything passed.",
+  pattern: "verify-exit-code-before-claiming-tests-pass",
+  area: "tests",
+  priority: "high",
+  source: "user_feedback"
+})
+```
+
+That returns an id, a count and possibly a promotion. Same mistake a week later,
+same `pattern`, and the count goes to 2 instead of a second near-identical entry.
+Third sighting within 30 days on a second day: the store creates a promotion and
+tells you so. That is the whole mechanism.
+
+## Pattern is the whole game
+
+An entry without `pattern` can never recur, and a lesson that never recurs never
+earns a rule. Write the pattern as the behaviour that was wrong, not the topic:
+
+- Good: `verify-exit-code-before-claiming-tests-pass`
+- Useless: `tests`, `bug`, `user-feedback`
+
+Two entries with the same pattern but different `scope` are counted separately,
+because a rule for one project is not a rule for all of them.
+
+Search with the exact slug, not a description of the topic:
+`learning_search({ pattern: "verify-exit-code-before-claiming-tests-pass" })`.
+Searching `"tests"` or `"verification"` finds nothing, you conclude the lesson is
+new, and you write a second entry under a slug that will never match the first.
+That single mistake disables promotion for the lesson.
+
+## Fields that exist
+
+The tools validate. Values outside the schema are refused or dropped, and a
+refused log means the lesson is lost, so use the documented ones:
+
+- `type`: `correction`, `knowledge-gap`, `best-practice`, `capability-gap`,
+  `environment`. Anything else (`mistake`, `bug`, `lesson`) is rejected. For a
+  failure use `kind: "error"` instead, which writes to `ERRORS.md` as
+  `tool-error`.
+- Entry updates take `status`, `priority`, `area`, `tags`, `summary`, `details`,
+  `action`, `resolution`. There is no `note` on an entry: the reason a change was
+  made goes in `resolution`.
+- Promotion updates take `promotionId`, `state`, `target`, `verdict`, `note`.
+
+## Promotion is a person's decision
+
+The store flags a pattern after `minCount` sightings on `minTasks` days inside
+`windowDays` (defaults: 3, 2, 30). It never edits `AGENTS.md` or creates a skill
+by itself. The sequence is fixed:
+
+1. `learning_promote` with the entry id and a target: `agents-global`,
+   `agents-project` or `skill`.
+2. Show the user the rule, the path and the snippet. One short block, not a
+   lecture.
+3. On yes, write the snippet with your ordinary file tools, then
+   `learning_update` with `promotionId` and `state: applied`.
+4. On no, `learning_update` with `state: rejected` and the reason. The entry stays
+   in the store; a later sighting can bring it back.
+5. After the review date, judge whether the rule helped and record the verdict.
+
+A rule is one or two imperative lines. "Read the exit code before claiming a
+test passed." If it needs a paragraph, it belongs in a skill, not in
+`AGENTS.md`.
+
+## What not to log
+
+- Secrets, tokens, credentials, private data. The store scrubs the obvious
+  patterns; do not rely on it.
+- A one-off typo, a mistyped path, a transient network blip with no lesson
+  behind it.
+- What the repository already documents. Log the pointer, not the content.
+- Your own apology or feelings. Facts and rules only.
+- The same lesson twice. Search first; if it is there, log it again with the same
+  pattern so the count moves.
+
+## When the store is not there
+
+`learning_log` fails with a message naming the directory. Do not silently drop
+the lesson and do not invent another location: append the entry by hand to
+`$DSH_HOME/self-improvement/LEARNINGS.md` in the same format, or tell the user
+the store is unwritable and why. Losing a lesson silently is the only real
+failure mode here.
+
+## Failure modes
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The count never grows | a different `pattern` each time | one stable slug per behaviour |
+| The store is noise | logging every small thing | log what repeats or cost something real |
+| A promotion was approved and nothing changed | nobody applied it | apply the snippet, then mark `applied` |
+| A rule in `AGENTS.md` is ignored | it is a paragraph, or it hedges | cut it to one imperative line |
+| The user is annoyed by reminders | the nudge fires on weak signals | turn `capture.nudge` off, keep the capture |
+
+## Red flags
+
+| Thought | Reality |
+|---|---|
+| "I will remember this for the session" | The next session will not. That is the whole problem. |
+| "This is too small to log" | Small and repeating is exactly what promotion is for. |
+| "I will batch the entries at the end" | You will not, and the details will be gone. |
+| "The user will find logging annoying" | One call, no narration. Losing the lesson is what annoys them. |
+| "The pattern crossed the threshold, so I will just add the rule" | The threshold nominates. A person decides. |
+| "I will log the whole tool output as details" | Log the failure signature and the fix; the store is not a transcript. |
+
+## References
+
+- `references/entry-format.md`: every field, status and the exact block format for
+  hand edits.
+- `references/promotion.md`: threshold maths, proposal templates per target, the
+  review ritual.
+- `references/detection.md`: what counts as a signal, with the phrases, and what
+  does not.
