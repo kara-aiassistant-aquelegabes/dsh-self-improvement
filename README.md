@@ -108,6 +108,26 @@ Defaults: one nudge per turn, five per session, no two in consecutive turns. All
 configurable, and `capture.nudge: false` turns the reminder off without losing
 the detection.
 
+The nudge is a user message, not a string: `agent.steer` writes it straight into
+the durable inbox log, and the log reader refuses anything in a splice that is
+not a message object. A string there does not fail loudly, it makes the session
+unreadable on its next load. Version 0.1.2 shipped that mistake; 0.1.3 fixes it
+and `scripts/repair-session-log.mjs` repairs the sessions it already wrote.
+
+### Repairing a session written by 0.1.2
+
+If the Web UI answers `Failed to load history: stored session ... is corrupt` for
+a session that ran with 0.1.2, the log holds one or more string nudges. Repair it
+in place, with a backup of the original:
+
+```sh
+node scripts/repair-session-log.mjs "$DSH_HOME/sessions/<workspace>/session-<id>/session.v4.jsonl.zstd" --write
+```
+
+Without `--write` it only reports. The script keeps every event and every `seq`,
+replaces each string with the message the plugin meant to send, and validates the
+result with the harness's own reader when it can find it (`--dsh-root`).
+
 ### The skill
 
 `learning-loop` is published as a skill provider, reading `skill/SKILL.md` from
@@ -239,6 +259,7 @@ lib/route.js      panel HTTP surface
 lib/provider.js   the skill, read from disk
 client.js         the panel
 skill/            the skill and its references
+scripts/          repair-session-log.mjs: fix logs written by 0.1.2
 ```
 
 ## License

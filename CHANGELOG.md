@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.3 — 2026-12-04
+
+- Fix, breaking for anyone who ran 0.1.2: the nudge called `agent.steer(text)`
+  with a plain string. `agent.steer` takes a user message and writes it straight
+  into the durable inbox log, so the log got an `agent/inbox/spliced` row whose
+  `inserted` array held a string, and the harness reader refuses that row
+  (`agent/inbox/spliced requires message objects`). The whole session then fails
+  to load with `Failed to load history ... stored log is corrupt`. The nudge is
+  now `nudgeMessage(...)`: `{id, role: 'user', content, source: {kind:
+  'self-improvement', form: 'notice', summary}}`.
+- The panel scrolls. `main` panels sit in a `.centerCol{overflow:hidden}` track,
+  and the page sized itself with `minHeight: 100%` and no scroll container, so
+  anything taller than the viewport was unreachable, including the entry editor
+  opened from a pending row.
+- `scripts/repair-session-log.mjs` repairs logs already written by 0.1.2: same
+  events, same `seq`, each string nudge replaced by the message it should have
+  been, original copied to `.bak-<timestamp>`, and the result checked with the
+  harness reader when it is reachable.
+- Tests: the steer payload is asserted to be a message object, and the repair
+  tool is covered against a synthetic corrupt log.
+
 ## 0.1.2 — 2026-12-04
 
 - Test only: the redaction test carried a token-shaped literal in

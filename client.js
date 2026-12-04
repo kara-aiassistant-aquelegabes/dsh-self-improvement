@@ -147,7 +147,9 @@ window.__ModuleLoader__.load({
 
     const styles = {
       page: {
-        minHeight: '100%',
+        boxSizing: 'border-box',
+        height: '100%',
+        overflow: 'auto',
         padding: '20px 24px 40px',
         background: 'var(--dsw-alias-bg-base)',
         color: 'var(--dsw-alias-label-primary)',
