@@ -91,6 +91,18 @@ refused log means the lesson is lost, so use the documented ones:
   made goes in `resolution`.
 - Promotion updates take `promotionId`, `state`, `target`, `verdict`, `note`.
 
+## Language
+
+Write every entry in English, the same language `AGENTS.md` and the skills use.
+The store is read months later, next to those files, and a mix of languages
+makes it unsearchable with one query. Pattern slugs, ids, keys and tags are
+ASCII English regardless of the conversation language.
+
+The plugin setting `language` changes this when a deployment wants another
+language: the plugin appends the configured instruction to the tool
+descriptions and to this skill. The conversation language never decides it, so a
+Portuguese session still writes English entries by default.
+
 ## Promotion is a person's decision
 
 The store flags a pattern after `minCount` sightings on `minTasks` days inside
