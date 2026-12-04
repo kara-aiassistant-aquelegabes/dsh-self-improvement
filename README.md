@@ -210,14 +210,16 @@ each file is preserved and ignored, which is the safe place for your own notes.
 
 ## Configuration
 
-All defaults are in `lib/config.js`. The Plugins page only renders fields the
-harness calls volatile, which here means the fields the plugin reads on every
-use: `language`, everything under `capture`, and `panel.refreshSeconds`. Changing
-one of those takes effect without a restart.
+All defaults are in `lib/config.js`. The language has a picker in this plugin's
+own panel, because the Plugins page never opens a configuration surface for this
+bundle: the plugin manager makes a component row clickable only when the bundle
+registers a `plugins.row.config` slot, and hands the form model to that slot.
 
-The rest is read when the plugin mounts, so it belongs in the profile patch
-(`config:` under the `self-improvement` entry) and applies on the next reload:
-`dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
+The rest of the live fields (`capture`, `panel.refreshSeconds`) are volatile in
+the schema, so the settings service knows about them, but they have no control in
+the UI yet. Everything the plugin reads when it mounts belongs in the profile
+patch (`config:` under the `self-improvement` entry) and applies on the next
+reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 
 | Field | Default | Meaning |
 |---|---|---|

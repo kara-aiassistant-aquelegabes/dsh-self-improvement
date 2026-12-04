@@ -155,6 +155,62 @@ test('the route answers summary over a real server', async () => {
   }
 });
 
+test('the panel can change the language, and the write goes through the settings service', async () => {
+  const { route, ctx } = mount();
+  const writes = [];
+  ctx.settings = {
+    describe: () => [{ ns: 'self-improvement', schema: {}, revision: 7, value: { language: 'en' } }],
+    update: async (ns, patch, revision) => {
+      writes.push({ ns, patch, revision });
+    },
+  };
+  const http = await import('node:http');
+  const server = http.createServer(route().handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = server.address().port;
+    const res = await fetch(`http://127.0.0.1:${port}/self-improvement/language`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ language: 'pt-BR' }),
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { language: 'pt-BR' });
+    assert.deepEqual(writes, [{ ns: 'self-improvement', patch: { language: 'pt-BR' }, revision: 7 }]);
+
+    const empty = await fetch(`http://127.0.0.1:${port}/self-improvement/language`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ language: '  ' }),
+    });
+    assert.equal(empty.status, 400);
+    assert.equal(writes.length, 1, 'an empty language must not reach the settings service');
+  } finally {
+    server.close();
+  }
+});
+
+test('the language route refuses cleanly when there is no settings service', async () => {
+  const { route, ctx } = mount();
+  ctx.settings = undefined;
+  const http = await import('node:http');
+  const server = http.createServer(route().handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = server.address().port;
+    const res = await fetch(`http://127.0.0.1:${port}/self-improvement/language`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ language: 'pt-BR' }),
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.match(body.error.message, /settings service/);
+  } finally {
+    server.close();
+  }
+});
+
 test('the health route reports what the settings service knows', async () => {
   const { route, ctx } = mount();
   ctx.settings = {

@@ -77,6 +77,8 @@ window.__ModuleLoader__.load({
       privacy: 'Everything stays on this machine: the store is plain Markdown and the plugin makes no network call.',
       footer: 'Edit by hand in the store directory, or here. The panel rescans the files on every refresh.',
       ruleHint: 'One or two imperative lines. It is injected into the agent context, so keep it short.',
+      language: 'Language',
+      languageSaved: 'applies next turn',
     };
 
     const ptBR = {
@@ -133,6 +135,8 @@ window.__ModuleLoader__.load({
       privacy: 'Tudo fica nesta máquina: o store é Markdown comum e o plugin não faz chamada de rede.',
       footer: 'Edite à mão no diretório do store, ou aqui. O painel relê os arquivos a cada atualização.',
       ruleHint: 'Uma ou duas linhas imperativas. Isso entra no contexto do agente, então seja curto.',
+      language: 'Idioma',
+      languageSaved: 'vale no próximo turno',
     };
 
     const TYPE_LABEL = {
@@ -277,6 +281,8 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = React.useState(undefined);
       const [draft, setDraft] = React.useState(undefined);
       const [saved, setSaved] = React.useState(undefined);
+      const [language, setLanguage] = React.useState(undefined);
+      const [languageSaved, setLanguageSaved] = React.useState(undefined);
 
       const load = React.useCallback(async () => {
         try {
@@ -322,6 +328,19 @@ window.__ModuleLoader__.load({
           setSaved(id);
           setOpen(undefined);
           setDraft(undefined);
+          await load();
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function applyLanguage(next) {
+        setError(undefined);
+        setLanguageSaved(undefined);
+        try {
+          const payload = await send('/language', { language: next });
+          setLanguage(payload.language);
+          setLanguageSaved(payload.language);
           await load();
         } catch (failure) {
           setError(String(failure?.message ?? failure));
@@ -391,6 +410,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: { display: 'flex', gap: 8, alignItems: 'center' } },
             loading ? h('span', { style: styles.pill }, t('indexing')) : null,
+            languageControl(t, summary, language, applyLanguage, languageSaved),
             h('button', { type: 'button', style: styles.button, onClick: load }, t('refresh')),
           ),
         ),
@@ -623,6 +643,33 @@ window.__ModuleLoader__.load({
 
     function meter(label, value) {
       return h('div', { style: styles.meter }, h('div', { style: styles.meterLabel }, label), h('div', { style: styles.meterValue }, String(value ?? 0)));
+    }
+
+    /**
+     * The language picker.
+     *
+     * The Plugins page opens no configuration surface for this bundle, so the
+     * switch lives here. It writes through the plugin route, which asks the
+     * settings service, so the value lands in the profile patch the same way the
+     * Plugins form would have written it.
+     *
+     * @param {function} t @param {object} summary @param {string|undefined} current
+     * @param {function} onChange @param {string|undefined} saved
+     */
+    function languageControl(t, summary, current, onChange, saved) {
+      const configured = summary?.config?.language ?? 'en';
+      const value = current ?? configured;
+      const known = Array.isArray(summary?.config?.languages) && summary.config.languages.length > 0
+        ? summary.config.languages
+        : ['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'zh-CN'];
+      const options = [...new Set([...known, value])];
+      return h(
+        'label',
+        { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' } },
+        h('span', null, t('language')),
+        select({ ...styles.input, minWidth: 96, width: 108 }, options.map((code) => [code, code]), value, onChange),
+        saved !== undefined && saved === value ? h('span', { style: styles.pill }, t('languageSaved')) : null,
+      );
     }
 
     function field(t, label, control) {
