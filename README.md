@@ -289,6 +289,18 @@ skill/            the skill and its references
 scripts/          repair-session-log.mjs: fix logs written by 0.1.2
 ```
 
+## Releases
+
+Every release is an annotated tag `v<version>` plus a GitHub Release whose notes
+come from `CHANGELOG.md`. A profile pins `github:owner/repo#v<version>`, so the
+code that runs is a named release rather than whatever the branch held at install
+time.
+
+```sh
+git tag -a v0.1.7 -m "v0.1.7"
+git push origin v0.1.7
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
