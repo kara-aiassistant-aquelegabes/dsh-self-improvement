@@ -26,6 +26,7 @@ top.
 | The user wanted something you cannot do | `learning_log` with `type: capability-gap` |
 | You start work in an area you have been burned in | `learning_search` with the area or a keyword, read the top five, then work |
 | A pattern crossed the threshold | `learning_promote`, show the proposal, wait for a person |
+| The user asks whether the pending entries are worth keeping | `learning_judge` once for the batch, then report the verdicts; do not walk entries by hand |
 | A promotion was approved and not applied | write the snippet to the path, then `learning_update` with `state: applied` |
 | A promotion is due for review | `learning_search` with `dueReview`, judge it, record `helped`, `neutral` or `hurt` |
 
@@ -122,6 +123,25 @@ by itself. The sequence is fixed:
 A rule is one or two imperative lines. "Read the exit code before claiming a
 test passed." If it needs a paragraph, it belongs in a skill, not in
 `AGENTS.md`.
+
+## The judge
+
+The store can be reviewed by a judge the user configures in the panel. It is not
+your opinion of yourself, and it is not a free pass:
+
+- `learning_judge` runs the same engine the panel button runs. A cheap classifier
+  settles the obvious cases first; a text model writes the reason and the rule
+  when the case is close or worth promoting.
+- Verdicts: `promote` (approved, plus a promotion proposal), `keep` (approved,
+  nothing else), `deny` (wont-fix), `needs-evidence` (unchanged).
+- An entry the judge denied is not resurrected by logging it again in the same
+  session. New evidence is a new sighting with the same pattern, and the count
+  has to move.
+- The judge sends the entry text to a model. Entries matching a privacy marker
+  are never sent; if the panel shows one as skipped, take the decision to the
+  user instead of rephrasing the entry to slip past the marker.
+- Do not call the tool on every turn. It costs a model call per entry, and the
+  user asked for a button, not a background loop.
 
 ## What not to log
 
