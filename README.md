@@ -124,6 +124,14 @@ Azure, a gateway, or a proxy that speaks the decision contract elsewhere. Leave
 both key fields empty for a local endpoint with no auth. It ships off and
 unconfigured, so nothing leaves the machine until you set it up.
 
+**Where the key comes from.** Both fields are *reference names*, not only
+environment variables. The plugin asks the harness credential store first, which
+resolves a name through its own layers and then the ambient environment, so a key
+already saved in `.credentials.yaml` works by typing its name (`API_KEY` in
+either field) without exporting anything. The direct environment read stays as
+the last resort. The Test button reports which source supplied the key, or that
+none did.
+
 **Stage 2, the text judge.** Runs when stage 1 cannot close the case, always for a
 `promote` (a rule is text, and stage 1 writes none), or when you press Judge on a
 single entry. By default it uses **the model you already set as the default in

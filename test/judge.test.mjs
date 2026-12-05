@@ -199,19 +199,35 @@ test('endpointOf and modelOf respect the defaults and the overrides', () => {
 
 test('authHeaders sends nothing without a secret, and supports a custom header', async () => {
   const bare = await authHeaders({}, async () => undefined);
-  assert.deepEqual(Object.keys(bare), ['content-type']);
+  assert.deepEqual(Object.keys(bare.headers), ['content-type']);
+  assert.equal(bare.auth, undefined);
 
   const bearer = await authHeaders({ apiKeyEnv: 'SOME_KEY', authHeader: 'Authorization', authScheme: 'Bearer' }, async () => undefined);
-  assert.equal(bearer.Authorization, undefined, 'an unset env var is not a secret');
+  assert.equal(bearer.headers.Authorization, undefined, 'an unset env var is not a secret');
+  assert.equal(bearer.auth, undefined);
 
   process.env.SOME_KEY = 'secret-value';
   const withBearer = await authHeaders({ apiKeyEnv: 'SOME_KEY' }, async () => undefined);
-  assert.equal(withBearer.Authorization, 'Bearer secret-value');
+  assert.equal(withBearer.headers.Authorization, 'Bearer secret-value');
+  assert.equal(withBearer.auth.source, 'env:SOME_KEY');
   delete process.env.SOME_KEY;
 
   const azure = await authHeaders({ credential: 'AZ', authHeader: 'api-key', authScheme: '', headers: { 'x-extra': '1' } }, async () => 'raw');
-  assert.equal(azure['api-key'], 'raw');
-  assert.equal(azure['x-extra'], '1');
+  assert.equal(azure.headers['api-key'], 'raw');
+  assert.equal(azure.headers['x-extra'], '1');
+});
+
+test('apiKeyEnv resolves through the credential store before the environment', async () => {
+  const store = async (name) => (name === 'COMMAND_CODE_GOAT_API_KEY' ? 'from-the-store' : undefined);
+  const fromStore = await authHeaders({ apiKeyEnv: 'COMMAND_CODE_GOAT_API_KEY' }, store);
+  assert.equal(fromStore.headers.Authorization, 'Bearer from-the-store');
+  assert.equal(fromStore.auth.source, 'credential:COMMAND_CODE_GOAT_API_KEY');
+
+  process.env.ONLY_IN_ENV = 'from-the-env';
+  const fromEnv = await authHeaders({ apiKeyEnv: 'ONLY_IN_ENV' }, store);
+  assert.equal(fromEnv.headers.Authorization, 'Bearer from-the-env');
+  assert.equal(fromEnv.auth.source, 'env:ONLY_IN_ENV');
+  delete process.env.ONLY_IN_ENV;
 });
 
 test('normalizeAnswers keeps what it can validate', () => {
