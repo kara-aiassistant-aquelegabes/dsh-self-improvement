@@ -34,6 +34,10 @@ window.__ModuleLoader__.load({
       resolved: 'Resolved',
       promotions: 'Promotions',
       dueReview: 'Due for review',
+      awaiting: 'Needs you',
+      judgeAuto: 'Judge every new entry automatically',
+      judgeAutoLimit: 'Per hour',
+      judgeAutoHint: 'New entries are judged right after they are logged, so only what needs a decision stays pending.',
       search: 'Search',
       searchPlaceholder: 'text, pattern, area or id',
       allTypes: 'All types',
@@ -139,6 +143,10 @@ window.__ModuleLoader__.load({
       resolved: 'Resolvidas',
       promotions: 'Promoções',
       dueReview: 'Revisão vencida',
+      awaiting: 'Precisa de você',
+      judgeAuto: 'Julgar toda entrada nova automaticamente',
+      judgeAutoLimit: 'Por hora',
+      judgeAutoHint: 'Entradas novas são julgadas logo depois de registradas, então só fica pendente o que exige decisão.',
       search: 'Buscar',
       searchPlaceholder: 'texto, padrão, área ou id',
       allTypes: 'Todos os tipos',
@@ -504,6 +512,7 @@ window.__ModuleLoader__.load({
             fast: judgeForm.fast,
             escalation: judgeForm.escalation,
             privacy: judgeForm.privacy,
+            auto: judgeForm.auto,
           });
           setJudgeForm(payload.config);
           setJudgeSaved(true);
@@ -569,6 +578,11 @@ window.__ModuleLoader__.load({
       function patchEscalation(patch) {
         setJudgeSaved(false);
         setJudgeForm((current) => (current === undefined ? current : { ...current, escalation: { ...current.escalation, ...patch } }));
+      }
+
+      function patchAuto(patch) {
+        setJudgeSaved(false);
+        setJudgeForm((current) => (current === undefined ? current : { ...current, auto: { ...current.auto, ...patch } }));
       }
 
       function patchPrivacy(patch) {
@@ -825,6 +839,32 @@ window.__ModuleLoader__.load({
                   })),
                 ),
 
+                h('h3', { style: styles.judgeSubtitle }, t('judgeAuto')),
+                h('p', { style: styles.note }, t('judgeAutoHint')),
+                h(
+                  'div',
+                  { style: styles.filters },
+                  h(
+                    'label',
+                    { style: styles.modelRow },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: judgeForm.auto?.enabled !== false,
+                      onChange: () => patchAuto({ enabled: judgeForm.auto?.enabled === false }),
+                    }),
+                    h('span', null, t('judgeAuto')),
+                  ),
+                  fieldRow(t('judgeAutoLimit'), h('input', {
+                    style: styles.input,
+                    type: 'number',
+                    min: 1,
+                    max: 200,
+                    step: 1,
+                    value: judgeForm.auto?.maxPerHour ?? 20,
+                    onChange: (event) => patchAuto({ maxPerHour: Number(event.target.value) }),
+                  })),
+                ),
+
                 h('h3', { style: styles.judgeSubtitle }, t('marks')),
                 h('p', { style: styles.note }, t('marksHint')),
                 fieldRow(
@@ -904,9 +944,10 @@ window.__ModuleLoader__.load({
           : h(
               'div',
               { style: styles.meters },
+              meter(t('awaiting'), summary.awaiting ?? 0),
               meter(t('entries'), stats.total),
+              meter(t('approvedStatus'), stats.byStatus?.approved ?? 0),
               meter(t('pending'), stats.byStatus?.pending ?? 0),
-              meter(t('resolved'), stats.byStatus?.resolved ?? 0),
               meter(t('promotions'), stats.promotions?.total ?? 0),
               meter(t('dueReview'), stats.promotions?.due ?? 0),
             ),

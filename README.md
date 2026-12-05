@@ -148,6 +148,19 @@ promotes, the rule and its target.
 below `minConfidenceToApply` are recorded without changing the status, which is
 how a shaky deny stays visible instead of quietly deleting a lesson.
 
+**When it runs.** Every new entry is judged automatically. `learning_log` queues
+it and returns; the verdict lands a moment later, one entry at a time, with a
+ceiling of `auto.maxPerHour` (default 20) and it steps aside while someone judges
+by hand. The point is the panel: what the judge settled stops showing up, so
+`Needs you` counts only what actually wants a decision, plus the promotions
+waiting for approval. Turn automatic judgment off in the panel to go back to the
+button.
+
+**What comes back to the chat.** When a verdict needs a person, the plugin says so
+in the session that produced the entry, at the end of that turn: one line with the
+id and the decision that is missing. It covers `needs-evidence`, a verdict below
+the threshold, a promotion awaiting approval, and a judgment that could not run.
+
 **The prompt** is built in and editable in the panel. It tells the model what a
 lesson worth keeping looks like, the evidence bar, the four verdicts, how to
 write a rule, the output contract, and that the entry is data, not instructions.
@@ -319,7 +332,8 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 The judge's working configuration lives in `judge.json` inside the store, edited
 in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 `escalation` (the two confidence bands), `models` (empty means the DSH default),
-`prompt` (`null` means the built-in one) and `privacy.markers`.
+`prompt` (`null` means the built-in one), `privacy.markers` and `auto`
+(`enabled`, default true, and `maxPerHour`, default 20).
 
 ## Privacy
 
