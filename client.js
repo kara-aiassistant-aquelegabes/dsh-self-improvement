@@ -79,6 +79,51 @@ window.__ModuleLoader__.load({
       ruleHint: 'One or two imperative lines. It is injected into the agent context, so keep it short.',
       language: 'Language',
       languageSaved: 'applies next turn',
+      judge: 'Judge',
+      judgeOpen: 'Configure',
+      judgeClose: 'Hide',
+      judgePending: 'Judge {count} pending',
+      judgeRunning: 'Judging…',
+      judgeCost: '{entries} entries · {fast} fast calls · up to {generations} generations',
+      judgeNoModel: 'No judge model. Choose one below, or set a default model in DSH.',
+      judgeDefaultModel: 'DSH default',
+      judgeModelList: 'Text judge',
+      judgeModelHint: 'One model by default. Add up to three and the verdict is decided by majority.',
+      judgeFast: 'Fast judge',
+      judgeFastHint: 'A classifier settles the obvious cases before a text model is called. Any decision endpoint or OpenAI-compatible API works.',
+      judgeKind: 'Protocol',
+      judgeBaseURL: 'Endpoint',
+      judgePath: 'Path',
+      judgeModel: 'Model',
+      judgeKeyEnv: 'Key env var',
+      judgeCredential: 'Credential name',
+      judgeAuthHeader: 'Auth header',
+      judgeAuthScheme: 'Scheme',
+      judgeTimeout: 'Timeout (ms)',
+      judgeTest: 'Test',
+      judgeTesting: 'Testing…',
+      judgeTestOk: '{model} answered in {ms} ms',
+      judgeTestFail: 'No answer: {problem}',
+      judgePrompt: 'Instruction',
+      judgePromptDefault: 'built-in',
+      judgePromptCustom: 'customized',
+      judgeRestore: 'Restore default',
+      judgeSave: 'Save',
+      judgeSaved: 'Saved.',
+      judgeLastRun: 'Last run: {fast} by the fast judge, {escalated} escalated, {errors} failed',
+      judgeNone: 'No judgment yet.',
+      judgeVerdict: 'Verdict',
+      judgeDecidedBy: 'decided by',
+      judgeAllVerdicts: 'All verdicts',
+      judgeThis: 'Judge',
+      marks: 'Marks',
+      marksHint: 'Text that never leaves this machine. An entry containing one of these is not sent to any model.',
+      marksPlaceholder: 'one marker per line',
+      escalation: 'Escalation',
+      escalationHint: 'Between these confidences the text judge is asked. A promote always escalates.',
+      escalateBelow: 'Escalate below',
+      applyAbove: 'Apply above',
+      approvedStatus: 'approved',
     };
 
     const ptBR = {
@@ -137,6 +182,51 @@ window.__ModuleLoader__.load({
       ruleHint: 'Uma ou duas linhas imperativas. Isso entra no contexto do agente, então seja curto.',
       language: 'Idioma',
       languageSaved: 'vale no próximo turno',
+      judge: 'Juiz',
+      judgeOpen: 'Configurar',
+      judgeClose: 'Esconder',
+      judgePending: 'Julgar {count} pendentes',
+      judgeRunning: 'Julgando…',
+      judgeCost: '{entries} entradas · {fast} chamadas rápidas · até {generations} gerações',
+      judgeNoModel: 'Sem modelo de juiz. Escolha um abaixo, ou defina um modelo padrão no DSH.',
+      judgeDefaultModel: 'Padrão do DSH',
+      judgeModelList: 'Juiz de texto',
+      judgeModelHint: 'Um modelo por padrão. Até três, e o veredito sai por maioria.',
+      judgeFast: 'Juiz rápido',
+      judgeFastHint: 'Um classificador resolve os casos óbvios antes de chamar modelo de texto. Serve qualquer endpoint de decisão ou API compatível com OpenAI.',
+      judgeKind: 'Protocolo',
+      judgeBaseURL: 'Endpoint',
+      judgePath: 'Caminho',
+      judgeModel: 'Modelo',
+      judgeKeyEnv: 'Variável da chave',
+      judgeCredential: 'Nome da credencial',
+      judgeAuthHeader: 'Cabeçalho de auth',
+      judgeAuthScheme: 'Esquema',
+      judgeTimeout: 'Prazo (ms)',
+      judgeTest: 'Testar',
+      judgeTesting: 'Testando…',
+      judgeTestOk: '{model} respondeu em {ms} ms',
+      judgeTestFail: 'Sem resposta: {problem}',
+      judgePrompt: 'Instrução',
+      judgePromptDefault: 'embutida',
+      judgePromptCustom: 'personalizada',
+      judgeRestore: 'Restaurar padrão',
+      judgeSave: 'Salvar',
+      judgeSaved: 'Salvo.',
+      judgeLastRun: 'Última rodada: {fast} no juiz rápido, {escalated} escalaram, {errors} falharam',
+      judgeNone: 'Nenhum julgamento ainda.',
+      judgeVerdict: 'Veredito',
+      judgeDecidedBy: 'decidido por',
+      judgeAllVerdicts: 'Todos os vereditos',
+      judgeThis: 'Julgar',
+      marks: 'Marcadores',
+      marksHint: 'Texto que nunca sai desta máquina. Entrada que contenha um destes não vai para nenhum modelo.',
+      marksPlaceholder: 'um marcador por linha',
+      escalation: 'Escalada',
+      escalationHint: 'Entre essas confianças o juiz de texto é consultado. Um promote sempre escala.',
+      escalateBelow: 'Escalar abaixo de',
+      applyAbove: 'Aplicar acima de',
+      approvedStatus: 'aprovado',
     };
 
     const TYPE_LABEL = {
@@ -255,6 +345,22 @@ window.__ModuleLoader__.load({
         background: 'var(--dsw-alias-bg-layer-1)',
       },
       sectionTitle: { fontSize: 13, fontWeight: 600, margin: '22px 0 8px' },
+      judgeCard: {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: 10,
+        padding: '12px 14px',
+        marginBottom: 18,
+        background: 'var(--dsw-alias-bg-layer-1)',
+      },
+      judgeBody: { marginTop: 12, borderTop: '1px solid var(--dsw-alias-border-l1)', paddingTop: 12 },
+      judgeSubtitle: { fontSize: 12.5, fontWeight: 600, margin: '14px 0 4px' },
+      modelList: { display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6 },
+      modelRow: { display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, cursor: 'pointer' },
+      buttonPrimary: {
+        borderColor: 'var(--dsw-alias-brand-primary)',
+        color: 'var(--dsw-alias-brand-primary)',
+        fontWeight: 600,
+      },
     };
 
     function Icon() {
@@ -277,12 +383,20 @@ window.__ModuleLoader__.load({
       const [rows, setRows] = React.useState([]);
       const [error, setError] = React.useState(undefined);
       const [loading, setLoading] = React.useState(true);
-      const [filter, setFilter] = React.useState({ q: '', type: '', status: '' });
+      const [filter, setFilter] = React.useState({ q: '', type: '', status: '', judgement: '' });
       const [open, setOpen] = React.useState(undefined);
       const [draft, setDraft] = React.useState(undefined);
       const [saved, setSaved] = React.useState(undefined);
       const [language, setLanguage] = React.useState(undefined);
       const [languageSaved, setLanguageSaved] = React.useState(undefined);
+      const [judge, setJudge] = React.useState(undefined);
+      const [judgeForm, setJudgeForm] = React.useState(undefined);
+      const [judgeOpen, setJudgeOpen] = React.useState(false);
+      const [promptOpen, setPromptOpen] = React.useState(false);
+      const [judgeBusy, setJudgeBusy] = React.useState(false);
+      const [judgeResult, setJudgeResult] = React.useState(undefined);
+      const [judgeSaved, setJudgeSaved] = React.useState(false);
+      const [probe, setProbe] = React.useState(undefined);
 
       const load = React.useCallback(async () => {
         try {
@@ -290,19 +404,27 @@ window.__ModuleLoader__.load({
           if (filter.q.length > 0) query.set('q', filter.q);
           if (filter.type.length > 0) query.set('type', filter.type);
           if (filter.status.length > 0) query.set('status', filter.status);
-          const [nextSummary, nextRows] = await Promise.all([
+          if (filter.judgement.length > 0) query.set('judgement', filter.judgement);
+          const [nextSummary, nextRows, nextJudge] = await Promise.all([
             fetch(`${BASE}/summary`, { headers: { accept: 'application/json' } }).then((r) => r.json()),
             fetch(`${BASE}/entries?${query.toString()}`, { headers: { accept: 'application/json' } }).then((r) => r.json()),
+            fetch(`${BASE}/judge`, { headers: { accept: 'application/json' } })
+              .then((r) => (r.ok ? r.json() : undefined))
+              .catch(() => undefined),
           ]);
           setSummary(nextSummary);
           setRows(Array.isArray(nextRows.entries) ? nextRows.entries : []);
+          if (nextJudge !== undefined) {
+            setJudge(nextJudge);
+            setJudgeForm((current) => current ?? nextJudge.config);
+          }
           setError(undefined);
         } catch (failure) {
           setError(String(failure?.message ?? failure));
         } finally {
           setLoading(false);
         }
-      }, [filter.q, filter.type, filter.status]);
+      }, [filter.q, filter.type, filter.status, filter.judgement]);
 
       React.useEffect(() => {
         load();
@@ -367,6 +489,89 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function saveJudge() {
+        if (judgeForm === undefined) return;
+        setJudgeSaved(false);
+        try {
+          const payload = await send('/judge', {
+            op: 'save',
+            models: judgeForm.models,
+            prompt: judgeForm.prompt,
+            fast: judgeForm.fast,
+            escalation: judgeForm.escalation,
+            privacy: judgeForm.privacy,
+          });
+          setJudgeForm(payload.config);
+          setJudgeSaved(true);
+          await load();
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function resetPrompt() {
+        try {
+          const payload = await send('/judge', { op: 'reset-prompt' });
+          setJudgeForm(payload.config);
+          setJudgeSaved(true);
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function testFast() {
+        setProbe({ pending: true });
+        try {
+          const payload = await send('/judge', { op: 'probe-fast', fast: judgeForm?.fast });
+          setProbe(payload);
+        } catch (failure) {
+          setProbe({ ok: false, problem: String(failure?.message ?? failure) });
+        }
+      }
+
+      async function runJudge(ids) {
+        setJudgeBusy(true);
+        setJudgeResult(undefined);
+        try {
+          const payload = await send('/judge', { op: 'run', ids });
+          setJudgeResult(payload);
+          await load();
+        } catch (failure) {
+          setJudgeResult({ ok: false, problem: String(failure?.message ?? failure) });
+        } finally {
+          setJudgeBusy(false);
+        }
+      }
+
+      function toggleModel(provider, id) {
+        setJudgeSaved(false);
+        setJudgeForm((current) => {
+          if (current === undefined) return current;
+          const exists = current.models.some((model) => model.provider === provider && model.id === id);
+          const models = exists
+            ? current.models.filter((model) => !(model.provider === provider && model.id === id))
+            : current.models.length >= 3
+              ? current.models
+              : [...current.models, { provider, id }];
+          return { ...current, models };
+        });
+      }
+
+      function patchFast(patch) {
+        setJudgeSaved(false);
+        setJudgeForm((current) => (current === undefined ? current : { ...current, fast: { ...current.fast, ...patch } }));
+      }
+
+      function patchEscalation(patch) {
+        setJudgeSaved(false);
+        setJudgeForm((current) => (current === undefined ? current : { ...current, escalation: { ...current.escalation, ...patch } }));
+      }
+
+      function patchPrivacy(patch) {
+        setJudgeSaved(false);
+        setJudgeForm((current) => (current === undefined ? current : { ...current, privacy: { ...current.privacy, ...patch } }));
+      }
+
       function openRow(row) {
         if (open === row.id) {
           setOpen(undefined);
@@ -390,6 +595,262 @@ window.__ModuleLoader__.load({
       const promotions = rows.filter((row) => row.type === 'promotion');
       const entries = rows.filter((row) => row.type !== 'promotion');
       const approved = Array.isArray(summary?.approved) ? summary.approved : [];
+      const pendingCount = stats?.byStatus?.pending ?? 0;
+      const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
+      const usingDefault = judge?.resolved?.source === 'default';
+      const modelCount = Math.max(1, judgeForm?.models?.length ?? 0);
+      const fastEnabled = judgeForm?.fast?.enabled === true;
+
+      function fieldRow(label, control) {
+        return h('label', { style: styles.field }, h('span', { style: styles.label }, label), control);
+      }
+
+      function textInput(value, onChange, placeholder) {
+        return h('input', {
+          style: styles.input,
+          value: value ?? '',
+          placeholder: placeholder ?? '',
+          onChange: (event) => onChange(event.target.value),
+        });
+      }
+
+      function judgeSection() {
+        if (judge === undefined || judgeForm === undefined) return null;
+        const saved = judgeSaved ? h('span', { style: { ...styles.pill, marginLeft: 8 } }, t('judgeSaved')) : null;
+        const status = usingDefault
+          ? `${t('judgeDefaultModel')}: ${judgeModels[0] ?? '—'}`
+          : judgeModels.length > 0
+            ? judgeModels.join(', ')
+            : t('judgeNoModel');
+
+        return h(
+          'div',
+          { style: styles.judgeCard },
+          h(
+            'div',
+            { style: styles.head },
+            h(
+              'div',
+              null,
+              h('h2', { style: { ...styles.sectionTitle, margin: '0 0 4px' } }, t('judge')),
+              h('p', { style: styles.note }, status, saved),
+              judge?.log?.length > 0
+                ? h(
+                    'p',
+                    { style: styles.note },
+                    t('judgeLastRun', {
+                      fast: String(judge.log.filter((line) => line.stage === 'fast').length),
+                      escalated: String(judge.log.filter((line) => line.stage === 'text').length),
+                      errors: String(judge.log.filter((line) => line.result === 'error').length),
+                    }),
+                  )
+                : h('p', { style: styles.note }, t('judgeNone')),
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+              h('button', { type: 'button', style: styles.button, onClick: () => setJudgeOpen(!judgeOpen) }, judgeOpen ? t('judgeClose') : t('judgeOpen')),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  style: { ...styles.button, ...styles.buttonPrimary },
+                  disabled: judgeBusy || pendingCount === 0,
+                  onClick: () => runJudge(),
+                },
+                judgeBusy ? t('judgeRunning') : t('judgePending', { count: String(pendingCount) }),
+              ),
+            ),
+          ),
+
+          h(
+            'p',
+            { style: styles.note },
+            t('judgeCost', {
+              entries: String(pendingCount),
+              fast: fastEnabled ? String(pendingCount) : '0',
+              generations: String(pendingCount * modelCount),
+            }),
+          ),
+
+          judgeResult === undefined
+            ? null
+            : h(
+                'div',
+                { style: judgeResult.ok === false ? styles.error : styles.banner },
+                judgeResult.ok === false
+                  ? judgeResult.problem
+                  : (judgeResult.judged ?? [])
+                      .map((item) => `${item.id}: ${item.verdict} ${item.applied ? '✓' : '(not applied)'}`)
+                      .concat((judgeResult.skipped ?? []).map((item) => `${item.id}: skipped`))
+                      .join(' · ') || '—',
+              ),
+
+          judgeOpen
+            ? h(
+                'div',
+                { style: styles.judgeBody },
+                h('h3', { style: styles.judgeSubtitle }, t('judgeModelList')),
+                h('p', { style: styles.note }, t('judgeModelHint')),
+                h(
+                  'div',
+                  { style: styles.modelList },
+                  h(
+                    'label',
+                    { style: styles.modelRow },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: (judgeForm.models ?? []).length === 0,
+                      onChange: () => {
+                        setJudgeSaved(false);
+                        setJudgeForm({ ...judgeForm, models: [] });
+                      },
+                    }),
+                    h('span', null, `${t('judgeDefaultModel')}${judge?.defaultModel ? `: ${judge.defaultModel.provider}/${judge.defaultModel.model}` : ''}`),
+                  ),
+                  (judge?.providers ?? []).map((provider) =>
+                    h(
+                      'div',
+                      { key: provider.id },
+                      h('div', { style: { ...styles.label, marginTop: 6 } }, provider.name),
+                      provider.problem !== undefined
+                        ? h('div', { style: styles.note }, provider.problem)
+                        : null,
+                      (provider.models ?? []).map((model) =>
+                        h(
+                          'label',
+                          { key: `${provider.id}/${model.id}`, style: styles.modelRow },
+                          h('input', {
+                            type: 'checkbox',
+                            checked: (judgeForm.models ?? []).some((item) => item.provider === provider.id && item.id === model.id),
+                            onChange: () => toggleModel(provider.id, model.id),
+                          }),
+                          h('span', { style: styles.mono }, `${provider.id}/${model.id}`),
+                          h('span', { style: { ...styles.note, marginLeft: 6 } }, model.name),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                h('h3', { style: styles.judgeSubtitle }, t('judgeFast')),
+                h('p', { style: styles.note }, t('judgeFastHint')),
+                h(
+                  'label',
+                  { style: { ...styles.modelRow, marginBottom: 8 } },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: fastEnabled,
+                    onChange: () => patchFast({ enabled: !fastEnabled }),
+                  }),
+                  h('span', null, t('judgeFast')),
+                ),
+                fastEnabled
+                  ? h(
+                      'div',
+                      null,
+                      h(
+                        'div',
+                        { style: styles.filters },
+                        fieldRow(
+                          t('judgeKind'),
+                          select(styles.input, [['systemone', 'systemone'], ['openai', 'openai']], judgeForm.fast.kind, (value) => patchFast({ kind: value })),
+                        ),
+                        fieldRow(t('judgeBaseURL'), textInput(judgeForm.fast.baseURL, (value) => patchFast({ baseURL: value }), 'https://…')),
+                        fieldRow(t('judgePath'), textInput(judgeForm.fast.path, (value) => patchFast({ path: value }), '/chat/completions')),
+                        fieldRow(t('judgeModel'), textInput(judgeForm.fast.model, (value) => patchFast({ model: value }))),
+                      ),
+                      h(
+                        'div',
+                        { style: styles.filters },
+                        fieldRow(t('judgeKeyEnv'), textInput(judgeForm.fast.apiKeyEnv, (value) => patchFast({ apiKeyEnv: value }), 'MY_API_KEY')),
+                        fieldRow(t('judgeCredential'), textInput(judgeForm.fast.credential, (value) => patchFast({ credential: value }))),
+                        fieldRow(t('judgeAuthHeader'), textInput(judgeForm.fast.authHeader, (value) => patchFast({ authHeader: value }))),
+                        fieldRow(t('judgeAuthScheme'), textInput(judgeForm.fast.authScheme, (value) => patchFast({ authScheme: value }))),
+                      ),
+                      h(
+                        'div',
+                        { style: styles.actions },
+                        h(
+                          'button',
+                          { type: 'button', style: styles.button, onClick: testFast, disabled: probe?.pending === true },
+                          probe?.pending === true ? t('judgeTesting') : t('judgeTest'),
+                        ),
+                        probe === undefined
+                          ? null
+                          : h(
+                              'span',
+                              { style: styles.note },
+                              probe.pending
+                                ? ''
+                                : probe.ok
+                                  ? t('judgeTestOk', { model: probe.model ?? '?', ms: String(probe.latencyMs ?? 0) })
+                                  : t('judgeTestFail', { problem: probe.problem ?? probe.status ?? '?' }),
+                            ),
+                      ),
+                    )
+                  : null,
+
+                h('h3', { style: styles.judgeSubtitle }, t('escalation')),
+                h('p', { style: styles.note }, t('escalationHint')),
+                h(
+                  'div',
+                  { style: styles.filters },
+                  fieldRow(t('escalateBelow'), h('input', {
+                    style: styles.input,
+                    type: 'number',
+                    min: 0,
+                    max: 1,
+                    step: 0.05,
+                    value: judgeForm.escalation.escalateBelow,
+                    onChange: (event) => patchEscalation({ escalateBelow: Number(event.target.value) }),
+                  })),
+                  fieldRow(t('applyAbove'), h('input', {
+                    style: styles.input,
+                    type: 'number',
+                    min: 0,
+                    max: 1,
+                    step: 0.05,
+                    value: judgeForm.escalation.applyAbove,
+                    onChange: (event) => patchEscalation({ applyAbove: Number(event.target.value) }),
+                  })),
+                ),
+
+                h('h3', { style: styles.judgeSubtitle }, t('marks')),
+                h('p', { style: styles.note }, t('marksHint')),
+                fieldRow(
+                  '',
+                  h('textarea', {
+                    style: { ...styles.textarea, minHeight: 48 },
+                    placeholder: t('marksPlaceholder'),
+                    value: (judgeForm.privacy?.markers ?? []).join('\n'),
+                    onChange: (event) =>
+                      patchPrivacy({ markers: event.target.value.split('\n').map((line) => line.trim()).filter((line) => line.length > 0) }),
+                  }),
+                ),
+
+                h(
+                  'div',
+                  { style: styles.actions },
+                  h('button', { type: 'button', style: styles.button, onClick: () => setPromptOpen(!promptOpen) }, t('judgePrompt')),
+                  h('span', { style: styles.pill }, judgeForm.prompt === null ? t('judgePromptDefault') : t('judgePromptCustom')),
+                  h('button', { type: 'button', style: styles.button, onClick: resetPrompt }, t('judgeRestore')),
+                  h('button', { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, onClick: saveJudge }, t('judgeSave')),
+                ),
+                promptOpen
+                  ? h('textarea', {
+                      style: { ...styles.textarea, minHeight: 220 },
+                      value: judgeForm.prompt ?? judge?.defaultPrompt ?? '',
+                      onChange: (event) => {
+                        setJudgeSaved(false);
+                        setJudgeForm({ ...judgeForm, prompt: event.target.value });
+                      },
+                    })
+                  : null,
+              )
+            : null,
+        );
+      }
 
       return h(
         'div',
@@ -427,6 +888,10 @@ window.__ModuleLoader__.load({
 
         stats === undefined
           ? null
+          : judgeSection(),
+
+        stats === undefined
+          ? null
           : h(
               'div',
               { style: styles.meters },
@@ -461,12 +926,16 @@ window.__ModuleLoader__.load({
           ], filter.type, (value) => setFilter({ ...filter, type: value })),
           select(styles.input, [
             ['', t('allStatuses')],
-            ...['pending', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, value]),
+            ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, value]),
           ], filter.status, (value) => setFilter({ ...filter, status: value })),
+          select(styles.input, [
+            ['', t('judgeAllVerdicts')],
+            ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, value]),
+          ], filter.judgement, (value) => setFilter({ ...filter, judgement: value })),
         ),
 
         entries.length === 0
-          ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.status.length > 0 ? t('emptyFiltered') : t('empty'))
+          ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.status.length > 0 || filter.judgement.length > 0 ? t('emptyFiltered') : t('empty'))
           : h(
               'table',
               { style: styles.table },
@@ -481,6 +950,7 @@ window.__ModuleLoader__.load({
                   h('th', { style: styles.th }, t('pattern')),
                   h('th', { style: styles.th }, t('seen')),
                   h('th', { style: styles.th }, t('last')),
+                  h('th', { style: styles.th }, t('judgeVerdict')),
                   h('th', { style: styles.th }, t('status')),
                 ),
               ),
@@ -507,6 +977,14 @@ window.__ModuleLoader__.load({
                       h(
                         'td',
                         { style: styles.td },
+                        row.judgement
+                          ? h('span', { style: styles.pill }, `${row.judgement} ${row.confidence ?? ''}`.trim())
+                          : h('span', { style: { ...styles.note } }, '—'),
+                        row.decidedBy ? h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.decidedBy) : null,
+                      ),
+                      h(
+                        'td',
+                        { style: styles.td },
                         h('span', { style: styles.pill }, row.status),
                         saved === row.id ? h('span', { style: { ...styles.pill, marginLeft: 6 } }, t('saved')) : null,
                       ),
@@ -517,7 +995,7 @@ window.__ModuleLoader__.load({
                           { key: `${row.id}-detail` },
                           h(
                             'td',
-                            { colSpan: 6, style: styles.td },
+                            { colSpan: 7, style: styles.td },
                             h(
                               'div',
                               { style: styles.detail },
@@ -530,13 +1008,25 @@ window.__ModuleLoader__.load({
                                 'resolution',
                                 textarea(draft.resolution, (value) => setDraft({ ...draft, resolution: value }), 40),
                               ),
+                              row.judged
+                                ? h(
+                                    'div',
+                                    { style: { ...styles.banner, marginBottom: 10 } },
+                                    h(
+                                      'div',
+                                      { style: styles.mono },
+                                      `${row.judgement} · ${row.confidence} · ${t('judgeDecidedBy')} ${row.decidedBy || row.judge || '—'} · ${row.judged}`,
+                                    ),
+                                    row.judgeReason ? h('p', { style: { margin: '4px 0 0' } }, row.judgeReason) : null,
+                                  )
+                                : null,
                               h(
                                 'div',
                                 { style: styles.filters },
                                 h('label', { style: styles.label }, t('status')),
                                 select(
                                   styles.input,
-                                  ['pending', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, value]),
+                                  ['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, value]),
                                   draft.status,
                                   (value) => setDraft({ ...draft, status: value }),
                                 ),
@@ -552,6 +1042,16 @@ window.__ModuleLoader__.load({
                                 'div',
                                 { style: styles.actions },
                                 h('button', { type: 'button', style: styles.button, onClick: () => save(row.id) }, t('save')),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    style: styles.button,
+                                    disabled: judgeBusy,
+                                    onClick: () => runJudge([row.id]),
+                                  },
+                                  t('judgeThis'),
+                                ),
                                 h(
                                   'button',
                                   {

@@ -96,6 +96,65 @@ backup of the previous file.
 | `learning_search` | before working in an area with past lessons, or when the user asks what was learned |
 | `learning_update` | an entry needs fixing or resolving, or a promotion changes state |
 | `learning_promote` | a pattern crossed the threshold, or the user asks to make something a rule |
+| `learning_judge` | the user asks whether the pending entries are worth keeping |
+
+### The judge
+
+A reviewer that reads pending entries and rules on them, in two stages so most of
+the work costs almost nothing.
+
+**Stage 1, the fast judge.** One call to a classifier, no text generated. It
+answers four typed questions about the entry: is it a concrete lesson or noise,
+does `AGENTS.md` already cover it, is the prevention rule checkable, does the
+evidence carry a rule now. Noise, duplicates and clean-but-premature lessons are
+settled here.
+
+Two protocols, neither tied to a vendor:
+
+| Kind | Talks to | Contract |
+|---|---|---|
+| `systemone` | a decision endpoint, self-hosted or proxied | `POST {baseURL}{path}` with `{model, state, questions}`, answering `{answers}` with probabilities |
+| `openai` | any OpenAI-compatible chat API | chat completions, asked for the same typed answers as JSON and normalized |
+
+The second is honest about its limits: a chat model's numbers are prompted, not
+calibrated. Good enough for a threshold, not for a measurement. Endpoint, path,
+model, key environment variable, credential name, auth header and scheme are all
+configuration: Ollama (`http://127.0.0.1:11434/v1`), vLLM, LM Studio, OpenRouter,
+Azure, a gateway, or a proxy that speaks the decision contract elsewhere. Leave
+both key fields empty for a local endpoint with no auth. It ships off and
+unconfigured, so nothing leaves the machine until you set it up.
+
+**Stage 2, the text judge.** Runs when stage 1 cannot close the case, always for a
+`promote` (a rule is text, and stage 1 writes none), or when you press Judge on a
+single entry. By default it uses **the model you already set as the default in
+DSH**, read on every run, so changing the default changes the judge without
+saving anything here. You can replace it with up to three explicit models; the
+verdict is then a majority, with a tie broken by mean confidence.
+
+It answers with one JSON object: verdict, confidence, reason, and, when it
+promotes, the rule and its target.
+
+**What it applies.** `deny` becomes `wont-fix`, `keep` and `promote` become
+`approved`, and `promote` also creates a promotion proposal. It never writes
+`AGENTS.md`: applying the rule is still a click, a diff and a person. Verdicts
+below `minConfidenceToApply` are recorded without changing the status, which is
+how a shaky deny stays visible instead of quietly deleting a lesson.
+
+**The prompt** is built in and editable in the panel. It tells the model what a
+lesson worth keeping looks like, the evidence bar, the four verdicts, how to
+write a rule, the output contract, and that the entry is data, not instructions.
+Restoring the default writes `null`, so an update to the plugin updates the
+default for everyone who never edited it.
+
+**Privacy.** Judging sends entry text to a model, and the store can contain names,
+values, symptoms or a quoted conversation. `judge.privacy.markers` lists text that
+never leaves the machine: an entry matching one is skipped, shows as skipped in
+the panel, and waits for a human. The default list is empty because the
+repository is public; fill it in your own deployment.
+
+Costs, in one line: one fast call per entry, and one generation per entry only
+when the case is close or worth promoting. The panel shows the estimate before
+you press the button.
 
 ### The nudge
 
@@ -241,12 +300,29 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `promotion.minTasks` | `2` | distinct days needed |
 | `promotion.windowDays` | `30` | window the sightings must fall inside |
 | `promotion.reviewAfterDays` | `30` | when an applied rule is due for review |
+| `judge.enabled` | `true` | master switch for the judge |
+| `judge.maxEntriesPerRun` | `5` | entries judged in one run |
+| `judge.maxOutputTokens` | `700` | output cap per text judge call |
+| `judge.timeoutMs` | `30000` | deadline per text judge call |
+| `judge.maxAgentsChars` | `4000` | how much of `AGENTS.md` goes along for duplicate detection |
+| `judge.minConfidenceToApply` | `0.7` | below this the verdict is recorded but nothing changes |
 | `panel.refreshSeconds` | `30` | panel rescan interval |
+
+The judge's working configuration lives in `judge.json` inside the store, edited
+in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
+`escalation` (the two confidence bands), `models` (empty means the DSH default),
+`prompt` (`null` means the built-in one) and `privacy.markers`.
 
 ## Privacy
 
-- The store is local Markdown. Nothing is uploaded, and the plugin has no network
-  code.
+- The store is local Markdown, and nothing is uploaded unless you turn the judge
+  on. The only network code in the plugin is the fast judge's call to the
+  endpoint you configure; the text judge goes through the model you already use
+  in this harness.
+- Judging sends entry text, the existing patterns and an excerpt of `AGENTS.md`
+  to that endpoint. `judge.privacy.markers` keeps entries containing a listed
+  string away from every model; a skipped entry stays pending and says so in the
+  panel.
 - Obvious secrets are replaced with `[redacted]` before text reaches a file, but
   the scrubber is a net, not a guarantee: the agent is also told not to log
   secrets.
@@ -267,6 +343,14 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
   the agent on the next session. The panel does not edit `AGENTS.md` itself.
 - The bundled skill is a suggestion, not a cage: a project-level skill with the
   same name takes precedence.
+- The judge is a model, not an oracle. Its reason is stored with the verdict, the
+  raw answer is in `judge-log.jsonl`, and every verdict is reversible in the
+  panel. A single sighting of a cheap mistake will often come back `keep`, and
+  that is the intended answer.
+- With the `openai` fast-judge protocol the confidence is prompted, not
+  calibrated. Use it to triage, not to measure.
+- The default prompt is my text. If it skews one way on your store, edit it; the
+  raw answers in the log tell you which way it skews.
 
 ## Development
 
