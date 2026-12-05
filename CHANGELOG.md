@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.2.0 — 2026-12-05
+
+The judge.
+
+- Two stages. A **fast judge** asks a classifier four typed questions (`durabilidade`,
+  `duplicata`, `acionabilidade`, `promocao`) and settles noise, duplicates and
+  clean-but-premature lessons without generating a token. A **text judge** runs
+  only when the first stage cannot close the case, or when the verdict is
+  `promote`, and writes the reason and the rule.
+- The fast judge is provider-agnostic: `systemone` speaks the decision-endpoint
+  contract with probabilities, `openai` speaks any OpenAI-compatible chat API and
+  normalizes the answer. Endpoint, path, model, key environment variable,
+  credential name, auth header and scheme are all configuration. Two empty key
+  fields mean no auth header, which is what a local endpoint needs. It ships
+  disabled and unconfigured.
+- The text judge uses the model the user already set as default in DSH
+  (`agentDefaultModel.currentSelection()`), resolved on every run, and accepts up
+  to three explicit models with a majority vote. An empty list means "follow the
+  DSH default".
+- Verdicts apply what is cheap and reversible: `deny` becomes `wont-fix`,
+  `keep` and `promote` become the new status `approved`, and `promote` also
+  creates a promotion proposal. `AGENTS.md` is never written by the judge.
+- New status `approved` and new entry fields `judged`, `judgement`,
+  `confidence`, `judge`, `decided-by`, plus a `### Judge` section with the reason.
+- New `judge.json` and `judge-log.jsonl` in the store directory; the plugin
+  settings carry only the switch and the numeric limits, because the model list
+  is dynamic and the prompt is a textarea.
+- Editable default prompt (`lib/judge/prompt.js`), restored by writing `null`.
+  The prompt treats the entry as data and tells the model what to do when the
+  entry tries to give it orders.
+- Privacy guard: entries matching a configured marker are never sent to any
+  model and show up as skipped, pending a human decision.
+- `learning_judge` tool, the `Judge` panel section (model picker, fast-judge
+  form with a reachability test, prompt editor, escalation bands, privacy
+  markers, run button with a cost estimate), a verdict column and a verdict
+  filter.
+- Tests: 121, including the fast-judge adapters against a fake transport, the
+  stage-1 composer, the escalation policy, the aggregation of several judges, the
+  store mapping and the new routes.
+
 ## 0.1.7 — 2026-12-04
 
 - The language switch lives in this plugin's own panel. The Plugins page never

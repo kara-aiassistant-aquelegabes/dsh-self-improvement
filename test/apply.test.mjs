@@ -63,9 +63,15 @@ function mount(overrides = {}) {
   return { dir, ...fake };
 }
 
-test('apply registers four tools, the route and the skill provider', async () => {
+test('apply registers the tools, the route and the skill provider', async () => {
   const { tools, route, provider, dir } = mount();
-  assert.deepEqual([...tools.keys()].sort(), ['learning_log', 'learning_promote', 'learning_search', 'learning_update']);
+  assert.deepEqual([...tools.keys()].sort(), [
+    'learning_judge',
+    'learning_log',
+    'learning_promote',
+    'learning_search',
+    'learning_update',
+  ]);
   assert.equal(route().path, '/self-improvement');
   assert.equal(route().kind, 'prefix');
   const skills = await provider().list();
