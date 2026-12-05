@@ -129,9 +129,12 @@ test passed." If it needs a paragraph, it belongs in a skill, not in
 The store can be reviewed by a judge the user configures in the panel. It is not
 your opinion of yourself, and it is not a free pass:
 
-- `learning_judge` runs the same engine the panel button runs. A cheap classifier
-  settles the obvious cases first; a text model writes the reason and the rule
-  when the case is close or worth promoting.
+- **Every new entry is judged automatically.** `learning_log` queues it and
+  returns; the verdict lands in the store a moment later. You do not have to call
+  the judge to keep the store clean.
+- `learning_judge` runs the same engine the panel button runs, for a batch or a
+  single entry. A cheap classifier settles the obvious cases first; a text model
+  writes the reason and the rule when the case is close or worth promoting.
 - Verdicts: `promote` (approved, plus a promotion proposal), `keep` (approved,
   nothing else), `deny` (wont-fix), `needs-evidence` (unchanged).
 - An entry the judge denied is not resurrected by logging it again in the same
@@ -140,8 +143,39 @@ your opinion of yourself, and it is not a free pass:
 - The judge sends the entry text to a model. Entries matching a privacy marker
   are never sent; if the panel shows one as skipped, take the decision to the
   user instead of rephrasing the entry to slip past the marker.
-- Do not call the tool on every turn. It costs a model call per entry, and the
-  user asked for a button, not a background loop.
+
+## Tell the user when a lesson needs them
+
+The judge settles most of the store on its own. What it cannot settle is a
+person's call, and silence about it is the failure this section exists to
+prevent.
+
+A judgment needs the user when:
+
+- the verdict is `needs-evidence`, or was recorded below the apply threshold, so
+  the entry is still `pending`;
+- a promotion proposal was created and waits for approval;
+- the judge could not run at all: no model, no credential, a privacy marker, an
+  error.
+
+When one of these happens, say it in the chat, in one line, with the id and the
+decision that is missing. The plugin also injects this notice at the end of the
+turn that produced the entry, so the common case needs no lookup.
+
+> `LRN-20261205-014` ficou para você: o juiz não decidiu (needs-evidence, 0.40).
+> Mantém como está, reescreve a ação ou descarta?
+
+Rules for that line:
+
+- One entry, one line. Five entries are five short lines or one list, never a
+  paragraph each.
+- Name the decision the user has to make, not what the model thought. "Aprovar
+  'Read the exit code before claiming a pass' como regra em `AGENTS.md`?" beats
+  "the judge returned promote at 0.72".
+- Do not ask again in the same session after the user answered, and do not
+  repeat an entry the user already dismissed.
+- If nothing needs them, say nothing. A store that mostly runs itself is the
+  point.
 
 ## What not to log
 

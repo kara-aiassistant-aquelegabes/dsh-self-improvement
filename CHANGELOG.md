@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 — 2026-12-05
+
+- The judge runs on every new entry by default (`judge.json` `auto.enabled`,
+  on). `learning_log` queues the entry and returns immediately; the verdict
+  lands a moment later. A model call inside the capture path would add seconds to
+  every logged lesson, so the queue drains in the background, one entry at a
+  time, and steps aside while a person judges by hand.
+- `auto.maxPerHour` (default 20) caps the automatic work; when the budget is spent
+  the tool says so in its result instead of dropping the entry silently.
+- `learning_log` reports `judge: {queued: true}` so the model knows a verdict is
+  coming without waiting for it.
+- A verdict that needs a person is announced in the chat: at the end of the turn,
+  the plugin steers one line with the entry id and the decision that is missing.
+  That covers `needs-evidence`, a verdict below the apply threshold, a promotion
+  waiting for approval, and a judgment that could not run. The notice outranks
+  the capture nudge.
+- The panel gains a `Needs you` meter: pending entries plus promotions awaiting
+  approval. Everything the judge settled stops showing up there.
+- The skill gains "Tell the user when a lesson needs them": one line, the id, the
+  decision, no repetition after the answer.
+
 ## 0.2.1 — 2026-12-05
 
 - Fix: the fast judge only looked for `apiKeyEnv` in the process environment, so
