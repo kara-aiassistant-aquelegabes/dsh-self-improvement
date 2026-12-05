@@ -179,6 +179,19 @@ test('search filters and orders by recency', () => {
   assert.equal(store.search({ limit: 1 }).entries.length, 1);
 });
 
+test('a status filter never sweeps promotions in', () => {
+  const dir = tempDir();
+  const store = openStore({ dir });
+  store.ensure();
+  const entry = store.log(base).entry;
+  store.createPromotion(entry.id);
+  assert.equal(store.search({}).total, 2, 'the promotion stays listable without a status filter');
+  const pending = store.search({ status: 'pending' });
+  assert.equal(pending.total, 1);
+  assert.equal(pending.entries[0].id, entry.id);
+  assert.equal(store.search({ state: 'pending' }).total, 1, 'promotions are filtered by state');
+});
+
 test('stats counts types, areas and promotions', () => {
   const dir = tempDir();
   const store = openStore({ dir });

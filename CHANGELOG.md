@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — 2026-12-05
+
+- Fix: a `status` filter swept promotions in, because a promotion block also
+  carries a `status` field from creation. `search({status})` now skips promotion
+  blocks, matching what `stats()` already counted, so the pending list and the
+  panel's status filter show entries only. Promotions are filtered by `state`.
+
 ## 0.3.1 — 2026-12-05
 
 - `learning_log` reports `queued: false` with the reason when automatic judgment
