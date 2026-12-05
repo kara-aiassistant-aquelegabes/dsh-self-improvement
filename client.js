@@ -95,14 +95,16 @@ window.__ModuleLoader__.load({
       judgeBaseURL: 'Endpoint',
       judgePath: 'Path',
       judgeModel: 'Model',
-      judgeKeyEnv: 'Key env var',
-      judgeCredential: 'Credential name',
+      judgeKeyEnv: 'Key env var or credential name',
+      judgeCredential: 'Credential name (takes priority)',
       judgeAuthHeader: 'Auth header',
       judgeAuthScheme: 'Scheme',
       judgeTimeout: 'Timeout (ms)',
       judgeTest: 'Test',
       judgeTesting: 'Testing…',
       judgeTestOk: '{model} answered in {ms} ms',
+      judgeAuthFrom: 'key from {source}',
+      judgeAuthMissing: 'no key for these names: the request would go out without auth',
       judgeTestFail: 'No answer: {problem}',
       judgePrompt: 'Instruction',
       judgePromptDefault: 'built-in',
@@ -198,14 +200,16 @@ window.__ModuleLoader__.load({
       judgeBaseURL: 'Endpoint',
       judgePath: 'Caminho',
       judgeModel: 'Modelo',
-      judgeKeyEnv: 'Variável da chave',
-      judgeCredential: 'Nome da credencial',
+      judgeKeyEnv: 'Variável da chave ou nome da credencial',
+      judgeCredential: 'Nome da credencial (tem prioridade)',
       judgeAuthHeader: 'Cabeçalho de auth',
       judgeAuthScheme: 'Esquema',
       judgeTimeout: 'Prazo (ms)',
       judgeTest: 'Testar',
       judgeTesting: 'Testando…',
       judgeTestOk: '{model} respondeu em {ms} ms',
+      judgeAuthFrom: 'chave de {source}',
+      judgeAuthMissing: 'nenhuma chave para esses nomes: a requisição sairia sem autenticação',
       judgeTestFail: 'Sem resposta: {problem}',
       judgePrompt: 'Instrução',
       judgePromptDefault: 'embutida',
@@ -784,7 +788,12 @@ window.__ModuleLoader__.load({
                               probe.pending
                                 ? ''
                                 : probe.ok
-                                  ? t('judgeTestOk', { model: probe.model ?? '?', ms: String(probe.latencyMs ?? 0) })
+                                  ? [
+                                      t('judgeTestOk', { model: probe.model ?? '?', ms: String(probe.latencyMs ?? 0) }),
+                                      probe.auth?.source
+                                        ? ` · ${t('judgeAuthFrom', { source: probe.auth.source })}`
+                                        : ` · ${t('judgeAuthMissing')}`,
+                                    ].join('')
                                   : t('judgeTestFail', { problem: probe.problem ?? probe.status ?? '?' }),
                             ),
                       ),

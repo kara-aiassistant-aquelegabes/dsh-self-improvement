@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1 — 2026-12-05
+
+- Fix: the fast judge only looked for `apiKeyEnv` in the process environment, so
+  a key already saved in the harness credential store (`.credentials.yaml`) was
+  invisible unless it was also exported. Both key fields are now reference names:
+  the credential store is asked first, which resolves a name through its own
+  layers and then the ambient environment, and the direct environment read stays
+  as the last resort.
+- `probe-fast` reports which source supplied the key (`credential:NAME`,
+  `env:NAME`) or that none did, and the panel shows it next to the Test result.
+- Labels: "Key env var or credential name" and "Credential name (takes priority)".
+
 ## 0.2.0 — 2026-12-05
 
 The judge.
