@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-05
+
+- `learning_log` reports `queued: false` with the reason when automatic judgment
+  is on but no judge is usable (no fast judge and no resolvable text model),
+  instead of queueing an entry that would never be judged.
+
 ## 0.3.0 — 2026-12-05
 
 - The judge runs on every new entry by default (`judge.json` `auto.enabled`,
