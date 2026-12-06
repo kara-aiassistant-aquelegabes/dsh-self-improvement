@@ -109,8 +109,23 @@ test('a verdict that needs a person is announced in the chat', async () => {
 
   emit('agent/turn-stopping', { agent, turn: 1 });
   assert.equal(steered.length, 1);
-  assert.match(steered[0], new RegExp(result.id));
-  assert.match(steered[0], /needs the user/);
+  // `agent.steer` writes its argument straight into the durable inbox log, and
+  // the log reader refuses anything in `inserted` that is not a message object.
+  // A bare string here makes the whole session unreadable on its next load.
+  const [message] = steered;
+  assert.equal(typeof message, 'object', 'steer must receive a message, not text');
+  assert.notEqual(message, null);
+  assert.equal(typeof message.id, 'string');
+  assert.equal(message.role, 'user');
+  assert.deepEqual(
+    message.content.map((block) => block.type),
+    ['text'],
+  );
+  const text = message.content.map((block) => block.text).join('');
+  assert.match(text, new RegExp(result.id));
+  assert.match(text, /needs the user/);
+  assert.equal(message.source.kind, 'self-improvement');
+  assert.equal(message.source.form, 'notice');
 });
 
 test('automatic judgment off leaves the entry pending and silent', async () => {

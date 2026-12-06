@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.3 — 2026-12-06
+
+- Fix, the 0.1.3 defect again at a different call site: the automatic judge's
+  "needs a person" notice reached `agent.steer` as a plain string. The steer
+  writes its argument straight into the durable inbox log, so the log got an
+  `agent/inbox/spliced` row whose `inserted` held text, and the whole session
+  stopped loading with `agent/inbox/spliced requires message objects`. The
+  notice now goes through `noticeMessage()`, like the capture nudge already did.
+- `noticeMessage(text, summary)` is the one builder for a steering message;
+  `nudgeMessage(signal, matched)` is a thin wrapper over it, so a new notice has
+  nothing left to get wrong.
+- Test: the judge path asserts the steered value is a message object, and
+  `test/steer-shape.test.mjs` scans `lib/` so a bare string passed to `steer` or
+  `followup` fails the suite instead of corrupting a session. A session log
+  written by 0.3.2 is repaired by `scripts/repair-session-log.mjs`, unchanged.
+
 ## 0.3.2 — 2026-12-05
 
 - Fix: a `status` filter swept promotions in, because a promotion block also
