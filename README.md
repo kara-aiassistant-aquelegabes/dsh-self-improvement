@@ -146,7 +146,9 @@ promotes, the rule and its target.
 `approved`, and `promote` also creates a promotion proposal. It never writes
 `AGENTS.md`: applying the rule is still a click, a diff and a person. Verdicts
 below `minConfidenceToApply` are recorded without changing the status, which is
-how a shaky deny stays visible instead of quietly deleting a lesson.
+how a shaky deny stays visible instead of quietly deleting a lesson. A `promote`
+whose rule fails the bar in `lib/rules.js` produces no proposal, so that case is
+handed back to the chat instead of reading as settled.
 
 **When it runs.** Every new entry is judged automatically. `learning_log` queues
 it and returns; the verdict lands a moment later, one entry at a time, with a
@@ -231,6 +233,55 @@ from now on, not what is already in the files.
 `learning-loop` is published as a skill provider, reading `skill/SKILL.md` from
 disk on every catalog read. Edit that file and the next turn uses the new
 version. A project copy of the same name still wins.
+
+## Automatic application and closing
+
+Both switches are off, and the plugin behaves exactly as the rest of this README
+describes until someone turns one on. They exist because a store that nominates a
+promotion and then waits forever slowly turns a short list of real decisions into
+noise, and because an entry that never repeats sits in `pending` for good.
+
+**`promotion.autoApply`** (default `false`) writes a promotion to the global
+`AGENTS.md` during a sweep. Turning it on is a deliberate trade: you give up
+reading the diff. What you do not give up is the bar, the deduplication, the
+backup or the provenance.
+
+- The bar is code, in `lib/rules.js`: a rule that is empty, over 320 characters,
+  more than two lines, or that hedges (`consider`, `try to`) is refused, and the
+  promotion is closed as `rejected` with the reason instead of staying pending.
+  The same module builds the proposal a person approves, so both paths agree on
+  what a rule is.
+- A rule already in the file is recorded as `applied` without a second write.
+  Matching ignores the provenance suffix, so a hand-written duplicate counts.
+- The file is replaced through a temp file and a rename, because every session
+  reads it at startup. The previous content is kept as `AGENTS.md.bak-<stamp>`,
+  and the newest 20 are kept beside it.
+- The bullet carries its provenance, `- <rule> (<id>, seen Nx since <date>)`,
+  which is what makes an applied rule traceable back to the entry that earned it.
+- Only `agents-global` is eligible. A `skill` promotion means a second file this
+  module cannot validate, so it keeps the manual flow.
+- `promotion.maxPerRun` (default 5) bounds one sweep, which is the only thing
+  bounding the file's growth.
+- `promotion.agentsFile` names the file; empty means `$DSH_HOME/AGENTS.md`. One
+  resolver answers for both the sweep and the proposal, so the two cannot name
+  different files.
+
+**`autoResolve`** (default off) closes a pending entry that aged without
+repeating: a single sighting past `autoResolve.afterDays` (default 7), or a repeat
+that never crossed the day threshold and sat out the whole
+`promotion.windowDays` window. It is a statement about elapsed time, not a verdict
+about the lesson, so the entry closes as `resolved` with `decided-by:
+auto-resolve` and a resolution saying so. A later sighting reopens it. It never
+touches an entry a live promotion covers, because the decision there belongs to
+the promotion.
+
+Both halves run in one idempotent pass, which the plugin calls on mount and again
+when a sighting crosses the threshold. A failure is logged as a warning and
+never keeps the plugin from loading.
+
+**The limit worth stating.** Nothing bounds how much `AGENTS.md` grows except
+`maxPerRun` and the fact that a duplicate is never written. The switch is worth
+turning on for a store that is already curated, not to replace curation.
 
 ## The loop in practice
 
@@ -321,6 +372,11 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `promotion.minTasks` | `2` | distinct days needed |
 | `promotion.windowDays` | `30` | window the sightings must fall inside |
 | `promotion.reviewAfterDays` | `30` | when an applied rule is due for review |
+| `promotion.autoApply` | `false` | write a promotion to `AGENTS.md` without a person approving it |
+| `promotion.maxPerRun` | `5` | promotions applied automatically in one sweep |
+| `promotion.agentsFile` | *(empty)* | file the `agents-global` target writes; empty means `$DSH_HOME/AGENTS.md` |
+| `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
+| `autoResolve.afterDays` | `7` | days without a repeat before a single sighting is closed |
 | `judge.enabled` | `true` | master switch for the judge |
 | `judge.maxEntriesPerRun` | `5` | entries judged in one run |
 | `judge.maxOutputTokens` | `700` | output cap per text judge call |
@@ -362,7 +418,9 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 - Two harness instances writing the same store at once can lose one write; the
   write is atomic per file, the read-modify-write is not locked across processes.
 - Approving in the panel marks the promotion `approved`; the snippet is applied by
-  the agent on the next session. The panel does not edit `AGENTS.md` itself.
+  the agent on the next session. The panel does not edit `AGENTS.md` itself,
+  unless `promotion.autoApply` is on, and then it is the sweep that writes, not
+  the panel.
 - The bundled skill is a suggestion, not a cage: a project-level skill with the
   same name takes precedence.
 - The judge is a model, not an oracle. Its reason is stored with the verdict, the

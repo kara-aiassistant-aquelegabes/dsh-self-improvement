@@ -141,3 +141,23 @@ test('automatic judgment off leaves the entry pending and silent', async () => {
   emit('agent/turn-stopping', { agent, turn: 1 });
   assert.equal(steered.length, 0);
 });
+
+test('a promote whose rule fails the bar is handed back instead of read as settled', async () => {
+  // The verdict said promote, so the entry would be approved. The rule cannot
+  // become a proposal, though, and an approval with no rule anywhere reads as
+  // finished when nothing is written. The case has to come back to a person.
+  const { tools, store, emit } = mount({
+    verdict: { verdict: 'promote', confidence: 0.9, reason: 'Real rule.', rule: 'Consider reading the exit code.', target: 'agents-global' },
+  });
+  const steered = [];
+  const agent = { session: { id: 's4' }, steer: (text) => steered.push(text) };
+  const result = await tools.get('learning_log').execute(logArgs, { agent });
+  const judged = await waitFor(() => (store.get(result.id).judgement ?? '').length > 0);
+  assert.equal(judged, true);
+  assert.equal(store.get(result.id).judgement, 'promote');
+
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1, 'the missing rule is announced, not swallowed');
+  const text = steered[0].content.map((block) => block.text).join('');
+  assert.match(text, new RegExp(result.id));
+});

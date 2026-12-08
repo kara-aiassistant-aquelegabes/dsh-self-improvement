@@ -14,7 +14,9 @@ fail in ways worth naming:
   you cannot review a diff, and the agent cannot hand you the three rules it
   thinks it knows.
 - **Automatic self-editing.** The failure mode is invisible: plausible rules
-  written by a model that has no evidence they help, injected forever.
+  written by a model that has no evidence they help, injected forever. This is
+  what `promotion.autoApply` trades against, and why it is off by default and
+  gated by a bar in code rather than by a paragraph of advice.
 
 ## The three approaches considered
 
@@ -49,6 +51,22 @@ biases towards not promoting, which is the safer error.
 edit is the agent's job with ordinary file tools, so the diff is visible in the
 session and reviewable like any other change. The panel writes only to the store.
 
+**Automatic application is off, and turning it on is a trade.** A person who sets
+`promotion.autoApply` gives up reading the diff; that is what the switch is for,
+and leaving it off keeps the paragraph above literally true. What replaces the
+reader is code: `lib/rules.js` refuses an empty rule, a paragraph, more than two
+lines, or a hedge, and closes the promotion as `rejected` rather than leaving it
+pending. The write is idempotent, auditable (the previous file is kept beside it,
+capped at 20 copies) and traceable (the bullet carries the entry id and its
+evidence count). Only `agents-global` qualifies. The switch exists because a
+threshold that nominates and then waits forever is the failure this store
+actually suffers from; it does not mean the original argument stopped holding.
+
+**Closing is not deciding.** `autoResolve` retires an entry that aged without
+repeating, which is a statement about time. The entry closes as `resolved` with
+`decided-by: auto-resolve`, so nothing claims it was judged wrong, and a live
+promotion protects it from the clock.
+
 **Approval and application are separate states.** `approved` means a person said
 yes; `applied` means the file changed. Collapsing them would let the panel claim a
 rule exists when it does not. The gap is visible in the panel and the skill closes
@@ -59,8 +77,14 @@ annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
 configurable, the nudge is capped, and a missed signal costs one lesson.
 
-**No automatic activation, no telemetry, no network.** Three separate rules, all
-of them about keeping the loop auditable and local.
+**No telemetry, no network.** Two rules, both about keeping the loop auditable
+and local.
+
+**Nothing activates by itself unless it was switched on.** Activation is human by
+default, and the two switches that change that (`promotion.autoApply` and
+`autoResolve`) are off, documented as a trade, and refused when the rule fails the
+bar. A future feature that writes an agent file on its own arrives with the same
+three conditions or it does not arrive.
 
 ## What the skill had to fix
 
@@ -92,7 +116,12 @@ wrong.
 - Detection misses corrections phrased as a question ("is that really what the
   exit code says?").
 - `AGENTS.md` has a context budget; promotions to `agents-global` are the most
-  expensive thing this plugin can do, which is why they need approval.
+  expensive thing this plugin can do, which is why they need approval. With
+  `autoApply` on, nothing bounds the file's growth except `maxPerRun` per sweep
+  and the fact that a duplicate is never written, so the switch pays off only on a
+  store that is already curated.
+- Closing by time can retire a lesson that would have repeated later. The entry
+  keeps its history, and a later sighting brings it back with the count it had.
 
 ## What would come next
 

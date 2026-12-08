@@ -45,7 +45,7 @@ Read the exit code of the test command before saying anything passed.
 |---|---|---|
 | `Logged` | when the entry was written | ISO 8601 with offset |
 | `Type` | what kind of lesson | `correction`, `knowledge-gap`, `best-practice`, `capability-gap`, `environment`, `tool-error` |
-| `Status` | where it stands | `pending`, `resolved`, `promoted`, `wont-fix` |
+| `Status` | where it stands | `pending`, `approved`, `resolved`, `promoted`, `wont-fix` |
 | `Priority` | how much it hurt | `low`, `medium`, `high`, `critical` |
 | `Area` | where it applies | free slug: `tests`, `build`, `docs`, `cli`, `deploy`, `general` |
 | `Scope` | how far it reaches | `global`, or `workspace:<path>` |
@@ -61,6 +61,10 @@ Read the exit code of the test command before saying anything passed.
 Promotion blocks in `PROMOTIONS.md` carry the entry fields plus `State`,
 `Target`, `Decided`, `Review` and `Verdict`. `State` runs `pending` → `proposed`
 → `approved` → `applied` → `verified`, or `rejected` at any point.
+
+`Decided by` records who moved the record: the fast classifier, a model name, or
+`auto-resolve` when a maintenance pass closed it by elapsed time. A closure with
+`decided-by: auto-resolve` is not a judgement on the lesson.
 
 ## Identifiers
 
