@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+- Opt-in automatic application: `promotion.autoApply` (off by default) lets a
+  sweep write a promotion to the global `AGENTS.md` without a person approving it
+  first. Off keeps the documented behaviour, "promotion is human", so an existing
+  install changes nothing until the switch is turned on. Only the `agents-global`
+  target is eligible; a `skill` target keeps the manual flow, because applying it
+  means writing a second file this module knows nothing about.
+- The quality bar lives in code, not in advice: `lib/rules.js` refuses a rule that
+  is empty, longer than 320 characters, more than two lines, or that hedges
+  ("consider", "try to"). A promotion whose rule fails is closed as `rejected`
+  with the reason, so it cannot sit in the pending list forever.
+- Writes are idempotent and auditable: a rule already present in the file is
+  recorded as applied without a second write (matching ignores the provenance
+  suffix, so it also catches a hand-written duplicate), the file is written
+  through a temp file and a rename, and the previous content is kept beside it as
+  `AGENTS.md.bak-<stamp>`.
+- `promotion.maxPerRun` (default 5) bounds one sweep, and the provenance suffix
+  (`- Rule. (LRN-…, seen 3x since 2026-11-01)`) is what makes an applied rule
+  traceable back to the entry that earned it.
+- Opt-in closing: `autoResolve.enabled` (off by default) closes pending entries
+  that aged without repeating, so the panel's "needs you" count stops counting
+  one-off noise. A single sighting past `afterDays` is closed, as is a repeat that
+  never crossed the day threshold and sat out the whole window. An entry an active
+  promotion covers is never closed.
+- `store.sweep()` runs both halves in one idempotent pass; the plugin calls it on
+  mount, inside its own try so a sweep failure logs a warning instead of
+  preventing the plugin from loading.
+- Tests: 14 in `test/auto-apply.test.mjs`, covering the default-off behaviour,
+  idempotency, deduplication, the quality bar, the skill-target exclusion,
+  `maxPerRun`, and both closing rules.
+
 ## 0.3.3 — 2026-12-06
 
 - Fix, the 0.1.3 defect again at a different call site: the automatic judge's

@@ -49,6 +49,23 @@ biases towards not promoting, which is the safer error.
 edit is the agent's job with ordinary file tools, so the diff is visible in the
 session and reviewable like any other change. The panel writes only to the store.
 
+**Automatic application trades the diff for the bar, and it is off.** A person who
+turns on `promotion.autoApply` gives up reading the diff; that is the whole point
+of the switch, and leaving it off keeps the paragraph above exactly true. What
+replaces the reader is code: `rules.js` refuses an empty rule, a paragraph, more
+than two lines, or a hedge, and closes the promotion as rejected rather than
+leaving it pending. The write is idempotent (a rule already in the file is not
+written twice), auditable (the previous file is kept beside it), and traceable
+(the bullet carries the entry id and its evidence count). Only `agents-global`
+qualifies; a `skill` target means a second file this module cannot validate, so it
+stays manual. The switch exists because a threshold that nominates and then waits
+forever is the failure mode the `pending` list actually suffers from, not because
+the original argument stopped holding.
+
+**Closing is not deciding.** `autoResolve` retires an entry that aged without
+repeating, which is a statement about time, not a verdict about the lesson. It is
+also off by default, and it never touches an entry a live promotion covers.
+
 **Approval and application are separate states.** `approved` means a person said
 yes; `applied` means the file changed. Collapsing them would let the panel claim a
 rule exists when it does not. The gap is visible in the panel and the skill closes
@@ -92,7 +109,10 @@ wrong.
 - Detection misses corrections phrased as a question ("is that really what the
   exit code says?").
 - `AGENTS.md` has a context budget; promotions to `agents-global` are the most
-  expensive thing this plugin can do, which is why they need approval.
+  expensive thing this plugin can do, which is why they need approval. With
+  `autoApply` on, nothing bounds the file's growth except `maxPerRun` per sweep
+  and the fact that a duplicate is never written, so the switch is worth turning on
+  only for a store that is already curated.
 
 ## What would come next
 

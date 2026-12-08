@@ -148,6 +148,14 @@ promotes, the rule and its target.
 below `minConfidenceToApply` are recorded without changing the status, which is
 how a shaky deny stays visible instead of quietly deleting a lesson.
 
+The one way a rule reaches `AGENTS.md` without that click is
+`promotion.autoApply`, which is off by default. Turning it on is a deliberate
+trade: you give up reading the diff, and you accept that a rule the threshold
+nominated will be written. What you do not give up is the quality bar, the
+deduplication, the backup, or the provenance suffix that says which entry the
+rule came from. Only the `agents-global` target is eligible; a `skill` promotion
+still waits for a person.
+
 **When it runs.** Every new entry is judged automatically. `learning_log` queues
 it and returns; the verdict lands a moment later, one entry at a time, with a
 ceiling of `auto.maxPerHour` (default 20) and it steps aside while someone judges
@@ -321,6 +329,11 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `promotion.minTasks` | `2` | distinct days needed |
 | `promotion.windowDays` | `30` | window the sightings must fall inside |
 | `promotion.reviewAfterDays` | `30` | when an applied rule is due for review |
+| `promotion.autoApply` | `false` | write a promotion to `AGENTS.md` without a person approving it |
+| `promotion.maxPerRun` | `5` | promotions applied automatically in one sweep |
+| `promotion.agentsFile` | *(global `AGENTS.md`)* | file automatic application writes |
+| `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
+| `autoResolve.afterDays` | `7` | days without a repeat before a single sighting is closed |
 | `judge.enabled` | `true` | master switch for the judge |
 | `judge.maxEntriesPerRun` | `5` | entries judged in one run |
 | `judge.maxOutputTokens` | `700` | output cap per text judge call |
