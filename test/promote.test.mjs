@@ -75,3 +75,24 @@ test('buildProposal reports the target state without writing it', () => {
   assert.equal(present.alreadyPresent, true);
   assert.equal(readTarget(path.join(dir, 'missing.md')), '');
 });
+
+test('a configured agents file wins over the home default', () => {
+  const home = '/home/u/.dsh';
+  const custom = '/srv/notes/AGENTS.md';
+  // Both paths read the proposal, and the configured one wins: a proposal that
+  // pointed at the home file while the sweep writes the configured file would
+  // be an instruction about a file nothing else uses.
+  assert.equal(resolveTarget('agents-global', { dshHome: home, cwd: '/p' }).path, path.join(home, 'AGENTS.md'));
+  assert.equal(resolveTarget('agents-global', { dshHome: home, cwd: '/p', agentsFile: custom }).path, path.resolve(custom));
+  assert.equal(resolveTarget('agents-global', { dshHome: home, cwd: '/p', agentsFile: '   ' }).path, path.join(home, 'AGENTS.md'));
+});
+
+test('the proposal and the sweep build the same snippet', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promote-'));
+  const rule = 'Read the exit code before claiming a pass.';
+  const proposal = buildProposal(entry, 'agents-global', { dshHome: dir, cwd: dir, rule });
+  // One builder, two callers: the automatic write and the proposal a person
+  // approves cannot format the same rule differently.
+  assert.equal(proposal.snippet, agentsSnippet(entry, rule));
+  assert.match(proposal.snippet, /\(LRN-20261204-001, seen 3x since 2026-12-01\)/);
+});

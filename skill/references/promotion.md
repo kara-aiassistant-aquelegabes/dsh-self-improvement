@@ -97,3 +97,42 @@ Good: `Fetch the OpenAPI document and diff it against the client types before st
 
 Refusal is a normal outcome. Record it with `state: rejected` and the reason, and
 do not reopen it without new evidence.
+
+## When the pass applies a rule instead of a person
+
+With `promotion.autoApply` on, a maintenance pass writes an eligible promotion to
+the global `AGENTS.md` and marks both records itself. The manual sequence above
+stops applying to those promotions; the ones it does not cover are unchanged.
+
+What the pass does, so you can explain it:
+
+- Only `agents-global` qualifies. A `skill` promotion always waits for a person,
+  because applying it means writing a second file nothing in the plugin
+  validates.
+- The rule must pass the bar in `lib/rules.js`: not empty, at most 320 characters,
+  at most two lines, and no hedge like "consider" or "try to". A rule that fails
+  is closed as `rejected` with the reason recorded in `Resolution`.
+- A rule already in the file is recorded as `applied` without a second write.
+  Matching ignores the provenance suffix, so a rule you added by hand already
+  counts.
+- The previous file is kept beside it as `AGENTS.md.bak-<stamp>`, and only the
+  newest 20 copies survive.
+- `promotion.maxPerRun` caps one pass. It is the only thing bounding growth apart
+  from deduplication.
+
+The entry behind an applied rule goes to `promoted`, and the promotion to
+`applied` with a review date, exactly as the manual path does. The review ritual
+above is unchanged: 30 days later, judge it on evidence.
+
+## When the pass closes an entry instead of a person
+
+`autoResolve` closes a pending entry that aged without repeating. It is off by
+default, and it never touches an entry a live promotion covers.
+
+The entry closes as `resolved` with `decided-by: auto-resolve` and a resolution
+naming the elapsed days. That status means "this stopped costing a decision", not
+"this was wrong". Two consequences for you:
+
+- Do not present a closure by time to the user as a judgement on the lesson.
+- If the same mistake happens again, log it with the same `pattern`. The entry
+  returns with its count, and the evidence starts accumulating again.

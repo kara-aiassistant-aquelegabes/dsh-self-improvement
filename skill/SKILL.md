@@ -124,6 +124,29 @@ A rule is one or two imperative lines. "Read the exit code before claiming a
 test passed." If it needs a paragraph, it belongs in a skill, not in
 `AGENTS.md`.
 
+## When the deployment applies rules on its own
+
+An install can turn on `promotion.autoApply`, which lets a maintenance pass write
+an eligible promotion into `AGENTS.md` without you showing it to anyone. You do
+not need to detect this: the `learning_log` response says whether the promotion it
+just created is still waiting for a person.
+
+What changes for you when it is on:
+
+- Do not present a promotion for approval. Report it in one line and move on; the
+  pass writes it, and the bullet carries its entry id.
+- The rules in `AGENTS.md` that were applied this way are still reviewable. The
+  provenance suffix `(LRN-…, seen 3x since …)` is the link back to the evidence.
+- `skill` targets are never applied automatically. A promotion whose rule is too
+  big for a line still needs the manual sequence above.
+- A rule that fails the quality bar is closed as `rejected` with the reason. Do
+  not reopen it without new evidence; rewrite the action instead.
+
+An install can also turn on `autoResolve`, which closes entries that aged without
+repeating. Those show up as `resolved` with `decided-by: auto-resolve`. That is
+not a judgement on the lesson: if the mistake happens again, log it with the same
+`pattern` and the entry comes back with its count.
+
 ## The judge
 
 The store can be reviewed by a judge the user configures in the panel. It is not
