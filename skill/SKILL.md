@@ -228,6 +228,7 @@ failure mode here.
 | A promotion was approved and nothing changed | nobody applied it | apply the snippet, then mark `applied` |
 | A rule in `AGENTS.md` is ignored | it is a paragraph, or it hedges | cut it to one imperative line |
 | The user is annoyed by reminders | the nudge fires on weak signals | turn `capture.nudge` off, keep the capture |
+| Reminders arrive in a chat channel | the nudge follows the surface | add that session's agent preset to `capture.skipPresets` |
 
 ## Red flags
 
