@@ -190,6 +190,13 @@ Defaults: one nudge per turn, five per session, no two in consecutive turns. All
 configurable, and `capture.nudge: false` turns the reminder off without losing
 the detection.
 
+`capture.skipPresets` names agent presets whose sessions never get the reminder, for
+the case where the answer is delivered somewhere the agent's own bookkeeping is
+noise, such as a chat channel. The preset is read from `agent.session.header.agentPreset`,
+the durable field DSH records when the session is composed, so a resumed session
+keeps answering the same way. Detection and the judgment notice keep working; only
+the reminder is skipped.
+
 The nudge is a user message, not a string: `agent.steer` writes it straight into
 the durable inbox log, and the log reader refuses anything in a splice that is
 not a message object. A string there does not fail loudly, it makes the session
@@ -362,6 +369,7 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `capture.maxPerTurn` | `1` | nudges in one turn |
 | `capture.maxPerSession` | `5` | nudges in one session |
 | `capture.cooldownTurns` | `1` | turns between nudges |
+| `capture.skipPresets` | `[]` | agent presets that never get the nudge, for a chat channel |
 | `capture.ignoreTools` | `[]` | tools whose failures never count |
 | `capture.patterns` | PT/EN phrase lists | what counts as a correction or a capability request |
 | `redact.enabled` | `true` | scrub secrets before writing |

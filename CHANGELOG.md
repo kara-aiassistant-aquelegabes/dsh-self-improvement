@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 — 2026-12-12
+
+- New `capture.skipPresets`: agent presets whose sessions never get the capture
+  nudge, for a surface where the agent's own bookkeeping is noise, such as a chat
+  channel. The preset is read from `agent.session.header.agentPreset`, the durable
+  field DSH records when the session is composed, so a resumed session keeps the
+  same behaviour. Detection and the judgment notice keep working; only the reminder
+  is skipped.
+- 154 tests, including the skip in a fake context and the list left alone.
+
 ## 0.4.0 — 2026-12-08
 
 Feature from issue #1, opt-in automatic application and closing of promotions by

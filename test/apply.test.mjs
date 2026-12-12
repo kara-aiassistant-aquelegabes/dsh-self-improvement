@@ -277,3 +277,28 @@ test('a configuration parsed from the schema is unwrapped before use', () => {
   fake.emit('agent/turn-stopping', { agent, turn: 2 });
   assert.equal(steered.length, 1, 'maxPerSession must be read as a number, not as a reference');
 });
+
+test('a preset on the skip list never gets the nudge, another preset still does', () => {
+  // A chat channel is the case: the reminder would cost a delivery on another
+  // surface and buy nothing. The signal keeps being captured, the reminder stops.
+  const { emit } = mount({
+    capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 5, cooldownTurns: 0, skipPresets: ['chat-primary'] },
+  });
+  const steered = [];
+  const chatAgent = {
+    session: { id: 'chat-1', header: { agentPreset: 'chat-primary' } },
+    steer: (input) => steered.push(input),
+  };
+  emit('session/event', { id: 'chat-1' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'Não é isso.' }] } });
+  emit('agent/turn-stopping', { agent: chatAgent, turn: 1 });
+  assert.deepEqual(steered, [], 'the chat channel must not carry the reminder');
+
+  const webAgent = {
+    session: { id: 'web-1', header: { agentPreset: 'desk-primary' } },
+    steer: (input) => steered.push(input),
+  };
+  emit('session/event', { id: 'web-1' }, { type: 'user/message', data: { content: [{ type: 'text', text: 'Não é isso.' }] } });
+  emit('agent/turn-stopping', { agent: webAgent, turn: 1 });
+  assert.equal(steered.length, 1, 'a session outside the list keeps the nudge');
+});
+
