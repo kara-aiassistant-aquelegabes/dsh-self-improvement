@@ -6,9 +6,9 @@
  * redaction stay in one place on the host.
  *
  * Editing here is ordinary editing: change a status, fix a summary you wrote
- * badly, delete an entry that was noise, approve a proposal. The panel does not
- * write AGENTS.md; approving a promotion marks it approved, and the agent
- * applies the snippet on the next session.
+ * badly, delete an entry that was noise. The panel does not decide or apply a
+ * promotion: the agent writes the rule through its tool, and this page is the
+ * record of what it did.
  *
  * @module dsh-self-improvement/client
  */
@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     const en = {
       panel: 'Learnings',
       title: 'Self-improvement',
-      subtitle: 'What the agent learned, what is waiting for approval, and what to fix by hand.',
+      subtitle: 'What the agent learned and the rules it promoted. You read; the agent decides and writes.',
       refresh: 'Refresh',
       store: 'Store',
       entries: 'Entries',
@@ -34,7 +34,6 @@ window.__ModuleLoader__.load({
       resolved: 'Resolved',
       promotions: 'Promotions',
       dueReview: 'Due for review',
-      awaiting: 'Needs you',
       judgeAuto: 'Judge every new entry automatically',
       judgeAutoLimit: 'Per hour',
       judgeAutoHint: 'New entries are judged right after they are logged, so only what needs a decision stays pending.',
@@ -62,17 +61,11 @@ window.__ModuleLoader__.load({
       close: 'Close',
       empty: 'Nothing here yet. The agent logs an entry when you correct it or a tool fails, or you can ask it to.',
       emptyFiltered: 'No entry matches this filter.',
-      approvedBanner: 'Approved and not applied yet: the agent writes the snippet into the target file at the start of the next session.',
-      approve: 'Approve',
-      reject: 'Reject',
-      verify: 'Mark reviewed',
       verdict: 'Verdict',
-      helped: 'Helped',
-      neutral: 'Neutral',
-      hurt: 'Hurt',
       target: 'Target',
       state: 'State',
-      noPromotions: 'No promotion proposal. A pattern becomes one after it is seen often enough.',
+      noPromotions: 'No promotion yet. A pattern becomes a rule once it was seen enough times, and the agent writes it.',
+      promotionsHint: 'The agent decides and writes these rules. This section is the record of what it applied; there is no approval step.',
       errorTitle: 'Could not read the store',
       retry: 'Try again',
       unreachable: 'The host did not answer.',
@@ -129,13 +122,13 @@ window.__ModuleLoader__.load({
       escalationHint: 'Between these confidences the text judge is asked. A promote always escalates.',
       escalateBelow: 'Escalate below',
       applyAbove: 'Apply above',
-      approvedStatus: 'approved',
+      acceptedStatus: 'Accepted by the judge',
     };
 
     const ptBR = {
       panel: 'Aprendizados',
       title: 'Auto-aprendizado',
-      subtitle: 'O que o agente aprendeu, o que espera aprovação e o que corrigir à mão.',
+      subtitle: 'O que o agente aprendeu e as regras que ele promoveu. Você lê; o agente decide e escreve.',
       refresh: 'Atualizar',
       store: 'Store',
       entries: 'Entradas',
@@ -143,7 +136,6 @@ window.__ModuleLoader__.load({
       resolved: 'Resolvidas',
       promotions: 'Promoções',
       dueReview: 'Revisão vencida',
-      awaiting: 'Precisa de você',
       judgeAuto: 'Julgar toda entrada nova automaticamente',
       judgeAutoLimit: 'Por hora',
       judgeAutoHint: 'Entradas novas são julgadas logo depois de registradas, então só fica pendente o que exige decisão.',
@@ -171,17 +163,11 @@ window.__ModuleLoader__.load({
       close: 'Fechar',
       empty: 'Nada aqui ainda. O agente registra uma entrada quando você o corrige ou uma ferramenta falha, ou você pode pedir.',
       emptyFiltered: 'Nenhuma entrada casa com este filtro.',
-      approvedBanner: 'Aprovado e ainda não aplicado: o agente escreve o trecho no arquivo de destino no começo da próxima sessão.',
-      approve: 'Aprovar',
-      reject: 'Recusar',
-      verify: 'Marcar revisado',
       verdict: 'Veredito',
-      helped: 'Ajudou',
-      neutral: 'Neutro',
-      hurt: 'Atrapalhou',
       target: 'Destino',
       state: 'Estado',
-      noPromotions: 'Nenhuma proposta de promoção. Um padrão vira proposta depois de ser visto vezes suficientes.',
+      noPromotions: 'Nenhuma promoção ainda. Um padrão vira regra depois de ser visto vezes suficientes, e o agente a escreve.',
+      promotionsHint: 'O agente decide e escreve estas regras. Esta seção é o registro do que ele aplicou; não há etapa de aprovação.',
       errorTitle: 'Não foi possível ler o store',
       retry: 'Tentar de novo',
       unreachable: 'O host não respondeu.',
@@ -238,7 +224,7 @@ window.__ModuleLoader__.load({
       escalationHint: 'Entre essas confianças o juiz de texto é consultado. Um promote sempre escala.',
       escalateBelow: 'Escalar abaixo de',
       applyAbove: 'Aplicar acima de',
-      approvedStatus: 'aprovado',
+      acceptedStatus: 'Aceitas pelo juiz',
     };
 
     const TYPE_LABEL = {
@@ -492,15 +478,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function decide(id, decision, verdict) {
-        try {
-          await send('/promotion', { id, decision, verdict });
-          await load();
-        } catch (failure) {
-          setError(String(failure?.message ?? failure));
-        }
-      }
-
       async function saveJudge() {
         if (judgeForm === undefined) return;
         setJudgeSaved(false);
@@ -612,7 +589,6 @@ window.__ModuleLoader__.load({
       const stats = summary?.stats;
       const promotions = rows.filter((row) => row.type === 'promotion');
       const entries = rows.filter((row) => row.type !== 'promotion');
-      const approved = Array.isArray(summary?.approved) ? summary.approved : [];
       const pendingCount = stats?.byStatus?.pending ?? 0;
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
       const usingDefault = judge?.resolved?.source === 'default';
@@ -944,20 +920,11 @@ window.__ModuleLoader__.load({
           : h(
               'div',
               { style: styles.meters },
-              meter(t('awaiting'), summary.awaiting ?? 0),
               meter(t('entries'), stats.total),
-              meter(t('approvedStatus'), stats.byStatus?.approved ?? 0),
+              meter(t('acceptedStatus'), stats.byStatus?.approved ?? 0),
               meter(t('pending'), stats.byStatus?.pending ?? 0),
               meter(t('promotions'), stats.promotions?.total ?? 0),
               meter(t('dueReview'), stats.promotions?.due ?? 0),
-            ),
-
-        approved.length === 0
-          ? null
-          : h(
-              'div',
-              { style: styles.banner },
-              `${t('approvedBanner')} ${approved.map((row) => row.id).join(', ')}`,
             ),
 
         h(
@@ -1129,6 +1096,7 @@ window.__ModuleLoader__.load({
             ),
 
         h('h2', { style: styles.sectionTitle }, t('promotions')),
+        h('p', { style: styles.note }, t('promotionsHint')),
         promotions.length === 0
           ? h('p', { style: styles.note }, t('noPromotions'))
           : h(
@@ -1167,19 +1135,6 @@ window.__ModuleLoader__.load({
                       'td',
                       { style: styles.td },
                       row.verdict ? h('span', { style: styles.pill }, row.verdict) : null,
-                      h(
-                        'div',
-                        { style: styles.actions },
-                        row.state === 'pending' || row.state === 'proposed'
-                          ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
-                          : null,
-                        row.state === 'pending' || row.state === 'proposed'
-                          ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'reject') }, t('reject'))
-                          : null,
-                        row.state === 'applied'
-                          ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
-                          : null,
-                      ),
                     ),
                   ),
                 ),

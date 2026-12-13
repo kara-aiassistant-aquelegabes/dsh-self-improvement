@@ -1,14 +1,13 @@
 ---
 name: learning-loop
-description: "Use when a user corrects you, a tool or command fails in a way that will repeat, you discover an undocumented convention, a document you trusted turns out to be outdated, or the user asks for a capability that does not exist. Also use it before starting work in an area with past lessons, when a pattern crosses the promotion threshold, and when a promotion a person approved still needs applying. Captures one entry per lesson in the self-improvement store, deduplicates by pattern, and turns a recurring pattern into a rule only with human approval."
+description: "Use when a user corrects you, a tool or command fails in a way that will repeat, you discover an undocumented convention, a document you trusted turns out to be outdated, or the user asks for a capability that does not exist. Also use it before starting work in an area with past lessons, when a pattern crosses the promotion threshold, or when the judge leaves a case for you. Captures one entry per lesson in the self-improvement store, deduplicates by pattern, and turns a recurring pattern into a rule the agent writes itself."
 ---
 
 # Learning loop
 
 A session ends and everything you worked out is gone, unless you wrote it down
 somewhere the next session reads. This skill is the writing down: what counts as
-a lesson, where it goes, how it becomes a rule, and who is allowed to make it
-one.
+a lesson, where it goes, how it becomes a rule, and how you make it one.
 
 The store is Markdown in `$DSH_HOME/self-improvement/` (or wherever `dataDir`
 points): `LEARNINGS.md`, `ERRORS.md`, `PROMOTIONS.md`. Four tools read and write
@@ -25,9 +24,9 @@ top.
 | A document you trusted was stale | `learning_log` with `type: knowledge-gap` |
 | The user wanted something you cannot do | `learning_log` with `type: capability-gap` |
 | You start work in an area you have been burned in | `learning_search` with the area or a keyword, read the top five, then work |
-| A pattern crossed the threshold | `learning_promote`, show the proposal, wait for a person |
-| The user asks whether the pending entries are worth keeping | `learning_judge` once for the batch, then report the verdicts; do not walk entries by hand |
-| A promotion was approved and not applied | write the snippet to the path, then `learning_update` with `state: applied` |
+| A pattern crossed the threshold | `learning_promote` with the target; it writes the rule and settles the records |
+| The user asks whether the pending entries are worth keeping | `learning_judge` once for the batch, then act on the verdicts yourself; do not walk entries by hand |
+| A promotion is `proposed` (automatic application off, or `apply: false`) | `learning_promote` again to apply it, or `learning_update` with `state: rejected` and the reason |
 | A promotion is due for review | `learning_search` with `dueReview`, judge it, record `helped`, `neutral` or `hurt` |
 
 Two calls cover most of it. Do not narrate the logging; one line in the reply at
@@ -91,6 +90,7 @@ refused log means the lesson is lost, so use the documented ones:
   `action`, `resolution`. There is no `note` on an entry: the reason a change was
   made goes in `resolution`.
 - Promotion updates take `promotionId`, `state`, `target`, `verdict`, `note`.
+  `learning_promote` takes `id` (or `pattern`), `target`, `rule` and `apply`.
 
 ## Language
 
@@ -104,25 +104,53 @@ language: the plugin appends the configured instruction to the tool
 descriptions and to this skill. The conversation language never decides it, so a
 Portuguese session still writes English entries by default.
 
-## Promotion is a person's decision
+## Promotion is your decision
 
 The store flags a pattern after `minCount` sightings on `minTasks` days inside
 `windowDays` (defaults: 3, 2, 30). It never edits `AGENTS.md` or creates a skill
-by itself. The sequence is fixed:
+by itself. You decide, and one call applies it:
 
-1. `learning_promote` with the entry id and a target: `agents-global`,
-   `agents-project` or `skill`.
-2. Show the user the rule, the path and the snippet. One short block, not a
-   lecture.
-3. On yes, write the snippet with your ordinary file tools, then
-   `learning_update` with `promotionId` and `state: applied`.
-4. On no, `learning_update` with `state: rejected` and the reason. The entry stays
-   in the store; a later sighting can bring it back.
-5. After the review date, judge whether the rule helped and record the verdict.
+1. `learning_promote` with the entry id (or pattern) and a target:
+   `agents-global`, `agents-project` or `skill`. It writes the rule, backs the
+   file up, records the promotion as `applied` and the entry as `promoted`.
+2. Read the returned `path`, `snippet` and `created`. `created: false` means the
+   rule was already in the file and only the record changed.
+3. If the rule is wrong, fix it and call `learning_promote` again with the better
+   rule. `apply: false` exists to stage something you want to revisit, not to ask
+   for permission.
+4. After the review date, judge whether the rule helped and record the verdict.
+
+You do not show a rule to the user for approval, and the panel has no approve
+button. The bar in `lib/rules.js` stands in for a reader: a rule that is empty,
+over 320 characters, more than two lines or that hedges is refused, and the
+promotion closes as `rejected` with the reason.
 
 A rule is one or two imperative lines. "Read the exit code before claiming a
 test passed." If it needs a paragraph, it belongs in a skill, not in
 `AGENTS.md`.
+
+## When the deployment stages instead of applying
+
+The defaults are on. An install can set `promotion.autoApply: false`, which stops
+the maintenance pass and the automatic judge from writing; `learning_promote`
+still applies when you call it. With that switch off, a promotion the judge
+created stays `proposed`, and the notice you receive names it.
+
+- Read it with `learning_search({ state: "proposed" })`, then apply it with
+  `learning_promote` (entry id and target are enough), or close it with
+  `learning_update({ state: "rejected" })` and the reason.
+- `skill` targets are never written by the maintenance pass. You write them with
+  `learning_promote`, or the judge writes the one it proposed.
+- The rules in `AGENTS.md` that were applied this way are still reviewable. The
+  provenance suffix `(LRN-…, seen 3x since …)` links back to the evidence.
+- A rule that fails the quality bar is closed as `rejected` with the reason. Do
+  not reopen it without new evidence; rewrite the action instead.
+
+An install can also set `autoResolve.enabled: false`, which stops the automatic
+closing of entries that aged without repeating. Those show up as `resolved` with
+`decided-by: auto-resolve`. That is not a judgement on the lesson: if the mistake
+happens again, log it with the same `pattern` and the entry comes back with its
+count.
 
 ## The judge
 
@@ -135,47 +163,44 @@ your opinion of yourself, and it is not a free pass:
 - `learning_judge` runs the same engine the panel button runs, for a batch or a
   single entry. A cheap classifier settles the obvious cases first; a text model
   writes the reason and the rule when the case is close or worth promoting.
-- Verdicts: `promote` (approved, plus a promotion proposal), `keep` (approved,
-  nothing else), `deny` (wont-fix), `needs-evidence` (unchanged).
+- Verdicts: `promote` (`promoted`, and the rule is written when automatic
+  application is on), `keep` (`approved`, nothing else), `deny` (`wont-fix`),
+  `needs-evidence` (unchanged).
 - An entry the judge denied is not resurrected by logging it again in the same
   session. New evidence is a new sighting with the same pattern, and the count
   has to move.
 - The judge sends the entry text to a model. Entries matching a privacy marker
-  are never sent; if the panel shows one as skipped, take the decision to the
-  user instead of rephrasing the entry to slip past the marker.
+  are never sent; if the panel shows one as skipped, decide it yourself from the
+  store and do not rephrase the entry to slip past the marker.
 
-## Tell the user when a lesson needs them
+## Settle what the judge leaves open
 
-The judge settles most of the store on its own. What it cannot settle is a
-person's call, and silence about it is the failure this section exists to
-prevent.
+The judge settles most of the store on its own. When it cannot, the case is
+yours, not the user's. The plugin injects one short notice at the end of the turn
+that produced the entry, and the same case also sits in the panel as `pending`.
 
-A judgment needs the user when:
+A case is yours when:
 
 - the verdict is `needs-evidence`, or was recorded below the apply threshold, so
   the entry is still `pending`;
-- a promotion proposal was created and waits for approval;
-- the judge could not run at all: no model, no credential, a privacy marker, an
-  error.
+- a promotion was staged because `promotion.autoApply` is off;
+- the rule was refused by the quality bar;
+- the judge could not run at all: no model, no credential, an error.
 
-When one of these happens, say it in the chat, in one line, with the id and the
-decision that is missing. The plugin also injects this notice at the end of the
-turn that produced the entry, so the common case needs no lookup.
+When one of these happens, do the work instead of asking:
 
-> `LRN-20261205-014` ficou para você: o juiz não decidiu (needs-evidence, 0.40).
-> Mantém como está, reescreve a ação ou descarta?
+- If the action is vague, rewrite it with the evidence you have and log the same
+  `pattern` again, or `learning_update` the entry with the sharper action.
+- If the lesson is not worth a rule, close it with `learning_update` and the
+  status that fits.
+- If a rule was refused, rewrite it and call `learning_promote` again, or record
+  `rejected` on the promotion with the reason.
+- If the judge could not run, say so in the chat once and keep the entry pending;
+  do not invent a verdict.
 
-Rules for that line:
-
-- One entry, one line. Five entries are five short lines or one list, never a
-  paragraph each.
-- Name the decision the user has to make, not what the model thought. "Aprovar
-  'Read the exit code before claiming a pass' como regra em `AGENTS.md`?" beats
-  "the judge returned promote at 0.72".
-- Do not ask again in the same session after the user answered, and do not
-  repeat an entry the user already dismissed.
-- If nothing needs them, say nothing. A store that mostly runs itself is the
-  point.
+Do not ask the user to approve, choose or rewrite a rule. That is the whole point
+of this loop. If the decision needs a fact only the user has, ask for the fact,
+not for the decision.
 
 ## What not to log
 
@@ -202,9 +227,10 @@ failure mode here.
 |---|---|---|
 | The count never grows | a different `pattern` each time | one stable slug per behaviour |
 | The store is noise | logging every small thing | log what repeats or cost something real |
-| A promotion was approved and nothing changed | nobody applied it | apply the snippet, then mark `applied` |
+| A promotion is staged and nothing changed | automatic application is off, or `apply: false` was used | call `learning_promote` again to apply it, or record `rejected` |
 | A rule in `AGENTS.md` is ignored | it is a paragraph, or it hedges | cut it to one imperative line |
 | The user is annoyed by reminders | the nudge fires on weak signals | turn `capture.nudge` off, keep the capture |
+| Reminders arrive in a chat channel | the nudge follows the surface | add that session's agent preset to `capture.skipPresets` |
 
 ## Red flags
 
@@ -214,7 +240,7 @@ failure mode here.
 | "This is too small to log" | Small and repeating is exactly what promotion is for. |
 | "I will batch the entries at the end" | You will not, and the details will be gone. |
 | "The user will find logging annoying" | One call, no narration. Losing the lesson is what annoys them. |
-| "The pattern crossed the threshold, so I will just add the rule" | The threshold nominates. A person decides. |
+| "The pattern crossed the threshold, so I will just add the rule" | The threshold nominates. You decide, and `learning_promote` validates what you write. |
 | "I will log the whole tool output as details" | Log the failure signature and the fix; the store is not a transcript. |
 
 ## References

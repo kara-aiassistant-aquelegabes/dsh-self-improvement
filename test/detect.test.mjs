@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classify, compilePatterns, failureText, isFailure, nudgeMessage, nudgeText, userText } from '../lib/detect.js';
+import { classify, compilePatterns, failureText, isFailure, nudgeMessage, nudgeText, presetSkipped, userText } from '../lib/detect.js';
 import { CAPABILITY_PATTERNS, CORRECTION_PATTERNS } from '../lib/config.js';
 
 const compiled = compilePatterns({ correction: CORRECTION_PATTERNS, capability: CAPABILITY_PATTERNS });
@@ -74,3 +74,13 @@ test('the nudge is a user message object, not a bare string', () => {
   assert.equal(typeof message.source.summary, 'string');
   assert.notEqual(nudgeMessage('tool_error', 'bash').id, message.id, 'each nudge needs its own identity');
 });
+
+test('a preset on the skip list stays quiet', () => {
+  assert.equal(presetSkipped(['chat-primary'], 'chat-primary'), true);
+  assert.equal(presetSkipped(['chat-primary', 'desk-primary'], 'desk-primary'), true);
+  assert.equal(presetSkipped(['chat-primary'], 'chat'), false, 'a prefix is not the same preset');
+  assert.equal(presetSkipped(['chat-primary'], undefined), false);
+  assert.equal(presetSkipped([], 'chat-primary'), false, 'an empty list skips nothing');
+  assert.equal(presetSkipped(undefined, 'chat-primary'), false);
+});
+

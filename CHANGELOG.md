@@ -1,36 +1,111 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-12
 
-- Opt-in automatic application: `promotion.autoApply` (off by default) lets a
-  sweep write a promotion to the global `AGENTS.md` without a person approving it
-  first. Off keeps the documented behaviour, "promotion is human", so an existing
-  install changes nothing until the switch is turned on. Only the `agents-global`
-  target is eligible; a `skill` target keeps the manual flow, because applying it
-  means writing a second file this module knows nothing about.
-- The quality bar lives in code, not in advice: `lib/rules.js` refuses a rule that
-  is empty, longer than 320 characters, more than two lines, or that hedges
-  ("consider", "try to"). A promotion whose rule fails is closed as `rejected`
-  with the reason, so it cannot sit in the pending list forever.
-- Writes are idempotent and auditable: a rule already present in the file is
-  recorded as applied without a second write (matching ignores the provenance
-  suffix, so it also catches a hand-written duplicate), the file is written
-  through a temp file and a rename, and the previous content is kept beside it as
-  `AGENTS.md.bak-<stamp>`.
-- `promotion.maxPerRun` (default 5) bounds one sweep, and the provenance suffix
-  (`- Rule. (LRN-…, seen 3x since 2026-11-01)`) is what makes an applied rule
-  traceable back to the entry that earned it.
-- Opt-in closing: `autoResolve.enabled` (off by default) closes pending entries
-  that aged without repeating, so the panel's "needs you" count stops counting
-  one-off noise. A single sighting past `afterDays` is closed, as is a repeat that
-  never crossed the day threshold and sat out the whole window. An entry an active
-  promotion covers is never closed.
-- `store.sweep()` runs both halves in one idempotent pass; the plugin calls it on
-  mount, inside its own try so a sweep failure logs a warning instead of
-  preventing the plugin from loading.
-- Tests: 14 in `test/auto-apply.test.mjs`, covering the default-off behaviour,
-  idempotency, deduplication, the quality bar, the skill-target exclusion,
-  `maxPerRun`, and both closing rules.
+The decision is the agent's now. This removes the human approval gate instead of
+leaving it off by default: the tools, the judge, the panel, the skill and the
+design notes change together.
+
+- `learning_promote` applies the rule in the same call. It builds the snippet,
+  writes `agents-global`, `agents-project` or `skill`, backs the file up,
+  deduplicates and records the promotion as `applied` and the entry as
+  `promoted`. The output no longer carries `requiresApproval`, and the new
+  `apply: false` stages without writing.
+- A skill target is written by `learning_promote`, and by the judge for the
+  promotion it proposed. The plugin never overwrites an existing skill: an
+  existing file with another rule is refused and the promotion stays staged.
+- `promotion.autoApply` defaults to `true`, and `autoResolve.enabled` defaults to
+  `true`. An explicit `false` keeps the old staged flow. The unattended sweep
+  still writes only `agents-global`.
+- The judge applies its own `promote` verdict through the same writer. A verdict
+  it cannot settle (below the threshold, a refused rule, application off) comes
+  back to the agent in one line, never to the user.
+- The panel loses the `Needs you` meter, the approved banner and the
+  approve/reject/verify buttons. `GET /summary` drops `awaiting` and `approved`,
+  and `POST /promotion` is gone, because nothing in the browser decides a
+  promotion anymore.
+- Documentation and the bundled skill match the new flow: "Promotion is your
+  decision", `skill/references/promotion.md` describes the applied result instead
+  of a proposal to show the user, and `docs/design.md` records the reversal and
+  the trade it makes.
+- A rule that lands in `AGENTS.md` is inserted under the file's learned-rules
+  heading (`## Regras aprendidas` or `## Learned rules`) instead of the very end
+  of the file, so it does not end up under whatever section happens to be last. A
+  file without that heading gets one created.
+- A skill description is the rule itself, without an English "Use when" prefix
+  that reads wrong in a Portuguese rule, and double quotes in the rule are
+  escaped so the frontmatter stays valid.
+- A truncated slug no longer ends in a hyphen, which produced skill directory
+  names like `verify-dsh-client-plugin-change-in-live-`.
+- Tests: 163, including the shared writer for a skill, the learned-rules
+  insertion, the default-on paths and the staged path when a switch is off.
+
+## 0.4.1 — 2026-12-12
+
+- New `capture.skipPresets`: agent presets whose sessions never get the capture
+  nudge, for a surface where the agent's own bookkeeping is noise, such as a chat
+  channel. The preset is read from `agent.session.header.agentPreset`, the durable
+  field DSH records when the session is composed, so a resumed session keeps the
+  same behaviour. Detection and the judgment notice keep working; only the reminder
+  is skipped.
+- 154 tests, including the skip in a fake context and the list left alone.
+
+## 0.4.0 — 2026-12-08
+
+Feature from issue #1, opt-in automatic application and closing of promotions by
+`markus-aiassistant-gustassou`, ported with the review fixes below rather than
+merged as proposed.
+
+- `promotion.autoApply` (off by default) lets a maintenance pass write an eligible
+  promotion to the global `AGENTS.md` without a person approving it first. Off
+  keeps the documented behaviour, so an existing install changes nothing. Only
+  `agents-global` is eligible; a `skill` target keeps the manual flow.
+- The quality bar lives in `lib/rules.js`, and both paths use it: the pass that
+  applies a rule and the proposal a person approves. A rule that is empty, over 320
+  characters, more than two lines or that hedges is refused, and the promotion
+  closes as `rejected` with the reason.
+- Writes are idempotent and auditable: a rule already in the file is recorded as
+  applied without a second write, the file is replaced through a temp file and a
+  rename, and the previous content is kept as `AGENTS.md.bak-<stamp>`.
+- `autoResolve.enabled` (off by default) closes pending entries that aged without
+  repeating. It never touches an entry a live promotion covers.
+- The pass runs on mount and again when a sighting crosses the threshold, so the
+  loop does not wait for the next restart.
+- `lib/sweep.js` holds the pass and goes through the store's public API, so a
+  background write follows the same validation a tool call does.
+
+Review fixes over the proposed branch:
+
+- Removed the second copy of the rule vocabulary. The branch added `ruleProblem`
+  and `agentsSnippet` in `lib/rules.js` with a comment claiming `promote.js`
+  shared them, while `promote.js` kept its own. The module is now the single
+  source and `promote.js` re-exports it.
+- Fixed `ruleLine` writing `code , always`: replacing a dash left the space before
+  the comma. The branch's own test asserted the broken output.
+- `rulePresent` no longer strips any trailing parenthesis. It matches the
+  provenance shape (`(LRN-…, seen Nx…)`), so a rule that legitimately ends in
+  parentheses is not treated as an existing duplicate and silently skipped.
+- Backups are capped at the newest 20, matching what the store already does for
+  its own files. The branch grew one snapshot per application, forever.
+- One resolver answers where `AGENTS.md` is, so the sweep and `buildProposal`
+  cannot name different files. `promotion.agentsFile` reaches both.
+- `docs/design.md` no longer contradicts itself: the "No automatic activation"
+  decision and the rejected "Automatic self-editing" row now say what the switches
+  trade, instead of leaving an invariant the code violates.
+- A `promote` verdict whose rule fails the bar is handed back to the chat. The
+  branch swallowed the error, left the entry `approved` and reported nothing, so
+  the case read as settled with no rule anywhere.
+- Closing by time records `decided-by: auto-resolve`, so a closure by the clock is
+  distinguishable from a person deciding the lesson was wrong.
+- The skill (`SKILL.md` and `references/promotion.md`) documents both switches.
+  The branch left the agent-facing documentation untouched.
+
+Tests: 152 pass. `test/sweep.test.mjs` covers the default-off behaviour,
+idempotency, deduplication, the quality bar, the skill-target exclusion,
+`maxPerRun`, the backup cap, both closing rules, and the dash and provenance
+defects above. `test/sweep-mount.test.mjs` covers the wiring: the pass runs on
+mount, and a failing write is reported without keeping the plugin from loading.
+`test/judge-auto.test.mjs` covers the refused-rule path.
 
 ## 0.3.3 — 2026-12-06
 
