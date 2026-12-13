@@ -44,6 +44,7 @@ async function start(options = {}) {
     }),
     version: '0.1.0-test',
     setMode,
+    setConfig: options.setConfig,
     judge: options.judge,
   });
   const server = http.createServer(handler);
@@ -281,4 +282,39 @@ test('POST judge starts a background run and GET exposes the status', async () =
   assert.equal(runs, 1);
   const status = await (await fetch(`${base}/judge`)).json();
   assert.equal(status.running, true);
+});
+
+
+test('POST settings writes a partial plugin configuration', async () => {
+  const patches = [];
+  const { base } = await start({
+    setConfig: async (patch) => {
+      patches.push(patch);
+    },
+  });
+  const res = await fetch(`${base}/settings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ config: { recall: { enabled: false }, review: { maxPerRun: 3 } } }),
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).ok, true);
+  assert.deepEqual(patches, [{ recall: { enabled: false }, review: { maxPerRun: 3 } }]);
+});
+
+test('POST settings rejects a non-object patch and reports a missing setter', async () => {
+  const { base } = await start({ setConfig: async () => {} });
+  const bad = await fetch(`${base}/settings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ config: [] }),
+  });
+  assert.equal(bad.status, 400);
+  const { base: noSetter } = await start();
+  const missing = await fetch(`${noSetter}/settings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ config: { language: 'pt-BR' } }),
+  });
+  assert.equal(missing.status, 501);
 });
