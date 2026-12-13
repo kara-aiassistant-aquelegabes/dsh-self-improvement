@@ -585,7 +585,8 @@ window.__ModuleLoader__.load({
       // locale. The selector writes `language`; the same value is what the tool
       // descriptions and the skill use, so the two cannot disagree.
       const uiLanguage = language ?? summary?.config?.language ?? 'en';
-      const dictionary = uiLanguage === 'pt-BR' ? ptBR : en;
+      const portuguese = /^pt(-|$)/i.test(String(uiLanguage));
+      const dictionary = portuguese ? ptBR : en;
       const t = (key, vars) => {
         let text = dictionary[key] ?? en[key] ?? key;
         if (vars !== undefined && vars !== null && typeof vars === 'object') {
@@ -593,10 +594,10 @@ window.__ModuleLoader__.load({
         }
         return text;
       };
-      const typeLabel = (value) => (uiLanguage === 'pt-BR' ? TYPE_LABEL_PT : TYPE_LABEL)[value] ?? value;
-      const statusLabel = (value) => (uiLanguage === 'pt-BR' ? STATUS_LABELS.pt : STATUS_LABELS.en)[value] ?? value;
-      const verdictLabel = (value) => (uiLanguage === 'pt-BR' ? VERDICT_LABELS.pt : VERDICT_LABELS.en)[value] ?? value;
-      const judgementLabel = (value) => (uiLanguage === 'pt-BR' ? JUDGEMENT_LABELS.pt : JUDGEMENT_LABELS.en)[value] ?? value;
+      const typeLabel = (value) => (portuguese ? TYPE_LABEL_PT : TYPE_LABEL)[value] ?? value;
+      const statusLabel = (value) => (portuguese ? STATUS_LABELS.pt : STATUS_LABELS.en)[value] ?? value;
+      const verdictLabel = (value) => (portuguese ? VERDICT_LABELS.pt : VERDICT_LABELS.en)[value] ?? value;
+      const judgementLabel = (value) => (portuguese ? JUDGEMENT_LABELS.pt : JUDGEMENT_LABELS.en)[value] ?? value;
       void hostT;
 
       const load = React.useCallback(async () => {
@@ -1782,7 +1783,7 @@ window.__ModuleLoader__.load({
             id: PANEL_ID,
             order: 26,
             locale: NS,
-            label: () => ((config?.language ?? 'en') === 'pt-BR' ? ptBR.panel : en.panel),
+            label: () => (/^pt(-|$)/i.test(String(config?.language ?? 'en')) ? ptBR.panel : en.panel),
           },
           Icon,
         ),
