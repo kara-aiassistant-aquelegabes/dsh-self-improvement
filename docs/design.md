@@ -140,6 +140,16 @@ honest option without a pre-tool hook. The section is per session, so one tab
 cannot leak a rule into another. A rule that needs to change the very first call
 cannot be path-scoped; it stays global or in a skill.
 
+**The auditor is another plugin.** A compliance verdict needs a predicate, a
+window of native events and a baseline. That is `dsh-ruleset`'s job, and building a
+second one here would produce a second, weaker answer. This plugin reads the
+ruleset's last `report.json` and, when asked, exports the applied rules as a
+policy it understands. The export is conservative: it creates a policy when there
+is none, merges only a JSON policy with a backup, and writes a sidecar when the
+user's policy is YAML, because a parser that loses comments is worse than an
+extra file. A rule without a `check` is exported without a bind; the ruleset marks
+it `unknown`, never `pass`, which is the only honest verdict for a semantic rule.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
@@ -240,6 +250,10 @@ wrong.
   normal rule.
 - Path rules arrive on the step after the file was touched. A tool that is not
   read, write or edit does not activate one in this version.
+- The dsh-ruleset report is a snapshot. If the ruleset has not run since the last
+  policy change, the panel shows the older audit; the timestamp is visible.
+- The export only covers applied or verified promotions. A proposed rule has no
+  verdict to audit yet. A rule without a check stays unknown by design.
 - The lock is per file. A writer that holds the store lock and then waits for a
   target lock can still be delayed; the timeouts are short and the writes are
   small, but this is not a distributed transaction.

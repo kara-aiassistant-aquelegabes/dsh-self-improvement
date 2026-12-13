@@ -125,6 +125,21 @@ window.__ModuleLoader__.load({
       reviewStaged: 'staged',
       reviewNoModel: 'No model available. The checks are still shown; review manually.',
       reviewAgentResult: 'Agent review',
+      rulesetTitle: 'Audit (dsh-ruleset)',
+      rulesetIntro: 'Last audit from the dsh-ruleset plugin. A rule without a check is unknown, never pass.',
+      rulesetMissing: 'dsh-ruleset has no audit yet. Install it, run an audit, and export the rules here.',
+      rulesetExport: 'Export rules',
+      rulesetRefresh: 'Refresh',
+      rulesetDetails: 'Show rules',
+      rulesetHide: 'Hide rules',
+      rulesetLast: 'Last audit',
+      rulesetNoRules: 'The report has no rules.',
+      rulesetExported: 'Export finished.',
+      rulesetPass: 'pass',
+      rulesetViolation: 'violation',
+      rulesetWarn: 'warn',
+      rulesetStat: 'stat',
+      rulesetUnknown: 'unknown',
       pluginSettings: 'Settings',
       settingsTitle: 'Plugin settings',
       settingsIntro: 'Saved in your profile. Changes apply on the next turn; the markdown store is not touched.',
@@ -152,6 +167,8 @@ window.__ModuleLoader__.load({
       settingsAutoResolve: 'Close aged pending entries',
       settingsJudgeEnabled: 'Judge new entries',
       settingsJudgeBatch: 'Entries per judge run',
+      settingsRuleset: 'Audit (dsh-ruleset)',
+      settingsRulesetEnabled: 'Show the ruleset audit and export rules',
       settingsScoped: 'Path rules',
       settingsScopedEnabled: 'Inject a rule when a matching file is touched',
       settingsScopedRules: 'Rules per injection',
@@ -336,6 +353,21 @@ window.__ModuleLoader__.load({
       reviewStaged: 'estagiada',
       reviewNoModel: 'Nenhum modelo disponível. As checagens continuam na tela; revise manualmente.',
       reviewAgentResult: 'Revisão do agente',
+      rulesetTitle: 'Auditoria (dsh-ruleset)',
+      rulesetIntro: 'Última auditoria do plugin dsh-ruleset. Regra sem check fica desconhecida, nunca aprovada.',
+      rulesetMissing: 'O dsh-ruleset ainda não tem auditoria. Instale, rode uma auditoria e exporte as regras aqui.',
+      rulesetExport: 'Exportar regras',
+      rulesetRefresh: 'Atualizar',
+      rulesetDetails: 'Ver regras',
+      rulesetHide: 'Ocultar regras',
+      rulesetLast: 'Última auditoria',
+      rulesetNoRules: 'O relatório não tem regras.',
+      rulesetExported: 'Exportação concluída.',
+      rulesetPass: 'aprovada',
+      rulesetViolation: 'violação',
+      rulesetWarn: 'atenção',
+      rulesetStat: 'estatística',
+      rulesetUnknown: 'desconhecida',
       pluginSettings: 'Configurações',
       settingsTitle: 'Configurações do plugin',
       settingsIntro: 'Ficam salvas no seu perfil. Valem no próximo turno; o store em Markdown não é tocado.',
@@ -363,6 +395,8 @@ window.__ModuleLoader__.load({
       settingsAutoResolve: 'Fechar entradas antigas pendentes',
       settingsJudgeEnabled: 'Julgar entradas novas',
       settingsJudgeBatch: 'Entradas por rodada do juiz',
+      settingsRuleset: 'Auditoria (dsh-ruleset)',
+      settingsRulesetEnabled: 'Mostrar a auditoria e exportar as regras',
       settingsScoped: 'Regras por caminho',
       settingsScopedEnabled: 'Injetar uma regra quando um arquivo compatível for tocado',
       settingsScopedRules: 'Regras por injeção',
@@ -695,6 +729,11 @@ window.__ModuleLoader__.load({
       const [consolidateBusy, setConsolidateBusy] = React.useState(false);
       const [consolidateError, setConsolidateError] = React.useState(undefined);
       const [consolidateMessage, setConsolidateMessage] = React.useState(undefined);
+      const [ruleset, setRuleset] = React.useState(undefined);
+      const [rulesetOpen, setRulesetOpen] = React.useState(false);
+      const [rulesetBusy, setRulesetBusy] = React.useState(false);
+      const [rulesetMessage, setRulesetMessage] = React.useState(undefined);
+      const [rulesetError, setRulesetError] = React.useState(undefined);
       const [narrow, setNarrow] = React.useState(() => {
         try {
           return window.matchMedia('(max-width: 760px)').matches;
@@ -739,16 +778,20 @@ window.__ModuleLoader__.load({
           if (filter.memory.length > 0) query.set('memory', filter.memory);
           if (filter.status.length > 0) query.set('status', filter.status);
           if (filter.judgement.length > 0) query.set('judgement', filter.judgement);
-          const [nextSummary, nextRows, nextJudge] = await Promise.all([
+          const [nextSummary, nextRows, nextJudge, nextRuleset] = await Promise.all([
             fetch(`${BASE}/summary`, { headers: { accept: 'application/json' } }).then((r) => r.json()),
             fetch(`${BASE}/entries?${query.toString()}`, { headers: { accept: 'application/json' } }).then((r) => r.json()),
             fetch(`${BASE}/judge`, { headers: { accept: 'application/json' } })
+              .then((r) => (r.ok ? r.json() : undefined))
+              .catch(() => undefined),
+            fetch(`${BASE}/ruleset`, { headers: { accept: 'application/json' } })
               .then((r) => (r.ok ? r.json() : undefined))
               .catch(() => undefined),
           ]);
           sidebarLabel = /^pt(-|$)/i.test(String(nextSummary?.config?.language ?? 'en')) ? ptBR.panel : en.panel;
           setSummary(nextSummary);
           setRows(Array.isArray(nextRows.entries) ? nextRows.entries : []);
+          if (nextRuleset !== undefined) setRuleset(nextRuleset);
           if (nextJudge !== undefined) {
             setJudge(nextJudge);
             setJudgeForm((current) => current ?? nextJudge.config);
@@ -826,6 +869,30 @@ window.__ModuleLoader__.load({
           setConsolidateError(String(failure?.message ?? failure));
         } finally {
           setConsolidateBusy(false);
+        }
+      }
+
+      async function refreshRuleset() {
+        setRulesetError(undefined);
+        try {
+          setRuleset(await get('/ruleset'));
+        } catch (failure) {
+          setRulesetError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function exportRuleset() {
+        setRulesetBusy(true);
+        setRulesetError(undefined);
+        setRulesetMessage(undefined);
+        try {
+          const result = await send('/ruleset/export', {});
+          setRulesetMessage(result?.instructions ?? t('rulesetExported'));
+          await refreshRuleset();
+        } catch (failure) {
+          setRulesetError(String(failure?.message ?? failure));
+        } finally {
+          setRulesetBusy(false);
         }
       }
 
@@ -1403,6 +1470,7 @@ window.__ModuleLoader__.load({
                 { style: { ...styles.note, ...styles.mono, wordBreak: 'break-word' } },
                 `${item.target ? targetLabel(item.target) : '—'} ${item.path || '—'}${item.pathInferred ? ' (inferred)' : ''}`,
               ),
+              item.check ? h('div', { style: { ...styles.note, ...styles.mono } }, `check: ${item.check}`) : null,
             ),
           ),
           h(
@@ -1541,6 +1609,91 @@ window.__ModuleLoader__.load({
         );
       }
 
+      function rulesetSection() {
+        if (ruleset === undefined) return null;
+        if (ruleset.enabled === false) return null;
+        const report = ruleset.report;
+        const rows = Array.isArray(report?.rows) ? report.rows : [];
+        const summary = report?.summary ?? {};
+        const statusLabel = (value) =>
+          ({ pass: t('rulesetPass'), violation: t('rulesetViolation'), warn: t('rulesetWarn'), stat: t('rulesetStat'), unknown: t('rulesetUnknown') })[value] ?? value;
+        const statusColor = (value) =>
+          value === 'violation' ? 'var(--dsw-alias-state-error-primary)' : value === 'warn' ? 'var(--dsw-alias-state-warning-primary)' : 'var(--dsw-alias-label-secondary)';
+        return h(
+          'div',
+          { style: { ...styles.judgeCard, marginBottom: 16 } },
+          h(
+            'div',
+            { style: { ...styles.head, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch', gap: 8 } : {}) } },
+            h(
+              'div',
+              null,
+              h('h2', { style: { ...styles.sectionTitle, margin: '0 0 4px' } }, t('rulesetTitle')),
+              h('p', { style: styles.note }, ruleset.available ? t('rulesetIntro') : t('rulesetMissing')),
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+              h('button', { type: 'button', style: styles.button, onClick: refreshRuleset }, t('rulesetRefresh')),
+              h(
+                'button',
+                { type: 'button', style: styles.button, disabled: rulesetBusy, onClick: exportRuleset },
+                t('rulesetExport'),
+              ),
+            ),
+          ),
+          ruleset.available
+            ? h(
+                'div',
+                { style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 } },
+                ...['pass', 'violation', 'warn', 'stat', 'unknown'].map((status) =>
+                  h(
+                    'span',
+                    { style: { ...styles.pill, color: statusColor(status) } },
+                    `${statusLabel(status)}: ${Number(summary[status] ?? 0)}`,
+                  ),
+                ),
+              )
+            : null,
+          report?.at
+            ? h('div', { style: { ...styles.note, ...styles.mono, marginTop: 6 } }, `${t('rulesetLast')}: ${new Date(report.at).toLocaleString(portuguese ? 'pt-BR' : 'en')}`)
+            : null,
+          rulesetError ? h('div', { style: { ...styles.error, marginTop: 8 } }, rulesetError) : null,
+          rulesetMessage ? h('div', { style: { ...styles.banner, marginTop: 8 } }, rulesetMessage) : null,
+          rows.length > 0
+            ? h(
+                'button',
+                { type: 'button', style: { ...styles.button, ...styles.buttonSmall, marginTop: 8 }, onClick: () => setRulesetOpen((value) => !value) },
+                rulesetOpen ? t('rulesetHide') : t('rulesetDetails'),
+              )
+            : null,
+          rulesetOpen && rows.length > 0
+            ? h(
+                'div',
+                { style: { maxHeight: 360, overflow: 'auto', marginTop: 8 } },
+                rows.map((row) =>
+                  h(
+                    'div',
+                    { key: row.id, style: { ...styles.detail, marginBottom: 6 } },
+                    h(
+                      'div',
+                      { style: { display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
+                      h('strong', { style: { fontWeight: 500 } }, row.title || row.id),
+                      h('span', { style: { ...styles.pill, color: statusColor(row.status) } }, statusLabel(row.status)),
+                    ),
+                    h(
+                      'div',
+                      { style: { ...styles.note, ...styles.mono, wordBreak: 'break-word' } },
+                      `${row.id} · ${Number(row.hits ?? 0)}/${Number(row.base ?? 0)} · ${row.detail || ''}`,
+                    ),
+                  ),
+                ),
+              )
+            : null,
+          ruleset.available && rows.length === 0 ? h('p', { style: styles.note }, t('rulesetNoRules')) : null,
+        );
+      }
+
       function consolidateSection() {
         if (!consolidateOpen) return null;
         const clusters = Array.isArray(consolidate?.clusters) ? consolidate.clusters : [];
@@ -1669,6 +1822,8 @@ window.__ModuleLoader__.load({
         stats === undefined
           ? null
           : judgeSection(),
+
+        rulesetSection(),
 
         stats === undefined
           ? null
@@ -2177,6 +2332,7 @@ window.__ModuleLoader__.load({
       const judge = section('judge');
       const consolidate = section('consolidate');
       const scoped = section('scoped');
+      const ruleset = section('ruleset');
 
       const card = (title, children) =>
         h(
@@ -2265,6 +2421,10 @@ window.__ModuleLoader__.load({
         card(t('settingsJudge'), [
           toggleRow(t('settingsJudgeEnabled'), judge.enabled !== false, (value) => toggle('judge', 'enabled', value)),
           numberRow(t('settingsJudgeBatch'), judge.maxEntriesPerRun ?? 5, 1, 20, (value) => number('judge', 'maxEntriesPerRun', value), (value) => number('judge', 'maxEntriesPerRun', value, true)),
+        ]),
+
+        card(t('settingsRuleset'), [
+          toggleRow(t('settingsRulesetEnabled'), ruleset.enabled !== false, (value) => toggle('ruleset', 'enabled', value)),
         ]),
 
         card(t('settingsScoped'), [

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0 — 2026-12-13
+
+- **dsh-ruleset audit.** The panel reads the ruleset's last report from
+  `$DSH_HOME/workspace/.ruleset/report.json` and shows pass, violation, warn,
+  stat and unknown counts, the audit time and the per-rule detail. A missing
+  report is shown as missing, never as a clean result.
+- **Policy export.** Applied and verified promotions can be exported as a
+  dsh-ruleset policy. It creates a JSON policy when none exists, merges a JSON
+  policy with a backup, and writes a sidecar when the user's policy is YAML. The
+  user's YAML file is never rewritten.
+- **Optional check.** A promotion can carry a `check`, one dsh-ruleset bind; the
+  export uses it. A rule without a check is exported unbound and reads `unknown`
+  in the audit.
+- Tests: 219, including the policy build, export paths, report reader, the tools
+  and the routes.
+
 ## 0.9.0 — 2026-12-13
 
 - **Rules by path.** The new `agents-scoped` target writes
