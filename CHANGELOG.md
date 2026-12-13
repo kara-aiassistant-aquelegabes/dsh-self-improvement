@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0 — 2026-12-13
+
+- **Auto-export.** Applying or reviewing a rule exports the dsh-ruleset policy,
+  unless `ruleset.autoExport` is off. A failed export is reported and never
+  undoes the rule application.
+- **Freshness.** `GET /ruleset` reports the policy mtime, report time and a
+  `stale` flag. The panel shows **stale** or **up to date**, plus a sidecar
+  warning when a YAML policy forced the export aside.
+- **Re-audit.** The audit card calls the ruleset's authenticated
+  `/api/dsh-ruleset/audit` route and refreshes the counts, with busy and error
+  states.
+- **Turn-end notice.** When the policy is newer than the report and a report
+  exists, the agent gets one notice to call `ruleset_audit`, once per session for
+  that policy version. `ruleset.remindAfterChange` turns it off.
+- Tests: 221, including the post-apply hook and freshness. The daily schedule is
+  left for a later change.
+
 ## 0.10.0 — 2026-12-13
 
 - **dsh-ruleset audit.** The panel reads the ruleset's last report from
