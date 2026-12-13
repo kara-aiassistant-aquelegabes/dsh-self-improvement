@@ -464,9 +464,20 @@ A rule can carry an optional `check`, a dsh-ruleset bind. For example:
 check is exported without a bind, and dsh-ruleset reports it as `unknown`, never
 `pass`. That is the correct result for a semantic rule.
 
-The panel does not run the ruleset. Install `dsh-ruleset` (for example with
-`dsh plugin --profile web add dsh-ruleset`), run an audit there, then refresh the
-panel. The self-improvement store is not modified by the audit.
+**Automation.** With `ruleset.autoExport` on, applying or reviewing a rule
+exports the policy without a click. The card marks the audit **stale** when the
+policy is newer than the report, and **Re-audit** calls the ruleset's own
+`/api/dsh-ruleset/audit` route, then refreshes the card. At the end of a turn,
+when the report is stale and an earlier report exists, the agent gets one notice
+to call `ruleset_audit`; it is sent once per session for that policy version.
+The audit itself stays local. The reminder costs one turn; `remindAfterChange`
+turns it off.
+
+The panel does not run the ruleset on the host. Install `dsh-ruleset` (for
+example with `dsh plugin --profile web add dsh-ruleset`), run an audit there,
+then refresh the panel. The self-improvement store is not modified by the audit.
+The scheduled daily task is not part of this version; **Re-audit** and the
+turn-end notice cover the cycle.
 
 ## Review accepted rules
 
@@ -568,7 +579,7 @@ own panel, and the panel has a **Settings** button that opens the bundle page in
 the Plugins panel. That page registers a `plugins.bundle.config` section, keyed by
 the package name, with the live options: language, decision mode, recall, review
 and automatic adoption, capture, promotion application, auto-resolve, judge
-batch, the dsh-ruleset audit, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
+batch, the dsh-ruleset audit and its automation, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
 patch into the profile value and lets the schema validate it. The same settings
 service is what the language and decision selectors use, so there is one source
 of truth.
@@ -617,6 +628,9 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `review.staleDays` | `90` | days before a source entry counts as stale |
 | `review.notifyDue` | `true` | announce rules whose review date passed |
 | `ruleset.enabled` | `true` | show the dsh-ruleset audit and allow exporting rules |
+| `ruleset.autoExport` | `true` | export the policy after a rule is applied |
+| `ruleset.remindAfterChange` | `true` | tell the agent to audit when the policy is newer than the report |
+| `ruleset.auditWindowHours` | `720` | window used by Re-audit and the reminder |
 | `scoped.enabled` | `true` | inject a path rule after a matching read, write or edit |
 | `scoped.maxRules` | `3` | rules injected at once |
 | `scoped.maxChars` | `1200` | character budget for the path rules section |
