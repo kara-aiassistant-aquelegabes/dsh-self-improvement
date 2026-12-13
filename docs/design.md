@@ -94,6 +94,32 @@ schema validate the result; the store files are untouched. The button opens the
 bundle page instead of duplicating a second modal with a second copy of the
 state.
 
+**A memory role is explicit, not inferred from the wording.** `type` records the
+signal; `memory` records how the entry may be used. A directive is a required
+method, a failure is a path to avoid, a lesson is a heuristic and a profile entry
+is a durable fact. The store does not guess the role from a sentence, because the
+same sentence can be a preference or an instruction. The agent declares it, the
+panel can correct it, and the recall and the promotion bar read it. A profile
+entry is context: the promoter refuses it and the judge converts a model's
+`promote` into `keep`, because a fact cannot be obeyed as a rule.
+
+**A quote is evidence, and the session is provenance.** The entry keeps an
+optional literal quote and the host fills the session id. It makes the review and
+the judge point at something, without turning the store into a transcript. The
+quote is optional because a lesson can be useful before a good quote exists, and
+redacted because the store is still a file a person may copy.
+
+**A write lock, not a database.** The store is Markdown and stays Markdown. The
+lock is a sibling `.lock` file around the read-modify-write, with a stale timeout
+and a short wait. It covers the store and the target-file writers. It does not
+make the store and `AGENTS.md` one transaction; it stops two writers from
+silently overwriting each other's read.
+
+**A skill is a procedure, not a longer rule.** The generated skill has a when,
+the rule, why, a check and an example. The rule still has to fit the one-line bar;
+the skill is where the procedure and the evidence live. That keeps the promotion
+rule small and gives the skill a reason to exist beyond a copy of the line.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
@@ -180,6 +206,14 @@ wrong.
 - The review's legacy path inference cannot know an `agents-project` file when the
   promotion predates the stored `path` and its scope is global. It reports the
   target as unresolved instead of guessing.
+- The memory role is declared by the agent. A wrong `profile` blocks a promotion
+  until someone changes the role; that is safer than guessing, but it costs one
+  extra call when the agent gets it wrong.
+- A quote can still contain a secret the redactor does not recognize. The
+  privacy markers and the redactor are the guard; the quote is optional.
+- The lock is per file. A writer that holds the store lock and then waits for a
+  target lock can still be delayed; the timeouts are short and the writes are
+  small, but this is not a distributed transaction.
 - The agent review costs one generation per rule. `review.maxPerRun` is the cap,
   and a model failure leaves the rule untouched.
 - Retiring a rule edits `AGENTS.md` or moves a skill file. The backup is the

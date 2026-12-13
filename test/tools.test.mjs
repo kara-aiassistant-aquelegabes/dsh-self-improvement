@@ -162,3 +162,36 @@ test('a promotion id passed as an entry id is refused', async () => {
   );
   await assert.rejects(() => tools.get('learning_update').execute({ id: proposal.promotionId, status: 'resolved' }, {}));
 });
+
+test('learning_log records the memory role, the quote and the session', async () => {
+  const { tools, store } = setup();
+  const result = await tools.get('learning_log').execute(
+    { ...base, memory: 'directive', evidence: 'the command printed FAILED' },
+    { agent: { session: { id: 'session-7', cwd: '/' } } },
+  );
+  assert.equal(result.memory, 'directive');
+  const row = store.get(result.id);
+  assert.equal(row.memory, 'directive');
+  assert.equal(row.quote, 'the command printed FAILED');
+  assert.equal(row.session, 'session-7');
+});
+
+test('learning_search filters by memory and learning_update can change it', async () => {
+  const { tools } = setup();
+  const first = await tools.get('learning_log').execute({ ...base, memory: 'directive' });
+  await tools.get('learning_log').execute({ ...base, pattern: 'plain-lesson' });
+  const found = await tools.get('learning_search').execute({ memory: 'directive' });
+  assert.equal(found.total, 1);
+  assert.equal(found.counts.byMemory.directive, 1);
+  const updated = await tools.get('learning_update').execute({ id: first.id, memory: 'profile', evidence: 'a fact' });
+  assert.equal(updated.memory, 'profile');
+});
+
+test('learning_promote refuses a profile fact', async () => {
+  const { tools } = setup();
+  const profile = await tools.get('learning_log').execute({ ...base, memory: 'profile' });
+  await assert.rejects(
+    () => tools.get('learning_promote').execute({ id: profile.id, target: 'agents-global', rule: 'Do not promote a fact.' }, {}),
+    /profile fact is context, not a rule/,
+  );
+});

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0 — 2026-12-13
+
+- **Memory roles.** Entries gain `memory`: `lesson` (default), `directive`,
+  `failure` or `profile`. The role is stored, shown and filterable, and the
+  recall puts directives and failures ahead of a plain lesson. A profile entry is
+  context: `learning_promote` refuses it and the judge records `keep` even when a
+  model answers `promote`. Existing entries are read as `lesson` with no file
+  rewrite.
+- **Evidence.** `learning_log` accepts `evidence` and stores it as `Quote`; the
+  host fills `Session` from the agent session. `learning_update` can correct
+  either. The judge and the accepted-rule review see the quote.
+- **Write lock.** The store and the `AGENTS.md`/skill writers take a sibling
+  `.lock`. A stale lock is removed after 30 s; a live one makes the second writer
+  wait up to 5 s and fail with a clear error instead of overwriting.
+- **Skill template.** A generated skill has `When to use`, `Rule`, `Why`,
+  `How to check`, `Example` and `Evidence`, including the quote and session.
+- Tests: 199, including roles, filters, evidence, profile refusal, the judge
+  guard, the recall precedence, the skill template and the lock.
+
 ## 0.6.3 — 2026-12-13
 
 - **Plugin settings button.** The panel header has a Settings button, like the

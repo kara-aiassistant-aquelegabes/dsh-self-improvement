@@ -102,8 +102,8 @@ between the two modes.
 
 | Tool | Use it when |
 |---|---|
-| `learning_log` | something was learned: a correction, a failure, a missing capability, a discovered convention |
-| `learning_search` | before working in an area with past lessons, or when the user asks what was learned |
+| `learning_log` | something was learned: a correction, a failure, a missing capability, a discovered convention, a durable user fact |
+| `learning_search` | before working in an area with past lessons, by type, memory role or due review |
 | `learning_update` | an entry needs fixing or resolving, or a promotion changes state |
 | `learning_promote` | a pattern crossed the threshold; in manual mode it returns a proposal, in agent mode it writes the rule |
 | `learning_judge` | the user asks whether the pending entries are worth keeping |
@@ -252,7 +252,9 @@ from now on, not what is already in the files.
 
 `learning-loop` is published as a skill provider, reading `skill/SKILL.md` from
 disk on every catalog read. Edit that file and the next turn uses the new
-version. A project copy of the same name still wins.
+version. A project copy of the same name still wins. A skill generated from a
+promotion carries `When to use`, `Rule`, `Why`, `How to check`, `Example` and
+`Evidence`, including the quote and session when the source entry has them.
 
 ## Decision modes
 
@@ -351,6 +353,32 @@ The match is intentionally conservative. A synonym the lexical score misses is a
 lesson not shown, not a wrong rule injected. `learning_search` is still the way
 to pull the full entry once the agent knows the id.
 
+## Memory roles and evidence
+
+`type` says where the lesson came from. `memory` says how the agent should use
+it, and the four roles are not interchangeable:
+
+| `memory` | Use | Becomes a rule? |
+|---|---|---|
+| `lesson` (default) | a heuristic: this usually works better | yes, when the evidence carries it |
+| `directive` | a required method: do it this way | yes |
+| `failure` | a path to avoid | yes, as a negative rule |
+| `profile` | a durable fact about the user or the environment | never; it is context |
+
+The recall puts a directive and a failure ahead of a plain lesson, and shows a
+profile entry with a `fact` label. `learning_promote` refuses a profile entry,
+and the judge records `keep` even if the model answers `promote`. Correcting the
+role later is a `learning_update` away.
+
+Two optional fields make an entry auditable:
+
+- `Quote`: a short, literal piece of evidence. The agent passes it as
+  `evidence`; it is redacted like everything else.
+- `Session`: the session id, filled by the host when it is available.
+
+They are optional. An entry without them is still a valid entry; the judge and
+the review simply have less to point at.
+
 ## Review accepted rules
 
 The **Review accepted** button lists every promotion in `approved`, `applied` or
@@ -418,6 +446,7 @@ Entries are blocks:
 
 - Logged: 2026-12-04T13:20:00-03:00
 - Type: correction
+- Memory: directive
 - Status: pending
 - Priority: high
 - Area: tests
@@ -544,8 +573,14 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   slug each time means no promotion, ever.
 - `Tasks` counts distinct days, which is a proxy for distinct occasions. Three
   sightings in one afternoon count as one day.
-- Two harness instances writing the same store at once can lose one write; the
-  write is atomic per file, the read-modify-write is not locked across processes.
+- Two harness instances, a CLI or a hand-run script writing the same store at
+  once are serialized by a sibling `.lock` file. A stale lock is removed after
+  30 s; a live one makes the second writer wait up to 5 s and then fail with a
+  clear error. The lock covers the store and the `AGENTS.md`/skill writers; it is
+  not a transaction between the store and those files.
+- A profile entry is context. The plugin refuses to promote it; the judge keeps
+  it. If the fact should become a rule, change the role to lesson or directive
+  first.
 - In manual mode, approving in the panel marks the promotion `approved`; the
   snippet is applied by the agent on the next session. The panel does not edit
   `AGENTS.md` itself, unless `promotion.autoApply` is on, and then it is the sweep

@@ -47,8 +47,10 @@ window.__ModuleLoader__.load({
       search: 'Search',
       searchPlaceholder: 'text, pattern, area or id',
       allTypes: 'All types',
+      allMemories: 'All memories',
       allStatuses: 'All statuses',
       type: 'Type',
+      memory: 'Memory',
       status: 'Status',
       priority: 'Priority',
       area: 'Area',
@@ -59,6 +61,8 @@ window.__ModuleLoader__.load({
       details: 'Details',
       action: 'Prevention rule',
       resolution: 'Resolution',
+      quote: 'Quote',
+      session: 'Session',
       save: 'Save',
       saved: 'Saved.',
       remove: 'Delete',
@@ -234,8 +238,10 @@ window.__ModuleLoader__.load({
       search: 'Buscar',
       searchPlaceholder: 'texto, padrão, área ou id',
       allTypes: 'Todos os tipos',
+      allMemories: 'Todas as memórias',
       allStatuses: 'Todos os estados',
       type: 'Tipo',
+      memory: 'Memória',
       status: 'Estado',
       priority: 'Prioridade',
       area: 'Área',
@@ -246,6 +252,8 @@ window.__ModuleLoader__.load({
       details: 'Detalhes',
       action: 'Regra de prevenção',
       resolution: 'Resolução',
+      quote: 'Citação',
+      session: 'Sessão',
       save: 'Salvar',
       saved: 'Salvo.',
       remove: 'Excluir',
@@ -445,6 +453,11 @@ window.__ModuleLoader__.load({
       },
     };
 
+    const MEMORY_LABELS = {
+      en: { lesson: 'lesson', directive: 'directive', failure: 'failure', profile: 'fact' },
+      pt: { lesson: 'lição', directive: 'diretriz', failure: 'falha', profile: 'fato' },
+    };
+
     const VERDICT_LABELS = {
       en: { helped: 'helped', neutral: 'neutral', hurt: 'hurt' },
       pt: { helped: 'ajudou', neutral: 'neutra', hurt: 'atrapalhou' },
@@ -608,7 +621,7 @@ window.__ModuleLoader__.load({
       const [rows, setRows] = React.useState([]);
       const [error, setError] = React.useState(undefined);
       const [loading, setLoading] = React.useState(true);
-      const [filter, setFilter] = React.useState({ q: '', type: '', status: '', judgement: '' });
+      const [filter, setFilter] = React.useState({ q: '', type: '', memory: '', status: '', judgement: '' });
       const [open, setOpen] = React.useState(undefined);
       const [draft, setDraft] = React.useState(undefined);
       const [saved, setSaved] = React.useState(undefined);
@@ -664,6 +677,7 @@ window.__ModuleLoader__.load({
       const statusLabel = (value) => (portuguese ? STATUS_LABELS.pt : STATUS_LABELS.en)[value] ?? value;
       const verdictLabel = (value) => (portuguese ? VERDICT_LABELS.pt : VERDICT_LABELS.en)[value] ?? value;
       const judgementLabel = (value) => (portuguese ? JUDGEMENT_LABELS.pt : JUDGEMENT_LABELS.en)[value] ?? value;
+      const memoryLabel = (value) => (portuguese ? MEMORY_LABELS.pt : MEMORY_LABELS.en)[value] ?? value;
       void hostT;
 
       const load = React.useCallback(async () => {
@@ -671,6 +685,7 @@ window.__ModuleLoader__.load({
           const query = new URLSearchParams({ limit: '100' });
           if (filter.q.length > 0) query.set('q', filter.q);
           if (filter.type.length > 0) query.set('type', filter.type);
+          if (filter.memory.length > 0) query.set('memory', filter.memory);
           if (filter.status.length > 0) query.set('status', filter.status);
           if (filter.judgement.length > 0) query.set('judgement', filter.judgement);
           const [nextSummary, nextRows, nextJudge] = await Promise.all([
@@ -693,7 +708,7 @@ window.__ModuleLoader__.load({
         } finally {
           setLoading(false);
         }
-      }, [filter.q, filter.type, filter.status, filter.judgement]);
+      }, [filter.q, filter.type, filter.memory, filter.status, filter.judgement]);
 
       React.useEffect(() => {
         load();
@@ -949,11 +964,14 @@ window.__ModuleLoader__.load({
         setDraft({
           status: row.status,
           priority: row.priority,
+          memory: row.memory ?? 'lesson',
           tags: row.tags,
           summary: row.summary,
           details: row.details,
           action: row.action,
           resolution: row.resolution,
+          quote: row.quote ?? '',
+          session: row.session ?? '',
         });
       }
 
@@ -1519,6 +1537,10 @@ window.__ModuleLoader__.load({
             ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, typeLabel(value)]),
           ], filter.type, (value) => setFilter({ ...filter, type: value })),
           select(filterInput, [
+            ['', t('allMemories')],
+            ...['lesson', 'directive', 'failure', 'profile'].map((value) => [value, memoryLabel(value)]),
+          ], filter.memory, (value) => setFilter({ ...filter, memory: value })),
+          select(filterInput, [
             ['', t('allStatuses')],
             ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, statusLabel(value)]),
           ], filter.status, (value) => setFilter({ ...filter, status: value })),
@@ -1529,7 +1551,7 @@ window.__ModuleLoader__.load({
         ),
 
         entries.length === 0
-          ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.status.length > 0 || filter.judgement.length > 0 ? t('emptyFiltered') : t('empty'))
+          ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.memory.length > 0 || filter.status.length > 0 || filter.judgement.length > 0 ? t('emptyFiltered') : t('empty'))
           : h(
               'table',
               { style: { ...styles.table, ...(narrow ? { tableLayout: 'fixed' } : {}) } },
@@ -1567,12 +1589,12 @@ window.__ModuleLoader__.load({
                         'td',
                         { style: styles.td },
                         h('div', null, row.summary),
-                        h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-word' } }, `${row.id} · ${row.area}`),
+                        h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-word' } }, `${row.id} · ${row.area}${row.memory && row.memory !== 'lesson' ? ` · ${memoryLabel(row.memory)}` : ''}`),
                         narrow
                           ? h(
                               'div',
                               { style: { ...styles.note, margin: '4px 0 0' } },
-                              `${row.count}x · ${row.last}`,
+                              `${row.count}x · ${row.last}${row.memory && row.memory !== 'lesson' ? ` · ${memoryLabel(row.memory)}` : ''}`,
                               row.judgement ? ` · ${judgementLabel(row.judgement)}` : '',
                               ' ',
                               h('span', { style: styles.pill }, statusLabel(row.status)),
@@ -1653,6 +1675,19 @@ window.__ModuleLoader__.load({
                                   draft.priority,
                                   (value) => setDraft({ ...draft, priority: value }),
                                 ),
+                                h('label', { style: styles.label }, t('memory')),
+                                select(
+                                  styles.input,
+                                  ['lesson', 'directive', 'failure', 'profile'].map((value) => [value, memoryLabel(value)]),
+                                  draft.memory,
+                                  (value) => setDraft({ ...draft, memory: value }),
+                                ),
+                              ),
+                              field(t, 'quote', textarea(draft.quote ?? '', (value) => setDraft({ ...draft, quote: value }))),
+                              h(
+                                'div',
+                                { style: { ...styles.note, ...styles.mono, margin: '0 0 8px' } },
+                                `${t('session')}: ${draft.session || '—'}`,
                               ),
                               h(
                                 'div',

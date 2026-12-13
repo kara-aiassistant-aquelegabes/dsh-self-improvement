@@ -12,7 +12,11 @@ const entry = {
   pattern: 'verify-exit-code',
   count: 3,
   first: '2026-12-01',
+  summary: 'A pass was claimed without reading the exit code.',
   details: 'Claimed a pass without reading the exit code.',
+  quote: 'the runner printed FAILED and exited 1',
+  session: 'session-42',
+  memory: 'directive',
   action: 'Read the exit code before claiming anything passed.',
 };
 
@@ -43,7 +47,13 @@ test('the agents snippet is one line with its evidence', () => {
 test('the skill document has valid frontmatter', () => {
   const doc = skillDocument(entry, 'Read the exit code before claiming a pass.', 'verify-exit-code');
   assert.match(doc, /^---\nname: verify-exit-code\ndescription: "Read the exit code/);
+  assert.match(doc, /## When to use/);
+  assert.match(doc, /## How to check/);
+  assert.match(doc, /## Example/);
   assert.match(doc, /## Evidence/);
+  assert.match(doc, /Memory: directive/);
+  assert.match(doc, /Quote: the runner printed FAILED/);
+  assert.match(doc, /Session: session-42/);
 });
 
 test('buildProposal reports the target state without writing it', () => {
