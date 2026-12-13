@@ -68,7 +68,8 @@ Read the exit code of the test command before saying anything passed.
 Promotion blocks in `PROMOTIONS.md` carry the entry fields plus `State`,
 `Target`, `Decided`, `Review` and `Verdict`. `State` runs `pending` → `proposed`
 → `approved` → `applied` → `verified`, or `rejected` at any point. A promotion for
-the `agents-scoped` target also carries `Paths`, the comma-separated globs.
+the `agents-scoped` target also carries `Paths`, the comma-separated globs. A
+promotion can also carry `Check`, one JSON dsh-ruleset bind.
 
 Transient `<file>.lock` files may appear beside a file while it is being written. They are removed automatically; do not edit a file while its lock is present.
 

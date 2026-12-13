@@ -342,3 +342,25 @@ test('GET and POST consolidate work through the route', async () => {
   assert.equal(merged.canonical, cluster.canonical.id);
   assert.equal(store.get(second.id).status, 'resolved');
 });
+
+test('the ruleset route exports applied rules and reads the last report', async () => {
+  const { base, store, entry, dir } = await start();
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    check: JSON.stringify({ type: 'regex', sources: 'commands', pattern: '^git push', target: 'cmd' }),
+    snippet: '- Read the exit code first.',
+  });
+  store.update(record.id, { state: 'applied' });
+  const exported = await (await fetch(`${base}/ruleset/export`, { method: 'POST' })).json();
+  assert.equal(exported.written, true);
+  assert.ok(fs.existsSync(path.join(dir, 'workspace', 'policy.yaml')));
+  const missing = await (await fetch(`${base}/ruleset`)).json();
+  assert.equal(missing.available, false);
+  const reportPath = path.join(dir, 'workspace', '.ruleset', 'report.json');
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.writeFileSync(reportPath, JSON.stringify({ at: '2026-12-13T00:00:00Z', summary: { pass: 1, violation: 0 }, rows: [{ id: 'si-a', status: 'pass', title: 'A', hits: 0, base: 2, detail: 'ok' }] }));
+  const read = await (await fetch(`${base}/ruleset`)).json();
+  assert.equal(read.available, true);
+  assert.equal(read.report.summary.pass, 1);
+});
