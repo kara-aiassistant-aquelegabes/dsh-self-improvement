@@ -226,3 +226,35 @@ test('POST review/agent runs the judge stub and stages in manual mode', async ()
   assert.equal(body.results[0].decision, 'keep');
   assert.equal(body.results[0].applied, false);
 });
+
+test('POST review/agent applies a revise in agent mode', async () => {
+  const { base, store, dir, entry } = await start({
+    mode: 'agent',
+    judge: {
+      reviewRules: async ({ items }) => ({
+        ok: true,
+        model: 'p/m',
+        results: items.map((item) => ({ id: item.id, ok: true, decision: 'revise', confidence: 0.9, reason: 'shorter', rule: 'Read the exit code before any claim.' })),
+      }),
+    },
+  });
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, `- Read the exit code first. (${entry.id}, seen 2x)\n`);
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    snippet: `- Read the exit code first. (${entry.id}, seen 2x)`,
+  });
+  store.update(record.id, { state: 'applied', path: agents, review: '2026-01-01' });
+  const res = await fetch(`${base}/review/agent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'agent' }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.auto, true);
+  assert.equal(body.results[0].applied, true);
+  assert.match(fs.readFileSync(agents, 'utf8'), /Read the exit code before any claim\./);
+  assert.equal(store.get(record.id).summary, 'Read the exit code before any claim.');
+});
