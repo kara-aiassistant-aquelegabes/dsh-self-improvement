@@ -67,8 +67,10 @@ function mount(overrides = {}) {
 test('apply registers the tools, the route and the skill provider', async () => {
   const { tools, route, provider, dir } = mount();
   assert.deepEqual([...tools.keys()].sort(), [
+    'learning_consolidate',
     'learning_judge',
     'learning_log',
+    'learning_merge',
     'learning_promote',
     'learning_search',
     'learning_update',
