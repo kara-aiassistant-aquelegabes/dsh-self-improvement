@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const roots = [path.resolve('lib'), path.resolve('scripts')];
+const roots = [path.resolve('lib'), path.resolve('scripts'), path.resolve('client/src')];
 const files = [path.resolve('client.js')];
 
 function walk(dir) {
