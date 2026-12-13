@@ -241,3 +241,20 @@ test('probeFast reports reachability without touching the store', async () => {
   assert.equal(calls.fast, 1);
   assert.equal(typeof probe.latencyMs, 'number');
 });
+
+test('start returns before a slow run and status carries the result', async () => {
+  const { judge, entry } = setup({ fast: false, models: [{ provider: 'p', id: 'm' }], llmText: PROMOTE_JSON });
+  const started = await judge.start({ ids: [entry.id] });
+  assert.equal(started.ok, true);
+  assert.equal(started.started, true);
+  assert.equal(started.running, true);
+  const deadline = Date.now() + 2000;
+  while (judge.status().running && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const status = judge.status();
+  assert.equal(status.running, false);
+  assert.ok(status.lastResult);
+  assert.equal(status.lastResult.judged.length, 1);
+  assert.equal(status.lastResult.judged[0].id, entry.id);
+});

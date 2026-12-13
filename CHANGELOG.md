@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.2 — 2026-12-13
+
+- **Judge runs in the background.** The Judge button now gets an immediate
+  `started` response and the panel polls the run status. A slow model call no
+  longer holds the HTTP request open, so the browser stops showing "failed to
+  fetch" and the next click no longer races a still-running judgment.
+- The button judges one batch of up to `judge.maxEntriesPerRun` (5 by default),
+  and the cost line shows the batch rather than every pending entry. Click again
+  after the batch finishes for the next one.
+- The judge status exposes `running`, `startedAt`, `finishedAt` and `lastResult`
+  in `GET /judge`. A page reloaded during a run keeps the button disabled and
+  says "Judging…"; the result is available when the run ends.
+- Individual entry errors are included in the result line.
+- Tests: 186, including the background start/status and the route.
+
 ## 0.6.1 — 2026-12-13
 
 - The panel now follows the plugin's own `language` setting instead of the host
