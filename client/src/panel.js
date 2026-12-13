@@ -151,8 +151,9 @@ export function createPanel({ React, h }) {
         const total = Number(list.total ?? 0);
         setRows(Array.isArray(list.entries) ? list.entries : []);
         setRowTotal(total);
-        const pages = Math.max(1, Math.ceil(total / pageSize));
-        if (page > pages) setPage(pages);
+        // An empty page falls back to the last page that exists. The clamp lives
+        // in logic.js so the panel and its Node tests share one rule.
+        setPage((current) => clampPage(current, total, pageSize));
         if (nextRuleset !== undefined) setRuleset(nextRuleset);
         if (nextJudge !== undefined) {
           setJudge(nextJudge);

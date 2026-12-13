@@ -188,25 +188,68 @@ test('a skill promotion is never applied automatically', () => {
 test('the shared writer inserts a rule under the learned-rules heading', () => {
   const { store, dir, entryId, promoId, config } = storeWithPromotion();
   const agents = path.join(dir, 'AGENTS.md');
-  fs.writeFileSync(agents, '# Sobre o usuário\n\n## Regras aprendidas\n\n- Uma regra antiga.\n\n## Ambiente técnico\n\n- Um fato.\n', 'utf8');
+  fs.writeFileSync(agents, '# About the user\n\n## Learned rules\n\n- An older rule.\n\n## Technical environment\n\n- A fact.\n', 'utf8');
   const result = applyPromotion(store, store.get(promoId), {
     kind: 'agents',
     path: agents,
     snippet: '- Read the exit code before claiming anything passed.',
     rule: 'Read the exit code before claiming anything passed.',
     entryId,
-    section: 'heading',
     config,
     decidedBy: 'agent',
   });
   assert.equal(result.ok, true);
   assert.equal(result.created, true);
   const text = fs.readFileSync(agents, 'utf8');
-  const learned = text.slice(text.indexOf('## Regras aprendidas'), text.indexOf('## Ambiente técnico'));
+  const learned = text.slice(text.indexOf('## Learned rules'), text.indexOf('## Technical environment'));
   assert.match(learned, /Read the exit code/);
-  assert.doesNotMatch(text.slice(text.indexOf('## Ambiente técnico')), /Read the exit code/);
+  assert.doesNotMatch(text.slice(text.indexOf('## Technical environment')), /Read the exit code/);
   assert.equal(store.get(promoId).state, 'applied');
   assert.equal(store.get(entryId).status, 'promoted');
+});
+
+test('a dated learned-rules heading is the same section, never a reason to add a second one', () => {
+  const { store, dir, entryId, promoId, config } = storeWithPromotion();
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(
+    agents,
+    '# About the user\n\n## Learned rules (applied 2026-12-12 from the ledger)\n\n- An older rule.\n\n## Expected working style\n\n- A style note.\n',
+    'utf8',
+  );
+  const result = applyPromotion(store, store.get(promoId), {
+    kind: 'agents',
+    path: agents,
+    snippet: '- Read the exit code before claiming anything passed.',
+    rule: 'Read the exit code before claiming anything passed.',
+    entryId,
+    config,
+    decidedBy: 'agent',
+  });
+  assert.equal(result.created, true);
+  const text = fs.readFileSync(agents, 'utf8');
+  assert.equal(text.match(/^## Learned rules/gm)?.length, 1, 'the dated heading is reused, never duplicated');
+  const learned = text.slice(text.indexOf('## Learned rules'), text.indexOf('## Expected working style'));
+  assert.match(learned, /Read the exit code/);
+  assert.doesNotMatch(text.slice(text.indexOf('## Expected working style')), /Read the exit code/);
+});
+
+test('a file with no learned-rules heading gets one at the end', () => {
+  const { store, dir, entryId, promoId, config } = storeWithPromotion();
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, '# About the user\n\n- A fact that was already here.\n', 'utf8');
+  const result = applyPromotion(store, store.get(promoId), {
+    kind: 'agents',
+    path: agents,
+    snippet: '- Read the exit code before claiming anything passed.',
+    rule: 'Read the exit code before claiming anything passed.',
+    entryId,
+    config,
+    decidedBy: 'agent',
+  });
+  assert.equal(result.created, true);
+  const text = fs.readFileSync(agents, 'utf8');
+  assert.match(text, /## Learned rules\n\n- Read the exit code/);
+  assert.match(text, /- A fact that was already here\./);
 });
 
 test('the shared writer creates a skill and refuses to overwrite an existing one', () => {

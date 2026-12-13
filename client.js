@@ -760,6 +760,9 @@
   function pageCount(total, pageSize) {
     return Math.max(1, Math.ceil(Math.max(0, Number(total) || 0) / Math.max(1, Number(pageSize) || 1)));
   }
+  function clampPage(page, total, pageSize) {
+    return Math.min(Math.max(1, Number(page) || 1), pageCount(total, pageSize));
+  }
   function offsetFor(page, pageSize) {
     return (Math.max(1, Number(page) || 1) - 1) * Math.max(1, Number(pageSize) || 1);
   }
@@ -926,8 +929,7 @@
           const total = Number(list.total ?? 0);
           setRows(Array.isArray(list.entries) ? list.entries : []);
           setRowTotal(total);
-          const pages = Math.max(1, Math.ceil(total / pageSize));
-          if (page > pages) setPage(pages);
+          setPage((current) => clampPage(current, total, pageSize));
           if (nextRuleset !== void 0) setRuleset(nextRuleset);
           if (nextJudge !== void 0) {
             setJudge(nextJudge);

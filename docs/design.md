@@ -73,6 +73,24 @@ evidence count). Only `agents-global` qualifies. The switch exists because a
 threshold that nominates and then waits forever is the failure this store
 actually suffers from; it does not mean the original argument stopped holding.
 
+**A rule goes in one place, whoever wrote it.** The agents file has a section for
+learned rules, and the writer inserts there rather than at the end of the file,
+which would bury the rule under whatever section happens to be last. The heading
+is matched with an optional parenthetical, because a maintained file dates its
+section, and matching the bare form only would append a second copy of the
+section to a file the person keeps organized by hand. The sweep, the tool and the
+judge all take this path; a placement that depended on which one applied the rule
+would make the file impossible to read.
+
+**The panel route is a control surface, not a boundary between people.**
+`trusted()` rejects a cross-site request and a mismatched Origin, and accepts one
+with no Origin at all. That stops a hostile page in the browser; it does not stop
+a local process, and the agent is one. So the route can change `promotion.mode`,
+the recall switch or the capture rules. That is coherent with what the plugin is:
+it runs inside the same process that owns the store. The honest consequence is
+that the guards are policy, not isolation, and the documentation says so instead
+of implying an authentication that does not exist.
+
 **Closing is not deciding.** `autoResolve` retires an entry that aged without
 repeating, which is a statement about time. The entry closes as `resolved` with
 `decided-by: auto-resolve`, so nothing claims it was judged wrong, and a live
