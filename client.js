@@ -21,7 +21,6 @@ window.__ModuleLoader__.load({
 
     const NS = 'self-improvement';
     const PANEL_ID = 'self-improvement';
-    let sidebarLabel = en.panel;
     const BASE = '/self-improvement';
 
     const en = {
@@ -337,6 +336,8 @@ window.__ModuleLoader__.load({
       approvedStatus: 'aprovado',
       acceptedStatus: 'Aceitas pelo juiz',
     };
+
+    let sidebarLabel = en.panel;
 
     const TYPE_LABEL = {
       correction: 'correction',

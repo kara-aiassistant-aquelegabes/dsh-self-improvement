@@ -13,6 +13,9 @@
   mode selector takes the full width.
 - No horizontal overflow at 412 or 360 CSS pixels. Verified in a headless
   Chromium with the panel rendered at both widths.
+- Fixed a client initialization order that hid the sidebar entry after the
+  language-label change: the label was read before the English dictionary was
+  declared.
 - Tests: 184, unchanged.
 
 ## 0.6.0 — 2026-12-13
