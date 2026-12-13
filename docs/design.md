@@ -131,6 +131,15 @@ of a rule would leave the rule pointing at a resolved duplicate. The same reason
 the entry judge is not automatic applies here: a wrong merge is not a log line,
 it is a lost history.
 
+**A path rule is a file with a scope, not a prompt trick.** The rule lives in
+`$DSH_HOME/rules/<pattern>.md` with its globs in the frontmatter. The plugin
+watches `tool/call` for read, write and edit, matches the path, and remembers the
+rule for that session; the system prompt section lists only the rules that were
+activated. The rule arrives one step later than the file read, which is the only
+honest option without a pre-tool hook. The section is per session, so one tab
+cannot leak a rule into another. A rule that needs to change the very first call
+cannot be path-scoped; it stays global or in a skill.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
@@ -225,6 +234,12 @@ wrong.
 - Consolidation clusters by token overlap. A paraphrase with different words can
   miss; a wrong canonical choice is reversible only by the history in the
   resolved entries. Entries with a live promotion are excluded.
+- A path rule is matched lexically against the file path. A glob that is too
+  broad can inject the rule where it does not belong; the review and the file
+  make it visible. A rule that needs the file content, not the path, stays a
+  normal rule.
+- Path rules arrive on the step after the file was touched. A tool that is not
+  read, write or edit does not activate one in this version.
 - The lock is per file. A writer that holds the store lock and then waits for a
   target lock can still be delayed; the timeouts are short and the writes are
   small, but this is not a distributed transaction.

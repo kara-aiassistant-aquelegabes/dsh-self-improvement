@@ -1,6 +1,6 @@
 {
   "name": "dsh-self-improvement",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Self-improvement loop for the DSH agent: a Markdown learning store, four tools, automatic recall, a promotion ledger that can stay manual or be settled by the agent, and a review of the rules already accepted.",
   "type": "module",
   "main": "lib/index.js",

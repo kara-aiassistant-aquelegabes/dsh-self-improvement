@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0 — 2026-12-13
+
+- **Rules by path.** The new `agents-scoped` target writes
+  `$DSH_HOME/rules/<pattern>.md` with a `paths` list in the frontmatter. When the
+  agent reads, writes or edits a matching file, the rule is added to that session
+  and the next request carries a path rules section. It is shown once per
+  session and never in a session that does not touch a matching file.
+- **Promotion and review.** `learning_promote` requires `paths` for a scoped
+  target; the file is created once and never overwritten by a promotion. The
+  review can keep, retire or revise the file as a whole.
+- **Settings.** The settings page has **Path rules**: enabled, rules per
+  injection and character budget.
+- Tests: 213, including the glob matcher, the loader, matching read/write/edit,
+  the session deduplication, the prompt budget, the scoped proposal, the tool and
+  the review.
+
 ## 0.8.0 — 2026-12-13
 
 - **Consolidation.** `learning_consolidate` groups active entries by token
