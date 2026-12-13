@@ -51,6 +51,17 @@ biases towards not promoting, which is the safer error.
 edit is the agent's job with ordinary file tools, so the diff is visible in the
 session and reviewable like any other change. The panel writes only to the store.
 
+**Agent mode is the opt-in alternative.** `promotion.mode: agent` lets the agent
+write the rule instead of handing it to a person: `learning_promote` and the
+judge call the same writer the sweep uses, with the same bar, deduplication,
+backup and provenance. The panel hides the approval controls, the tool returns
+`requiresApproval: false` and `applied`, and the entry becomes `promoted`. The
+manual decision above remains the default, and the whole manual path (proposal,
+`approved`, buttons, `/promotion`) stays in the code and is reachable with
+`mode: manual`. The trade is the reader: in manual mode a person sees the diff; in
+agent mode the code and the evidence do, as with `autoApply`, but for every target
+the tool supports, including `skill`.
+
 **Automatic application is off, and turning it on is a trade.** A person who sets
 `promotion.autoApply` gives up reading the diff; that is what the switch is for,
 and leaving it off keeps the paragraph above literally true. What replaces the
@@ -70,7 +81,9 @@ promotion protects it from the clock.
 **Approval and application are separate states.** `approved` means a person said
 yes; `applied` means the file changed. Collapsing them would let the panel claim a
 rule exists when it does not. The gap is visible in the panel and the skill closes
-it at the start of the next session.
+it at the start of the next session. In agent mode there is no approval state:
+`applied` is the settled state and `proposed` is a staged write. The manual
+`approved` state remains for manual mode.
 
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
@@ -81,10 +94,10 @@ configurable, the nudge is capped, and a missed signal costs one lesson.
 and local.
 
 **Nothing activates by itself unless it was switched on.** Activation is human by
-default, and the two switches that change that (`promotion.autoApply` and
-`autoResolve`) are off, documented as a trade, and refused when the rule fails the
-bar. A future feature that writes an agent file on its own arrives with the same
-three conditions or it does not arrive.
+default, and the three switches that change that (`promotion.mode`,
+`promotion.autoApply` and `autoResolve`) are documented as a trade, use the bar,
+and refuse a rule that fails it. A future feature that writes an agent file on its
+own arrives with the same conditions or it does not arrive.
 
 ## What the skill had to fix
 
@@ -116,10 +129,14 @@ wrong.
 - Detection misses corrections phrased as a question ("is that really what the
   exit code says?").
 - `AGENTS.md` has a context budget; promotions to `agents-global` are the most
-  expensive thing this plugin can do, which is why they need approval. With
+  expensive thing this plugin can do, which is why manual mode needs approval. With
   `autoApply` on, nothing bounds the file's growth except `maxPerRun` per sweep
   and the fact that a duplicate is never written, so the switch pays off only on a
   store that is already curated.
+- In agent mode a rule reaches `AGENTS.md` without a person reading it first. The
+  bar, deduplication, backup and provenance are the whole guard, and the file's
+  growth is bounded only by the number of rules the tool promotes. Set `mode:
+  manual` for a store that still needs a reader.
 - Closing by time can retire a lesson that would have repeated later. The entry
   keeps its history, and a later sighting brings it back with the count it had.
 

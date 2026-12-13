@@ -2,7 +2,8 @@
 
 A self-improvement loop for an agent running on the DeepSeek Harness: the agent
 writes down what a session taught it, the store notices when a lesson repeats,
-and a repeating lesson becomes a rule only after a person approves it.
+and a repeating lesson becomes a rule. Manual mode keeps the original approval
+step; agent mode lets the agent write the rule through the validated writer.
 
 Two artifacts in one package:
 
@@ -32,11 +33,14 @@ agents, cut to what a local harness can actually verify:
 2. **Reflection**: what is the rule that prevents it.
 3. **Verification**: does the pattern repeat, across more than one day, inside a
    window.
-4. **Activation**: a person approves the rule before it enters the context.
+4. **Activation**: a person approves the rule before it enters the context, or,
+   with `promotion.mode: agent`, the agent writes it through the promotion tool.
 
 Steps 1 and 2 are the agent's job. Step 3 is arithmetic in the plugin. Step 4 is
-deliberately human, because the failure mode of automatic activation is a
-`AGENTS.md` full of plausible-sounding rules nobody checked.
+deliberately human in manual mode, because the failure mode of automatic
+activation is a `AGENTS.md` full of plausible-sounding rules nobody checked.
+Agent mode is the opt-in alternative, and it keeps the same bar, deduplication,
+backup and provenance that manual mode uses.
 
 ## Install
 
@@ -84,9 +88,11 @@ still apply.
 ### The panel
 
 A sidebar entry (**Learnings**) with counters, filters, in-place editing, delete,
-approve, reject and review. It reads the store files on every refresh, so a hand
-edit shows up there too, and every write goes through the store, which keeps a
-backup of the previous file.
+approve, reject and review. The approval controls are shown in manual mode; in
+agent mode the same page is the record of what the agent wrote. It reads the
+store files on every refresh, so a hand edit shows up there too, and every write
+goes through the store, which keeps a backup of the previous file. A **Decision**
+selector in the header switches between the two modes.
 
 ### The tools
 
@@ -95,7 +101,7 @@ backup of the previous file.
 | `learning_log` | something was learned: a correction, a failure, a missing capability, a discovered convention |
 | `learning_search` | before working in an area with past lessons, or when the user asks what was learned |
 | `learning_update` | an entry needs fixing or resolving, or a promotion changes state |
-| `learning_promote` | a pattern crossed the threshold, or the user asks to make something a rule |
+| `learning_promote` | a pattern crossed the threshold; in manual mode it returns a proposal, in agent mode it writes the rule |
 | `learning_judge` | the user asks whether the pending entries are worth keeping |
 
 ### The judge
@@ -142,26 +148,28 @@ verdict is then a majority, with a tie broken by mean confidence.
 It answers with one JSON object: verdict, confidence, reason, and, when it
 promotes, the rule and its target.
 
-**What it applies.** `deny` becomes `wont-fix`, `keep` and `promote` become
-`approved`, and `promote` also creates a promotion proposal. It never writes
-`AGENTS.md`: applying the rule is still a click, a diff and a person. Verdicts
-below `minConfidenceToApply` are recorded without changing the status, which is
-how a shaky deny stays visible instead of quietly deleting a lesson. A `promote`
-whose rule fails the bar in `lib/rules.js` produces no proposal, so that case is
-handed back to the chat instead of reading as settled.
+**What it applies.** `deny` becomes `wont-fix`, `keep` becomes `approved`, and
+`promote` becomes `approved` with a promotion proposal in manual mode. In agent
+mode the judge applies the rule through the shared writer and the entry becomes
+`promoted`; the proposal, the `/promotion` route and the panel buttons remain for
+manual mode. Verdicts below `minConfidenceToApply` are recorded without changing
+the status, which is how a shaky deny stays visible instead of quietly deleting a
+lesson. A `promote` whose rule fails the bar in `lib/rules.js` produces no rule,
+so that case is handed back to the agent instead of reading as settled.
 
 **When it runs.** Every new entry is judged automatically. `learning_log` queues
 it and returns; the verdict lands a moment later, one entry at a time, with a
 ceiling of `auto.maxPerHour` (default 20) and it steps aside while someone judges
-by hand. The point is the panel: what the judge settled stops showing up, so
-`Needs you` counts only what actually wants a decision, plus the promotions
-waiting for approval. Turn automatic judgment off in the panel to go back to the
-button.
+by hand. In manual mode, what the judge settled stops showing up, so `Needs you`
+counts only what actually wants a decision, plus the promotions waiting for
+approval. In agent mode the case the judge cannot settle comes back to the agent.
+Turn automatic judgment off in the panel to go back to the button.
 
-**What comes back to the chat.** When a verdict needs a person, the plugin says so
-in the session that produced the entry, at the end of that turn: one line with the
-id and the decision that is missing. It covers `needs-evidence`, a verdict below
-the threshold, a promotion awaiting approval, and a judgment that could not run.
+**What comes back to the chat.** In manual mode, when a verdict needs a person,
+the plugin says so in the session that produced the entry, at the end of that
+turn: one line with the id and the decision that is missing. In agent mode the
+notice is addressed to the agent, with what it still owes: a verdict below the
+threshold, a promotion that was staged, or a rule that was refused.
 
 **The prompt** is built in and editable in the panel. It tells the model what a
 lesson worth keeping looks like, the evidence bar, the four verdicts, how to
@@ -172,8 +180,9 @@ default for everyone who never edited it.
 **Privacy.** Judging sends entry text to a model, and the store can contain names,
 values, symptoms or a quoted conversation. `judge.privacy.markers` lists text that
 never leaves the machine: an entry matching one is skipped, shows as skipped in
-the panel, and waits for a human. The default list is empty because the
-repository is public; fill it in your own deployment.
+the panel, and stays for the decision the mode assigns: the person in manual mode,
+the agent in agent mode. The default list is empty because the repository is
+public; fill it in your own deployment.
 
 Costs, in one line: one fast call per entry, and one generation per entry only
 when the case is close or worth promoting. The panel shows the estimate before
@@ -241,6 +250,31 @@ from now on, not what is already in the files.
 disk on every catalog read. Edit that file and the next turn uses the new
 version. A project copy of the same name still wins.
 
+## Decision modes
+
+`promotion.mode` chooses who settles a promotion. The default in this code is
+`manual`, the behaviour this README has always described. `agent` is the opt-in
+path: the tool and the judge write the rule themselves, through the same
+validated writer and the same quality bar.
+
+| | `manual` (default) | `agent` |
+|---|---|---|
+| `learning_promote` | returns the proposal, writes nothing, `requiresApproval: true` | writes `agents-global`, `agents-project` or `skill`, settles both records, `requiresApproval: false`; `apply: false` stages |
+| Judge `promote` | creates the proposal and waits | applies the rule and marks the entry `promoted` |
+| Panel | counters, filters, `Needs you` and the Approve, Reject and Mark reviewed buttons | counters, filters and the record of what was applied; no approval buttons |
+| `/summary` and `/promotion` | `awaiting` and `approved` are used by the panel; the route decides | the same routes and fields still exist; the panel simply does not use them |
+| Notice after a verdict | one line asking the user | one line asking the agent |
+
+The panel has a **Decision** selector in the header. It writes through the
+settings service, so the choice lands in the profile patch and survives a reload.
+Switching back to `manual` brings the approval controls, the `Needs you` count
+and the `POST /promotion` route back in full. Nothing is deleted in agent mode.
+
+`autoApply` and `autoResolve` are separate switches and keep their own meaning.
+`autoApply` controls the background sweep; in agent mode the tool and the judge
+apply regardless of it. A deployment that wants both the agent path and the old
+background pass can set `autoApply: true` as well.
+
 ## Automatic application and closing
 
 Both switches are off, and the plugin behaves exactly as the rest of this README
@@ -265,8 +299,8 @@ backup or the provenance.
   and the newest 20 are kept beside it.
 - The bullet carries its provenance, `- <rule> (<id>, seen Nx since <date>)`,
   which is what makes an applied rule traceable back to the entry that earned it.
-- Only `agents-global` is eligible. A `skill` promotion means a second file this
-  module cannot validate, so it keeps the manual flow.
+- Only `agents-global` is eligible for the sweep. A `skill` promotion is written
+  by the tool or the judge in agent mode, and stays for a person in manual mode.
 - `promotion.maxPerRun` (default 5) bounds one sweep, which is the only thing
   bounding the file's growth.
 - `promotion.agentsFile` names the file; empty means `$DSH_HOME/AGENTS.md`. One
@@ -298,8 +332,10 @@ user corrects you
   → same pattern next week: count 2, same entry, no duplicate
   → third sighting on a second day: the store creates a PMO- proposal
   → learning_promote → a snippet, a path, a hash
-  → you show it, the user approves
-  → you write the snippet into AGENTS.md, then mark the promotion applied
+  → manual mode: you show it, the user approves, you write the snippet and mark
+    the promotion applied
+  → agent mode: the tool writes the rule and marks the promotion applied; a
+    judge promote applies it the same way
   → 30 days later it is due for review: helped, neutral or hurt
 ```
 
@@ -380,7 +416,8 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `promotion.minTasks` | `2` | distinct days needed |
 | `promotion.windowDays` | `30` | window the sightings must fall inside |
 | `promotion.reviewAfterDays` | `30` | when an applied rule is due for review |
-| `promotion.autoApply` | `false` | write a promotion to `AGENTS.md` without a person approving it |
+| `promotion.mode` | `manual` | who settles a promotion: `manual` keeps the approval step, `agent` lets the tool and the judge write it |
+| `promotion.autoApply` | `false` | write a promotion to `AGENTS.md` during a sweep, without a person approving it |
 | `promotion.maxPerRun` | `5` | promotions applied automatically in one sweep |
 | `promotion.agentsFile` | *(empty)* | file the `agents-global` target writes; empty means `$DSH_HOME/AGENTS.md` |
 | `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
@@ -425,10 +462,11 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   sightings in one afternoon count as one day.
 - Two harness instances writing the same store at once can lose one write; the
   write is atomic per file, the read-modify-write is not locked across processes.
-- Approving in the panel marks the promotion `approved`; the snippet is applied by
-  the agent on the next session. The panel does not edit `AGENTS.md` itself,
-  unless `promotion.autoApply` is on, and then it is the sweep that writes, not
-  the panel.
+- In manual mode, approving in the panel marks the promotion `approved`; the
+  snippet is applied by the agent on the next session. The panel does not edit
+  `AGENTS.md` itself, unless `promotion.autoApply` is on, and then it is the sweep
+  that writes. In agent mode the tool or the judge writes, and the panel is the
+  record.
 - The bundled skill is a suggestion, not a cage: a project-level skill with the
   same name takes precedence.
 - The judge is a model, not an oracle. Its reason is stored with the verdict, the

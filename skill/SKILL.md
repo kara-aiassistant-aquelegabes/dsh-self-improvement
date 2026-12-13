@@ -1,6 +1,6 @@
 ---
 name: learning-loop
-description: "Use when a user corrects you, a tool or command fails in a way that will repeat, you discover an undocumented convention, a document you trusted turns out to be outdated, or the user asks for a capability that does not exist. Also use it before starting work in an area with past lessons, when a pattern crosses the promotion threshold, and when a promotion a person approved still needs applying. Captures one entry per lesson in the self-improvement store, deduplicates by pattern, and turns a recurring pattern into a rule only with human approval."
+description: "Use when a user corrects you, a tool or command fails in a way that will repeat, you discover an undocumented convention, a document you trusted turns out to be outdated, or the user asks for a capability that does not exist. Also use it before starting work in an area with past lessons, when a pattern crosses the promotion threshold, and when a promotion is waiting for approval or for the agent to write it. Captures one entry per lesson in the self-improvement store, deduplicates by pattern, and turns a recurring pattern into a rule, after a person in manual mode or through the validated writer in agent mode."
 ---
 
 # Learning loop
@@ -25,9 +25,10 @@ top.
 | A document you trusted was stale | `learning_log` with `type: knowledge-gap` |
 | The user wanted something you cannot do | `learning_log` with `type: capability-gap` |
 | You start work in an area you have been burned in | `learning_search` with the area or a keyword, read the top five, then work |
-| A pattern crossed the threshold | `learning_promote`, show the proposal, wait for a person |
-| The user asks whether the pending entries are worth keeping | `learning_judge` once for the batch, then report the verdicts; do not walk entries by hand |
-| A promotion was approved and not applied | write the snippet to the path, then `learning_update` with `state: applied` |
+| A pattern crossed the threshold | `learning_promote`; in manual mode show the proposal and wait, in agent mode it writes the rule and returns `applied: true` |
+| The user asks whether the pending entries are worth keeping | `learning_judge` once for the batch, then act on the verdicts; in manual mode report them, in agent mode apply what you can |
+| A promotion was approved and not applied, in manual mode | write the snippet to the path, then `learning_update` with `state: applied` |
+| A promotion is `proposed` in agent mode (apply:false or a failed write) | call `learning_promote` again to apply it, or record `rejected` with the reason |
 | A promotion is due for review | `learning_search` with `dueReview`, judge it, record `helped`, `neutral` or `hurt` |
 
 Two calls cover most of it. Do not narrate the logging; one line in the reply at
@@ -124,12 +125,40 @@ A rule is one or two imperative lines. "Read the exit code before claiming a
 test passed." If it needs a paragraph, it belongs in a skill, not in
 `AGENTS.md`.
 
+## When the plugin is in agent mode
+
+An install can run with `promotion.mode: agent`. The manual sequence above still
+describes what a person does, but in agent mode the decision is yours and the
+plugin writes the rule for you:
+
+1. `learning_promote` with the entry id and target. It builds the rule, writes
+   `agents-global`, `agents-project` or `skill`, backs the file up, records the
+   promotion as `applied` and the entry as `promoted`.
+2. Read the response. `applied: true` and `requiresApproval: false` mean the rule
+   is in the file. `created: false` means it was already there. `state` is
+   `applied` or `proposed`.
+3. To stage first, pass `apply: false`. Apply later with another call, or write
+   the snippet yourself and record `learning_update` with `state: applied`.
+4. If the call returns `ok: false`, the write failed or the target already exists.
+   The promotion is still staged: fix the rule or choose another target, or record
+   `rejected` with the reason.
+
+The bar is still in `lib/rules.js`: empty, too long, more than two lines or a
+hedge is refused and the promotion closes as `rejected`. The manual proposal
+code, the panel buttons and the `/promotion` route are still there; they are
+simply not used while the mode is `agent`.
+
+Do not switch the mode yourself. It is a deployment setting. If the response
+still carries `requiresApproval: true`, you are in manual mode and must show the
+proposal to the user.
+
 ## When the deployment applies rules on its own
 
 An install can turn on `promotion.autoApply`, which lets a maintenance pass write
 an eligible promotion into `AGENTS.md` without you showing it to anyone. You do
 not need to detect this: the `learning_log` response says whether the promotion it
-just created is still waiting for a person.
+just created is still waiting for a decision, and the `learning_promote` response
+says whether the rule was applied.
 
 What changes for you when it is on:
 
@@ -137,8 +166,8 @@ What changes for you when it is on:
   pass writes it, and the bullet carries its entry id.
 - The rules in `AGENTS.md` that were applied this way are still reviewable. The
   provenance suffix `(LRN-…, seen 3x since …)` is the link back to the evidence.
-- `skill` targets are never applied automatically. A promotion whose rule is too
-  big for a line still needs the manual sequence above.
+- `skill` targets are never applied by the maintenance pass. In agent mode the
+  tool or the judge writes the skill; in manual mode it waits for a person.
 - A rule that fails the quality bar is closed as `rejected` with the reason. Do
   not reopen it without new evidence; rewrite the action instead.
 
@@ -158,14 +187,16 @@ your opinion of yourself, and it is not a free pass:
 - `learning_judge` runs the same engine the panel button runs, for a batch or a
   single entry. A cheap classifier settles the obvious cases first; a text model
   writes the reason and the rule when the case is close or worth promoting.
-- Verdicts: `promote` (approved, plus a promotion proposal), `keep` (approved,
-  nothing else), `deny` (wont-fix), `needs-evidence` (unchanged).
+- Verdicts: `promote` (approved; in manual mode a promotion proposal, in agent
+  mode the rule is applied), `keep` (approved, nothing else), `deny` (wont-fix),
+  `needs-evidence` (unchanged).
 - An entry the judge denied is not resurrected by logging it again in the same
   session. New evidence is a new sighting with the same pattern, and the count
   has to move.
 - The judge sends the entry text to a model. Entries matching a privacy marker
-  are never sent; if the panel shows one as skipped, take the decision to the
-  user instead of rephrasing the entry to slip past the marker.
+  are never sent; if the panel shows one as skipped, in manual mode take the
+  decision to the user, and in agent mode decide it yourself from the store.
+  Never rephrase the entry to slip past the marker.
 
 ## Tell the user when a lesson needs them
 
@@ -200,6 +231,25 @@ Rules for that line:
 - If nothing needs them, say nothing. A store that mostly runs itself is the
   point.
 
+### In agent mode
+
+The same cases come back to you, not to the user. The plugin is in agent mode
+when `promotion.mode` is `agent` in the deployment; `learning_promote` then
+returns `requiresApproval: false` and either `applied: true` or a `problem`.
+
+When a verdict is `needs-evidence`, a rule is refused, or a write fails, the
+plugin injects a notice addressed to you. Decide:
+
+- rewrite the action with the evidence you have and log the same `pattern` again,
+  or `learning_update` the entry with the sharper action;
+- close the entry with the status that fits when the lesson is not worth a rule;
+- retry `learning_promote` with a better rule, or record `rejected` on the
+  promotion with the reason;
+- if the judge could not run, say so in the chat once and keep the entry pending.
+
+Do not ask the user to approve, choose or rewrite a rule. If the decision needs a
+fact only the user has, ask for the fact, not for the decision.
+
 ## What not to log
 
 - Secrets, tokens, credentials, private data. The store scrubs the obvious
@@ -225,7 +275,8 @@ failure mode here.
 |---|---|---|
 | The count never grows | a different `pattern` each time | one stable slug per behaviour |
 | The store is noise | logging every small thing | log what repeats or cost something real |
-| A promotion was approved and nothing changed | nobody applied it | apply the snippet, then mark `applied` |
+| A promotion was approved and nothing changed, in manual mode | nobody applied it | apply the snippet, then mark `applied` |
+| A promotion is staged in agent mode and nothing changed | `apply: false`, a failed write, or the deployment is in manual mode | call `learning_promote` again, or record `rejected` with the reason |
 | A rule in `AGENTS.md` is ignored | it is a paragraph, or it hedges | cut it to one imperative line |
 | The user is annoyed by reminders | the nudge fires on weak signals | turn `capture.nudge` off, keep the capture |
 | Reminders arrive in a chat channel | the nudge follows the surface | add that session's agent preset to `capture.skipPresets` |
@@ -238,7 +289,7 @@ failure mode here.
 | "This is too small to log" | Small and repeating is exactly what promotion is for. |
 | "I will batch the entries at the end" | You will not, and the details will be gone. |
 | "The user will find logging annoying" | One call, no narration. Losing the lesson is what annoys them. |
-| "The pattern crossed the threshold, so I will just add the rule" | The threshold nominates. A person decides. |
+| "The pattern crossed the threshold, so I will just add the rule" | The threshold nominates. In manual mode a person decides; in agent mode `learning_promote` validates and writes it. |
 | "I will log the whole tool output as details" | Log the failure signature and the fix; the store is not a transcript. |
 
 ## References
