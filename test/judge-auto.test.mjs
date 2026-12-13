@@ -55,15 +55,15 @@ function mount(options = {}) {
   });
   const fake = fakeContext(options.verdict ?? { verdict: 'keep', confidence: 0.9, reason: 'Real lesson.' });
   resetLiveConfig();
-  // `apply` resolves the DSH home at mount, and the default is to write an
-  // applied promotion. Point both at the temporary directory so this suite can
-  // never touch the developer's real AGENTS.md.
+  // `apply` resolves the DSH home at mount, and agent mode writes an applied
+  // promotion. Point both at the temporary directory so this suite can never
+  // touch the developer's real AGENTS.md.
   process.env.DSH_HOME = dir;
   const agentsFile = path.join(dir, 'AGENTS.md');
   apply(fake.ctx, {
     dataDir: dir,
     exposeSkill: false,
-    promotion: { agentsFile, ...(options.autoApply === false ? { autoApply: false } : {}) },
+    promotion: { agentsFile, ...(options.mode ? { mode: options.mode } : {}) },
     judge: { enabled: true, maxEntriesPerRun: 5, minConfidenceToApply: 0.7, maxOutputTokens: 400, timeoutMs: 5000, maxAgentsChars: 200 },
   });
   const store = openStore({ dir });
@@ -104,7 +104,7 @@ test('a logged entry is queued and judged without another tool call', async () =
   assert.equal(steered.length, 0, 'a settled verdict says nothing to the user');
 });
 
-test('a verdict the judge cannot settle is handed to the agent, not the user', async () => {
+test('a verdict that needs a person is announced in the chat', async () => {
   const { tools, store, emit } = mount({ verdict: { verdict: 'needs-evidence', confidence: 0.4, reason: 'The action is vague.' } });
   const steered = [];
   const agent = { session: { id: 's2' }, steer: (text) => steered.push(text) };
@@ -129,17 +129,14 @@ test('a verdict the judge cannot settle is handed to the agent, not the user', a
   );
   const text = message.content.map((block) => block.text).join('');
   assert.match(text, new RegExp(result.id));
-  assert.match(text, /still open/);
-  assert.match(text, /Decide it yourself/);
-  assert.doesNotMatch(text, /needs the user/i);
-  assert.doesNotMatch(text, /Tell them/);
+  assert.match(text, /needs the user/);
   assert.equal(message.source.kind, 'self-improvement');
   assert.equal(message.source.form, 'notice');
-  assert.match(message.source.summary, /from the agent/);
 });
 
-test('a promote verdict applies the rule by default', async () => {
+test('agent mode applies a promote and leaves nothing for the user', async () => {
   const { tools, store, agentsFile, emit } = mount({
+    mode: 'agent',
     verdict: { verdict: 'promote', confidence: 0.9, reason: 'Real rule.', rule: 'Read the exit code before claiming a pass.', target: 'agents-global' },
   });
   const steered = [];
@@ -148,32 +145,28 @@ test('a promote verdict applies the rule by default', async () => {
   const judged = await waitFor(() => (store.get(result.id).judgement ?? '').length > 0);
   assert.equal(judged, true);
   assert.equal(store.get(result.id).status, 'promoted');
-  const promotions = store.search({ type: 'promotion' }).entries;
-  assert.equal(promotions.length, 1);
-  assert.equal(promotions[0].state, 'applied');
+  assert.equal(store.search({ type: 'promotion' }).entries[0].state, 'applied');
   assert.match(fs.readFileSync(agentsFile, 'utf8'), /Read the exit code/);
   emit('agent/turn-stopping', { agent, turn: 1 });
-  assert.equal(steered.length, 0, 'an applied promotion leaves nothing to decide');
+  assert.equal(steered.length, 0);
 });
 
-test('a promote verdict is staged when autoApply is off, and the agent is told', async () => {
-  const { tools, store, agentsFile, emit } = mount({
-    autoApply: false,
-    verdict: { verdict: 'promote', confidence: 0.9, reason: 'Real rule.', rule: 'Read the exit code before claiming a pass.', target: 'agents-global' },
+test('agent mode hands a case it cannot settle to the agent', async () => {
+  const { tools, store, emit } = mount({
+    mode: 'agent',
+    verdict: { verdict: 'needs-evidence', confidence: 0.4, reason: 'The action is vague.' },
   });
   const steered = [];
   const agent = { session: { id: 's6' }, steer: (text) => steered.push(text) };
   const result = await tools.get('learning_log').execute(logArgs, { agent });
   const judged = await waitFor(() => (store.get(result.id).judgement ?? '').length > 0);
   assert.equal(judged, true);
-  assert.equal(store.get(result.id).status, 'approved');
-  assert.equal(store.search({ type: 'promotion' }).entries[0].state, 'proposed');
-  assert.equal(fs.existsSync(agentsFile), false, 'automatic application is off');
   emit('agent/turn-stopping', { agent, turn: 1 });
   assert.equal(steered.length, 1);
   const text = steered[0].content.map((block) => block.text).join('');
-  assert.match(text, /staged but not applied/);
   assert.match(text, /Decide it yourself/);
+  assert.doesNotMatch(text, /needs the user/i);
+  assert.match(steered[0].source.summary, /from the agent/);
 });
 
 test('automatic judgment off leaves the entry pending and silent', async () => {
@@ -193,7 +186,7 @@ test('automatic judgment off leaves the entry pending and silent', async () => {
 test('a promote whose rule fails the bar is handed back instead of read as settled', async () => {
   // The verdict said promote, so the entry would be approved. The rule cannot
   // become a proposal, though, and an approval with no rule anywhere reads as
-  // finished when nothing is written. The case has to come back to the agent.
+  // finished when nothing is written. The case has to come back to a person.
   const { tools, store, emit } = mount({
     verdict: { verdict: 'promote', confidence: 0.9, reason: 'Real rule.', rule: 'Consider reading the exit code.', target: 'agents-global' },
   });
@@ -208,5 +201,4 @@ test('a promote whose rule fails the bar is handed back instead of read as settl
   assert.equal(steered.length, 1, 'the missing rule is announced, not swallowed');
   const text = steered[0].content.map((block) => block.text).join('');
   assert.match(text, new RegExp(result.id));
-  assert.match(text, /refused/);
 });

@@ -6,9 +6,9 @@
  * redaction stay in one place on the host.
  *
  * Editing here is ordinary editing: change a status, fix a summary you wrote
- * badly, delete an entry that was noise. The panel does not decide or apply a
- * promotion: the agent writes the rule through its tool, and this page is the
- * record of what it did.
+ * badly, delete an entry that was noise, approve a proposal. The panel does not
+ * write AGENTS.md; approving a promotion marks it approved, and the agent
+ * applies the snippet on the next session.
  *
  * @module dsh-self-improvement/client
  */
@@ -26,7 +26,12 @@ window.__ModuleLoader__.load({
     const en = {
       panel: 'Learnings',
       title: 'Self-improvement',
-      subtitle: 'What the agent learned and the rules it promoted. You read; the agent decides and writes.',
+      subtitle: 'What the agent learned, what is waiting for approval, and what to fix by hand.',
+      agentSubtitle: 'What the agent learned and the rules it promoted. You read; the agent decides and writes.',
+      mode: 'Decision',
+      modeAgent: 'Agent',
+      modeManual: 'Manual',
+      modeSaved: 'applied',
       refresh: 'Refresh',
       store: 'Store',
       entries: 'Entries',
@@ -34,6 +39,7 @@ window.__ModuleLoader__.load({
       resolved: 'Resolved',
       promotions: 'Promotions',
       dueReview: 'Due for review',
+      awaiting: 'Needs you',
       judgeAuto: 'Judge every new entry automatically',
       judgeAutoLimit: 'Per hour',
       judgeAutoHint: 'New entries are judged right after they are logged, so only what needs a decision stays pending.',
@@ -61,10 +67,18 @@ window.__ModuleLoader__.load({
       close: 'Close',
       empty: 'Nothing here yet. The agent logs an entry when you correct it or a tool fails, or you can ask it to.',
       emptyFiltered: 'No entry matches this filter.',
+      approvedBanner: 'Approved and not applied yet: the agent writes the snippet into the target file at the start of the next session.',
+      approve: 'Approve',
+      reject: 'Reject',
+      verify: 'Mark reviewed',
       verdict: 'Verdict',
+      helped: 'Helped',
+      neutral: 'Neutral',
+      hurt: 'Hurt',
       target: 'Target',
       state: 'State',
-      noPromotions: 'No promotion yet. A pattern becomes a rule once it was seen enough times, and the agent writes it.',
+      noPromotions: 'No promotion proposal. A pattern becomes one after it is seen often enough.',
+      noPromotionsAgent: 'No promotion yet. A pattern becomes a rule once it was seen enough times, and the agent writes it.',
       promotionsHint: 'The agent decides and writes these rules. This section is the record of what it applied; there is no approval step.',
       errorTitle: 'Could not read the store',
       retry: 'Try again',
@@ -122,13 +136,19 @@ window.__ModuleLoader__.load({
       escalationHint: 'Between these confidences the text judge is asked. A promote always escalates.',
       escalateBelow: 'Escalate below',
       applyAbove: 'Apply above',
+      approvedStatus: 'approved',
       acceptedStatus: 'Accepted by the judge',
     };
 
     const ptBR = {
       panel: 'Aprendizados',
       title: 'Auto-aprendizado',
-      subtitle: 'O que o agente aprendeu e as regras que ele promoveu. Você lê; o agente decide e escreve.',
+      subtitle: 'O que o agente aprendeu, o que espera aprovação e o que corrigir à mão.',
+      agentSubtitle: 'O que o agente aprendeu e as regras que ele promoveu. Você lê; o agente decide e escreve.',
+      mode: 'Decisão',
+      modeAgent: 'Agente',
+      modeManual: 'Manual',
+      modeSaved: 'aplicado',
       refresh: 'Atualizar',
       store: 'Store',
       entries: 'Entradas',
@@ -136,6 +156,7 @@ window.__ModuleLoader__.load({
       resolved: 'Resolvidas',
       promotions: 'Promoções',
       dueReview: 'Revisão vencida',
+      awaiting: 'Precisa de você',
       judgeAuto: 'Julgar toda entrada nova automaticamente',
       judgeAutoLimit: 'Por hora',
       judgeAutoHint: 'Entradas novas são julgadas logo depois de registradas, então só fica pendente o que exige decisão.',
@@ -163,10 +184,18 @@ window.__ModuleLoader__.load({
       close: 'Fechar',
       empty: 'Nada aqui ainda. O agente registra uma entrada quando você o corrige ou uma ferramenta falha, ou você pode pedir.',
       emptyFiltered: 'Nenhuma entrada casa com este filtro.',
+      approvedBanner: 'Aprovado e ainda não aplicado: o agente escreve o trecho no arquivo de destino no começo da próxima sessão.',
+      approve: 'Aprovar',
+      reject: 'Recusar',
+      verify: 'Marcar revisado',
       verdict: 'Veredito',
+      helped: 'Ajudou',
+      neutral: 'Neutro',
+      hurt: 'Atrapalhou',
       target: 'Destino',
       state: 'Estado',
-      noPromotions: 'Nenhuma promoção ainda. Um padrão vira regra depois de ser visto vezes suficientes, e o agente a escreve.',
+      noPromotions: 'Nenhuma proposta de promoção. Um padrão vira proposta depois de ser visto vezes suficientes.',
+      noPromotionsAgent: 'Nenhuma promoção ainda. Um padrão vira regra depois de ser visto vezes suficientes, e o agente a escreve.',
       promotionsHint: 'O agente decide e escreve estas regras. Esta seção é o registro do que ele aplicou; não há etapa de aprovação.',
       errorTitle: 'Não foi possível ler o store',
       retry: 'Tentar de novo',
@@ -224,6 +253,7 @@ window.__ModuleLoader__.load({
       escalationHint: 'Entre essas confianças o juiz de texto é consultado. Um promote sempre escala.',
       escalateBelow: 'Escalar abaixo de',
       applyAbove: 'Aplicar acima de',
+      approvedStatus: 'aprovado',
       acceptedStatus: 'Aceitas pelo juiz',
     };
 
@@ -387,6 +417,7 @@ window.__ModuleLoader__.load({
       const [saved, setSaved] = React.useState(undefined);
       const [language, setLanguage] = React.useState(undefined);
       const [languageSaved, setLanguageSaved] = React.useState(undefined);
+      const [modeSaved, setModeSaved] = React.useState(undefined);
       const [judge, setJudge] = React.useState(undefined);
       const [judgeForm, setJudgeForm] = React.useState(undefined);
       const [judgeOpen, setJudgeOpen] = React.useState(false);
@@ -467,11 +498,32 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function applyMode(next) {
+        setError(undefined);
+        setModeSaved(undefined);
+        try {
+          const payload = await send('/mode', { mode: next });
+          setModeSaved(payload.mode);
+          await load();
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
       async function remove(id) {
         try {
           await send('/entry', { id, op: 'delete' });
           setOpen(undefined);
           setDraft(undefined);
+          await load();
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function decide(id, decision, verdict) {
+        try {
+          await send('/promotion', { id, decision, verdict });
           await load();
         } catch (failure) {
           setError(String(failure?.message ?? failure));
@@ -589,6 +641,25 @@ window.__ModuleLoader__.load({
       const stats = summary?.stats;
       const promotions = rows.filter((row) => row.type === 'promotion');
       const entries = rows.filter((row) => row.type !== 'promotion');
+      const approved = Array.isArray(summary?.approved) ? summary.approved : [];
+      const currentMode = summary?.config?.promotion?.mode === 'agent' ? 'agent' : 'manual';
+      const agentMode = currentMode === 'agent';
+      const meterCards = agentMode
+        ? [
+            meter(t('entries'), stats?.total),
+            meter(t('acceptedStatus'), stats?.byStatus?.approved ?? 0),
+            meter(t('pending'), stats?.byStatus?.pending ?? 0),
+            meter(t('promotions'), stats?.promotions?.total ?? 0),
+            meter(t('dueReview'), stats?.promotions?.due ?? 0),
+          ]
+        : [
+            meter(t('awaiting'), summary?.awaiting ?? 0),
+            meter(t('entries'), stats?.total),
+            meter(t('approvedStatus'), stats?.byStatus?.approved ?? 0),
+            meter(t('pending'), stats?.byStatus?.pending ?? 0),
+            meter(t('promotions'), stats?.promotions?.total ?? 0),
+            meter(t('dueReview'), stats?.promotions?.due ?? 0),
+          ];
       const pendingCount = stats?.byStatus?.pending ?? 0;
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
       const usingDefault = judge?.resolved?.source === 'default';
@@ -887,7 +958,7 @@ window.__ModuleLoader__.load({
             'div',
             null,
             h('h1', { style: styles.title }, t('title')),
-            h('p', { style: styles.sub }, t('subtitle')),
+            h('p', { style: styles.sub }, t(agentMode ? 'agentSubtitle' : 'subtitle')),
             stats === undefined
               ? null
               : h('p', { style: { ...styles.sub, ...styles.mono } }, `${t('store')}: ${stats.dir}`),
@@ -896,6 +967,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: { display: 'flex', gap: 8, alignItems: 'center' } },
             loading ? h('span', { style: styles.pill }, t('indexing')) : null,
+            modeControl(t, currentMode, applyMode, modeSaved),
             languageControl(t, summary, language, applyLanguage, languageSaved),
             h('button', { type: 'button', style: styles.button, onClick: load }, t('refresh')),
           ),
@@ -917,14 +989,14 @@ window.__ModuleLoader__.load({
 
         stats === undefined
           ? null
+          : h('div', { style: styles.meters }, ...meterCards),
+
+        agentMode || approved.length === 0
+          ? null
           : h(
               'div',
-              { style: styles.meters },
-              meter(t('entries'), stats.total),
-              meter(t('acceptedStatus'), stats.byStatus?.approved ?? 0),
-              meter(t('pending'), stats.byStatus?.pending ?? 0),
-              meter(t('promotions'), stats.promotions?.total ?? 0),
-              meter(t('dueReview'), stats.promotions?.due ?? 0),
+              { style: styles.banner },
+              `${t('approvedBanner')} ${approved.map((row) => row.id).join(', ')}`,
             ),
 
         h(
@@ -1096,9 +1168,9 @@ window.__ModuleLoader__.load({
             ),
 
         h('h2', { style: styles.sectionTitle }, t('promotions')),
-        h('p', { style: styles.note }, t('promotionsHint')),
+        agentMode ? h('p', { style: styles.note }, t('promotionsHint')) : null,
         promotions.length === 0
-          ? h('p', { style: styles.note }, t('noPromotions'))
+          ? h('p', { style: styles.note }, t(agentMode ? 'noPromotionsAgent' : 'noPromotions'))
           : h(
               'table',
               { style: styles.table },
@@ -1135,6 +1207,21 @@ window.__ModuleLoader__.load({
                       'td',
                       { style: styles.td },
                       row.verdict ? h('span', { style: styles.pill }, row.verdict) : null,
+                      agentMode
+                        ? null
+                        : h(
+                            'div',
+                            { style: styles.actions },
+                            row.state === 'pending' || row.state === 'proposed'
+                              ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
+                              : null,
+                            row.state === 'pending' || row.state === 'proposed'
+                              ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'reject') }, t('reject'))
+                              : null,
+                            row.state === 'applied'
+                              ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
+                              : null,
+                          ),
                     ),
                   ),
                 ),
@@ -1174,6 +1261,27 @@ window.__ModuleLoader__.load({
         h('span', null, t('language')),
         select({ ...styles.input, minWidth: 96, width: 108 }, options.map((code) => [code, code]), value, onChange),
         saved !== undefined && saved === value ? h('span', { style: styles.pill }, t('languageSaved')) : null,
+      );
+    }
+
+    /**
+     * The decision mode picker.
+     *
+     * manual keeps the proposal and the approval buttons; agent lets the tool
+     * and the judge write the rule. It writes through the plugin route, so the
+     * choice lands in the profile patch like the language picker.
+     *
+     * @param {function} t @param {string} current @param {function} onChange
+     * @param {string|undefined} saved
+     */
+    function modeControl(t, current, onChange, saved) {
+      const value = current === 'agent' ? 'agent' : 'manual';
+      return h(
+        'label',
+        { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' } },
+        h('span', null, t('mode')),
+        select({ ...styles.input, minWidth: 96, width: 108 }, [['agent', t('modeAgent')], ['manual', t('modeManual')]], value, onChange),
+        saved !== undefined ? h('span', { style: styles.pill }, t('modeSaved')) : null,
       );
     }
 
