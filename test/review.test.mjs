@@ -8,6 +8,7 @@ import { applyPromotion } from '../lib/sweep.js';
 import { applyAccepted, keepApplied, resolveReviewPath, retireApplied, reviewCandidates, reviseApplied } from '../lib/review.js';
 import { defaultConfig, writeJudgeConfig } from '../lib/judge/config.js';
 import { createJudge } from '../lib/judge/index.js';
+import { scopedDocument } from '../lib/promote.js';
 
 const RULE = 'Read the exit code before claiming a test passed.';
 
@@ -169,4 +170,70 @@ test('the agent review asks the model once per rule and returns a decision', asy
   assert.equal(result.results[0].decision, 'revise');
   assert.equal(result.results[0].rule, 'Read the exit code before claiming a pass.');
   assert.equal(calls.llm, 1);
+});
+
+
+test('a scoped rule is reviewed, revised and retired as a whole file', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-scoped-'));
+  const dshHome = path.join(root, 'dsh');
+  const rulesDir = path.join(dshHome, 'rules');
+  fs.mkdirSync(rulesDir, { recursive: true });
+  const store = openStore({ dir: path.join(root, 'store') });
+  store.ensure();
+  const entry = store.log({
+    type: 'correction',
+    pattern: 'go-error-wrapping',
+    summary: 'Errors were returned without wrapping in Go.',
+    details: 'A caller could not identify the cause.',
+    action: 'Wrap errors with %w before returning them.',
+    area: 'go',
+  }).entry;
+  const rule = 'Wrap errors with %w before returning them.';
+  const record = store.proposePromotion(entry.id, { target: 'agents-scoped', paths: '**/*.go', rule, snippet: '' });
+  const file = path.join(rulesDir, 'go-error-wrapping.md');
+  fs.writeFileSync(file, scopedDocument(entry, rule, 'go-error-wrapping', ['**/*.go']));
+  store.update(record.id, { state: 'applied', path: file });
+  const config = { promotion: { reviewAfterDays: 30 }, review: { enabled: true, includeSkill: true, staleDays: 90 } };
+  const item = reviewCandidates(store, { config, dshHome }).items[0];
+  assert.equal(item.target, 'agents-scoped');
+  assert.equal(item.path, file);
+  assert.equal(item.present, true);
+  assert.equal(item.paths, '**/*.go');
+
+  const revised = reviseApplied(store, item, { rule: 'Wrap errors with %w and a context.', config });
+  assert.equal(revised.ok, true);
+  assert.equal(revised.changed, true);
+  assert.match(fs.readFileSync(file, 'utf8'), /a context/);
+
+  const next = reviewCandidates(store, { config, dshHome }).items[0];
+  const retired = retireApplied(store, next, { config });
+  assert.equal(retired.ok, true);
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(fs.readdirSync(rulesDir).some((name) => name.includes('.retired-')), true);
+});
+
+test('an approved scoped rule is applied as a path-scoped file', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-scoped-apply-'));
+  const dshHome = path.join(root, 'dsh');
+  fs.mkdirSync(dshHome, { recursive: true });
+  const store = openStore({ dir: path.join(root, 'store') });
+  store.ensure();
+  const entry = store.log({
+    type: 'correction',
+    pattern: 'scoped-apply',
+    summary: 'A rule for one kind of file.',
+    details: 'It only matters for Go.',
+    action: 'Wrap errors with %w.',
+    area: 'go',
+  }).entry;
+  const record = store.proposePromotion(entry.id, { target: 'agents-scoped', paths: '**/*.go', rule: 'Wrap errors with %w.', snippet: '' });
+  store.update(record.id, { state: 'approved', paths: '**/*.go' });
+  const config = { promotion: { reviewAfterDays: 30 }, review: { enabled: true } };
+  const item = reviewCandidates(store, { config, dshHome }).items[0];
+  assert.equal(item.path, path.join(dshHome, 'rules', 'scoped-apply.md'));
+  const applied = applyAccepted(store, item, { config });
+  assert.equal(applied.ok, true);
+  const file = path.join(dshHome, 'rules', 'scoped-apply.md');
+  assert.equal(fs.existsSync(file), true);
+  assert.match(fs.readFileSync(file, 'utf8'), /paths: \["\*\*\/\*\.go"\]/);
 });
