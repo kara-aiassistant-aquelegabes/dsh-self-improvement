@@ -731,8 +731,25 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 
 ## Development
 
+The panel source lives in `client/src`. `client.js` is generated; edit the source,
+not the bundle.
+
+```bash
+npm run build:client   # rebuild client.js
+npm run check          # syntax check lib, scripts and client/src
+npm test               # host and pure client logic
+```
+
+The browser smoke test is opt-in because it needs the authenticated DSH URL:
+
+```bash
+DSH_SMOKE_URL="http://127.0.0.1:3079/<token>" npm run smoke:panel
+```
+
+### Layout
+
 ```sh
-npm test        # node --test, no dependencies to install beyond the peer packages
+npm test        # node --test; peer packages are the only runtime dependencies
 ```
 
 Layout:
@@ -742,12 +759,13 @@ lib/index.js      Config, apply, signal listener, nudge
 lib/store.js      parse/serialize, recurrence, atomic writes, backups, limits
 lib/parse.js      block grammar, surgical edits
 lib/promote.js    target resolution, rule validation, snippets
-lib/tools.js      the four model-callable tools
+lib/tools.js      the seven model-callable tools
 lib/route.js      panel HTTP surface
 lib/provider.js   the skill, read from disk
-client.js         the panel
+client.js         generated panel bundle (edit client/src)
+client/src/       panel source: data, shared controls, logic, panel, settings, entry
 skill/            the skill and its references
-scripts/          repair-session-log.mjs: fix logs written by 0.1.2
+scripts/          build-client.mjs, smoke-panel.mjs, check.mjs, repair-session-log.mjs
 ```
 
 ## Releases

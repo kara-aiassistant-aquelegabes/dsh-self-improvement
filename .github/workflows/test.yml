@@ -19,6 +19,10 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install peer packages
         run: npm install --no-save @deepseek-ai/dsh-tools @deepseek-ai/schemastery
+      - name: Build client
+        run: npm run build:client
+      - name: Client bundle is current
+        run: git diff --exit-code client.js
       - name: Syntax check
         run: npm run check
       - name: Test
