@@ -91,10 +91,12 @@ A sidebar entry (**Learnings**) with counters, filters, in-place editing, delete
 approve, reject and review. The approval controls are shown in manual mode; in
 agent mode the same page is the record of what the agent wrote. A **Rule health**
 meter counts helped, neutral and hurt verdicts. **Review accepted** opens the
-review of every accepted rule, with a manual list and an agent pass. The page
-reads the store files on every refresh, so a hand edit shows up there too, and
-every write goes through the store, which keeps a backup of the previous file. A
-**Decision** selector in the header switches between the two modes.
+review of every accepted rule, with a manual list and an agent pass. A
+**Settings** button opens this bundle's page in the Plugins panel, where the live
+options are edited. The page reads the store files on every refresh, so a hand
+edit shows up there too, and every write goes through the store, which keeps a
+backup of the previous file. A **Decision** selector in the header switches
+between the two modes.
 
 ### The tools
 
@@ -444,16 +446,18 @@ each file is preserved and ignored, which is the safe place for your own notes.
 ## Configuration
 
 All defaults are in `lib/config.js`. The language has a picker in this plugin's
-own panel, because the Plugins page never opens a configuration surface for this
-bundle: the plugin manager makes a component row clickable only when the bundle
-registers a `plugins.row.config` slot, and hands the form model to that slot.
+own panel, and the panel has a **Settings** button that opens the bundle page in
+the Plugins panel. That page registers a `plugins.bundle.config` section, keyed by
+the package name, with the live options: language, decision mode, recall, review
+and automatic adoption, capture, promotion application, auto-resolve and judge
+batch. Each change is written through `POST /settings`, which merges a partial
+patch into the profile value and lets the schema validate it. The same settings
+service is what the language and decision selectors use, so there is one source
+of truth.
 
-The rest of the live fields (`capture`, `recall`, `review`, `panel.refreshSeconds`)
-are volatile in the schema, so the settings service knows about them, but they
-have no control in the UI yet. Everything the plugin reads when it mounts belongs
-in the profile patch (`config:` under the `self-improvement` entry) and applies on
-the next reload: `dataDir`, `exposeSkill`, `redact`, `limits`, `promotion`,
-`recall` and `review`.
+Everything the plugin reads when it mounts belongs in the profile patch (`config:`
+under the `self-improvement` entry) and applies on the next reload: `dataDir`,
+`exposeSkill`, `redact`, `limits`, `promotion`, `recall` and `review`.
 
 | Field | Default | Meaning |
 |---|---|---|

@@ -85,6 +85,15 @@ it at the start of the next session. In agent mode there is no approval state:
 `applied` is the settled state and `proposed` is a staged write. The manual
 `approved` state remains for manual mode.
 
+**Settings are the profile, not a second store.** The settings page is a view of
+the same profile patch the panel and the plugin already read. It is a
+`plugins.bundle.config` slot keyed by the package name, so the Plugins page can
+place it without the panel owning the form. A partial patch goes to
+`POST /settings`, which merges it into the current value and lets the settings
+schema validate the result; the store files are untouched. The button opens the
+bundle page instead of duplicating a second modal with a second copy of the
+state.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
