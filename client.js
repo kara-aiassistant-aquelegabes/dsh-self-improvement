@@ -140,6 +140,7 @@ window.__ModuleLoader__.load({
       rulesetWarn: 'warn',
       rulesetStat: 'stat',
       rulesetUnknown: 'unknown',
+      rulesetNoPredicate: 'no predicate: prompt only, not auditable',
       pluginSettings: 'Settings',
       settingsTitle: 'Plugin settings',
       settingsIntro: 'Saved in your profile. Changes apply on the next turn; the markdown store is not touched.',
@@ -368,6 +369,7 @@ window.__ModuleLoader__.load({
       rulesetWarn: 'atenção',
       rulesetStat: 'estatística',
       rulesetUnknown: 'desconhecida',
+      rulesetNoPredicate: 'sem predicado: apenas orientação, não auditável',
       pluginSettings: 'Configurações',
       settingsTitle: 'Configurações do plugin',
       settingsIntro: 'Ficam salvas no seu perfil. Valem no próximo turno; o store em Markdown não é tocado.',
@@ -1619,6 +1621,8 @@ window.__ModuleLoader__.load({
           ({ pass: t('rulesetPass'), violation: t('rulesetViolation'), warn: t('rulesetWarn'), stat: t('rulesetStat'), unknown: t('rulesetUnknown') })[value] ?? value;
         const statusColor = (value) =>
           value === 'violation' ? 'var(--dsw-alias-state-error-primary)' : value === 'warn' ? 'var(--dsw-alias-state-warning-primary)' : 'var(--dsw-alias-label-secondary)';
+        const rowDetail = (row) =>
+          row.status === 'unknown' && /未声明谓词|semantic 规则/.test(String(row.detail ?? '')) ? t('rulesetNoPredicate') : row.detail || '';
         return h(
           'div',
           { style: { ...styles.judgeCard, marginBottom: 16 } },
@@ -1684,7 +1688,7 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { style: { ...styles.note, ...styles.mono, wordBreak: 'break-word' } },
-                      `${row.id} · ${Number(row.hits ?? 0)}/${Number(row.base ?? 0)} · ${row.detail || ''}`,
+                      `${row.id} · ${Number(row.hits ?? 0)}/${Number(row.base ?? 0)} · ${rowDetail(row)}`,
                     ),
                   ),
                 ),
