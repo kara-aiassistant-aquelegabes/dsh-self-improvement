@@ -49,6 +49,19 @@ window.__ModuleLoader__.load({
       allTypes: 'All types',
       allMemories: 'All memories',
       allStatuses: 'All statuses',
+      allStates: 'All promotion states',
+      allPromotionVerdicts: 'All rule verdicts',
+      dueOnly: 'Due for review only',
+      previous: 'Previous',
+      next: 'Next',
+      pageOf: 'Page {page} of {pages}',
+      perPage: 'Per page',
+      totalItems: '{total} items',
+      awaitingEmpty: 'Nothing is waiting for you.',
+      awaitingEntries: 'Pending entries',
+      awaitingPromotions: 'Promotions waiting for a decision',
+      viewAll: 'View all',
+      promotionsEmpty: 'No promotion matches this filter.',
       type: 'Type',
       memory: 'Memory',
       status: 'Status',
@@ -285,6 +298,19 @@ window.__ModuleLoader__.load({
       allTypes: 'Todos os tipos',
       allMemories: 'Todas as memórias',
       allStatuses: 'Todos os estados',
+      allStates: 'Todos os estados de promoção',
+      allPromotionVerdicts: 'Todos os vereditos de regra',
+      dueOnly: 'Somente revisão vencida',
+      previous: 'Anterior',
+      next: 'Próxima',
+      pageOf: 'Página {page} de {pages}',
+      perPage: 'Por página',
+      totalItems: '{total} itens',
+      awaitingEmpty: 'Nada esperando por você.',
+      awaitingEntries: 'Entradas pendentes',
+      awaitingPromotions: 'Promoções aguardando decisão',
+      viewAll: 'Ver todas',
+      promotionsEmpty: 'Nenhuma promoção corresponde a este filtro.',
       type: 'Tipo',
       memory: 'Memória',
       status: 'Estado',
@@ -608,6 +634,11 @@ window.__ModuleLoader__.load({
       },
       meterLabel: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary)' },
       meterValue: { fontSize: 20, fontWeight: 600, marginTop: 2 },
+      meterActive: { borderColor: 'var(--dsw-alias-brand-primary)', boxShadow: 'inset 0 0 0 1px var(--dsw-alias-brand-primary)' },
+      tabs: { display: 'flex', gap: 4, borderBottom: '1px solid var(--dsw-alias-border-l1)', marginBottom: 12, overflowX: 'auto' },
+      tab: { appearance: 'none', border: 'none', borderBottom: '2px solid transparent', background: 'transparent', color: 'var(--dsw-alias-label-secondary)', padding: '7px 10px', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' },
+      tabActive: { color: 'var(--dsw-alias-label-primary)', borderBottomColor: 'var(--dsw-alias-brand-primary)', fontWeight: 600 },
+      pagination: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 12 },
       banner: {
         border: '1px solid var(--dsw-alias-brand-primary)',
         borderRadius: 8,
@@ -716,7 +747,14 @@ window.__ModuleLoader__.load({
       const [rows, setRows] = React.useState([]);
       const [error, setError] = React.useState(undefined);
       const [loading, setLoading] = React.useState(true);
-      const [filter, setFilter] = React.useState({ q: '', type: '', memory: '', status: '', judgement: '' });
+      const [filter, setFilter] = React.useState({ q: '', type: '', memory: '', status: '', judgement: '', state: '', verdict: '', due: false });
+      const [tab, setTab] = React.useState('entries');
+      const [page, setPage] = React.useState(1);
+      const [pageSize, setPageSize] = React.useState(25);
+      const [rowTotal, setRowTotal] = React.useState(0);
+      const [openPromotion, setOpenPromotion] = React.useState(undefined);
+      const [awaitingEntries, setAwaitingEntries] = React.useState([]);
+      const [awaitingPromotions, setAwaitingPromotions] = React.useState([]);
       const [open, setOpen] = React.useState(undefined);
       const [draft, setDraft] = React.useState(undefined);
       const [saved, setSaved] = React.useState(undefined);
@@ -788,25 +826,61 @@ window.__ModuleLoader__.load({
 
       const load = React.useCallback(async () => {
         try {
-          const query = new URLSearchParams({ limit: '100' });
+          const base = { headers: { accept: 'application/json' } };
+          if (tab === 'awaiting') {
+            const [nextSummary, entryList, promoList, nextJudge, nextRuleset] = await Promise.all([
+              fetch(`${BASE}/summary`, base).then((r) => r.json()),
+              fetch(`${BASE}/entries?kind=entry&status=pending&limit=10`, base).then((r) => r.json()),
+              fetch(`${BASE}/entries?kind=promotion&limit=100`, base).then((r) => r.json()),
+              fetch(`${BASE}/judge`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
+              fetch(`${BASE}/ruleset`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
+            ]);
+            sidebarLabel = /^pt(-|$)/i.test(String(nextSummary?.config?.language ?? 'en')) ? ptBR.panel : en.panel;
+            setSummary(nextSummary);
+            setAwaitingEntries(Array.isArray(entryList.entries) ? entryList.entries : []);
+            setAwaitingPromotions(
+              (Array.isArray(promoList.entries) ? promoList.entries : []).filter((row) => ['pending', 'proposed'].includes(String(row.state ?? ''))),
+            );
+            setRows([]);
+            setRowTotal(0);
+            if (nextRuleset !== undefined) setRuleset(nextRuleset);
+            if (nextJudge !== undefined) {
+              setJudge(nextJudge);
+              setJudgeForm((current) => current ?? nextJudge.config);
+            }
+            setError(undefined);
+            return;
+          }
+          const kind = tab === 'promotions' ? 'promotion' : 'entry';
+          const query = new URLSearchParams({
+            kind,
+            limit: String(pageSize),
+            offset: String((page - 1) * pageSize),
+          });
           if (filter.q.length > 0) query.set('q', filter.q);
-          if (filter.type.length > 0) query.set('type', filter.type);
-          if (filter.memory.length > 0) query.set('memory', filter.memory);
-          if (filter.status.length > 0) query.set('status', filter.status);
-          if (filter.judgement.length > 0) query.set('judgement', filter.judgement);
-          const [nextSummary, nextRows, nextJudge, nextRuleset] = await Promise.all([
-            fetch(`${BASE}/summary`, { headers: { accept: 'application/json' } }).then((r) => r.json()),
-            fetch(`${BASE}/entries?${query.toString()}`, { headers: { accept: 'application/json' } }).then((r) => r.json()),
-            fetch(`${BASE}/judge`, { headers: { accept: 'application/json' } })
-              .then((r) => (r.ok ? r.json() : undefined))
-              .catch(() => undefined),
-            fetch(`${BASE}/ruleset`, { headers: { accept: 'application/json' } })
-              .then((r) => (r.ok ? r.json() : undefined))
-              .catch(() => undefined),
+          if (kind === 'entry') {
+            if (filter.type.length > 0) query.set('type', filter.type);
+            if (filter.memory.length > 0) query.set('memory', filter.memory);
+            if (filter.status.length > 0) query.set('status', filter.status);
+            if (filter.judgement.length > 0) query.set('judgement', filter.judgement);
+          } else {
+            if (filter.state.length > 0) query.set('state', filter.state);
+            if (filter.verdict.length > 0) query.set('verdict', filter.verdict);
+            if (filter.due === true) query.set('dueReview', 'true');
+          }
+          const [nextSummary, list, nextJudge, nextRuleset] = await Promise.all([
+            fetch(`${BASE}/summary`, base).then((r) => r.json()),
+            fetch(`${BASE}/entries?${query.toString()}`, base).then((r) => r.json()),
+            fetch(`${BASE}/judge`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
+            fetch(`${BASE}/ruleset`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
           ]);
           sidebarLabel = /^pt(-|$)/i.test(String(nextSummary?.config?.language ?? 'en')) ? ptBR.panel : en.panel;
           setSummary(nextSummary);
-          setRows(Array.isArray(nextRows.entries) ? nextRows.entries : []);
+          const total = Number(list.total ?? 0);
+          setRows(Array.isArray(list.entries) ? list.entries : []);
+          setRowTotal(total);
+          const pages = Math.max(1, Math.ceil(total / pageSize));
+          if (page > pages) setPage(pages);
           if (nextRuleset !== undefined) setRuleset(nextRuleset);
           if (nextJudge !== undefined) {
             setJudge(nextJudge);
@@ -818,7 +892,7 @@ window.__ModuleLoader__.load({
         } finally {
           setLoading(false);
         }
-      }, [filter.q, filter.type, filter.memory, filter.status, filter.judgement]);
+      }, [tab, page, pageSize, filter.q, filter.type, filter.memory, filter.status, filter.judgement, filter.state, filter.verdict, filter.due]);
 
       React.useEffect(() => {
         load();
@@ -1163,30 +1237,178 @@ window.__ModuleLoader__.load({
       }
 
       const stats = summary?.stats;
-      const promotions = rows.filter((row) => row.type === 'promotion');
-      const entries = rows.filter((row) => row.type !== 'promotion');
+      const promotions = tab === 'promotions' ? rows : [];
+      const entries = tab === 'entries' ? rows : [];
       const approved = Array.isArray(summary?.approved) ? summary.approved : [];
       const currentMode = summary?.config?.promotion?.mode === 'agent' ? 'agent' : 'manual';
       const agentMode = currentMode === 'agent';
       const byVerdict = stats?.promotions?.byVerdict ?? {};
-      const meterCards = agentMode
-        ? [
-            meter(t('entries'), stats?.total),
-            meter(t('acceptedStatus'), stats?.byStatus?.approved ?? 0),
-            meter(t('pending'), stats?.byStatus?.pending ?? 0),
-            meter(t('promotions'), stats?.promotions?.total ?? 0),
-            meter(t('dueReview'), stats?.promotions?.due ?? 0),
-            meter(t('reviewHealth'), `${byVerdict.helped ?? 0} / ${byVerdict.neutral ?? 0} / ${byVerdict.hurt ?? 0}`),
-          ]
-        : [
-            meter(t('awaiting'), summary?.awaiting ?? 0),
-            meter(t('entries'), stats?.total),
-            meter(t('approvedStatus'), stats?.byStatus?.approved ?? 0),
-            meter(t('pending'), stats?.byStatus?.pending ?? 0),
-            meter(t('promotions'), stats?.promotions?.total ?? 0),
-            meter(t('dueReview'), stats?.promotions?.due ?? 0),
-            meter(t('reviewHealth'), `${byVerdict.helped ?? 0} / ${byVerdict.neutral ?? 0} / ${byVerdict.hurt ?? 0}`),
-          ];
+      const emptyFilter = { q: '', type: '', memory: '', status: '', judgement: '', state: '', verdict: '', due: false };
+      const entriesClean = tab === 'entries' && !filter.q && !filter.type && !filter.memory && !filter.status && !filter.judgement;
+      const acceptedActive = tab === 'entries' && filter.status === 'approved' && !filter.q && !filter.type && !filter.memory && !filter.judgement;
+      const pendingActive = tab === 'entries' && filter.status === 'pending' && !filter.q && !filter.type && !filter.memory && !filter.judgement;
+      const promotionsClean = tab === 'promotions' && !filter.q && !filter.state && !filter.verdict && filter.due !== true;
+      const dueActive = tab === 'promotions' && filter.due === true && !filter.q && !filter.state && !filter.verdict;
+      const awaitingActive = tab === 'awaiting';
+      const awaitingCount = Number(summary?.awaiting ?? 0);
+
+      React.useEffect(() => {
+        if (tab === 'awaiting' && (agentMode || awaitingCount === 0)) setTab('entries');
+      }, [tab, agentMode, awaitingCount]);
+
+      function updateFilter(patch) {
+        setFilter((current) => ({ ...current, ...patch }));
+        setPage(1);
+      }
+
+      function applyEntries(patch = {}) {
+        setTab('entries');
+        setPage(1);
+        setOpen(undefined);
+        setDraft(undefined);
+        setOpenPromotion(undefined);
+        setFilter({ ...emptyFilter, ...patch });
+      }
+
+      function applyPromotions(patch = {}) {
+        setTab('promotions');
+        setPage(1);
+        setOpen(undefined);
+        setDraft(undefined);
+        setOpenPromotion(undefined);
+        setFilter({ ...emptyFilter, ...patch });
+      }
+
+      function applyAwaiting() {
+        setTab('awaiting');
+        setPage(1);
+        setOpen(undefined);
+        setDraft(undefined);
+        setOpenPromotion(undefined);
+        setFilter({ ...emptyFilter });
+      }
+
+      function switchTab(next) {
+        if (next === 'entries') applyEntries();
+        else if (next === 'promotions') applyPromotions();
+        else applyAwaiting();
+      }
+
+      function healthMeter() {
+        return h(
+          'div',
+          { style: styles.meter },
+          h('div', { style: styles.meterLabel }, t('reviewHealth')),
+          h(
+            'div',
+            { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 } },
+            ...['helped', 'neutral', 'hurt'].map((value) => {
+              const active = tab === 'promotions' && filter.verdict === value && !filter.q && !filter.state && filter.due !== true;
+              return h(
+                'button',
+                {
+                  type: 'button',
+                  style: {
+                    ...styles.pill,
+                    ...(active ? styles.meterActive : null),
+                    cursor: 'pointer',
+                    color: 'inherit',
+                    fontFamily: 'inherit',
+                    background: 'transparent',
+                  },
+                  'aria-pressed': active,
+                  onClick: () => (active ? applyPromotions() : applyPromotions({ verdict: value })),
+                },
+                `${verdictLabel(value)} ${byVerdict[value] ?? 0}`,
+              );
+            }),
+          ),
+        );
+      }
+
+      function tabButton(id, label, count) {
+        const active = tab === id;
+        return h(
+          'button',
+          {
+            type: 'button',
+            style: { ...styles.tab, ...(active ? styles.tabActive : null) },
+            'aria-pressed': active,
+            onClick: () => switchTab(id),
+          },
+          label,
+          count === undefined ? null : h('span', { style: { ...styles.pill, marginLeft: 6, ...(active ? styles.meterActive : null) } }, String(count)),
+        );
+      }
+
+      function pagination() {
+        const pages = Math.max(1, Math.ceil(rowTotal / pageSize));
+        return h(
+          'div',
+          { style: styles.pagination },
+          h('span', { style: styles.note }, t('pageOf', { page: String(page), pages: String(pages) }), ' · ', t('totalItems', { total: String(rowTotal) })),
+          h(
+            'div',
+            { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+            h('button', { type: 'button', style: styles.button, disabled: page <= 1, onClick: () => setPage(page - 1) }, t('previous')),
+            select(
+              { ...styles.input, minWidth: 82, width: 96 },
+              [['25', '25'], ['50', '50'], ['100', '100']],
+              String(pageSize),
+              (value) => {
+                setPageSize(Number(value));
+                setPage(1);
+              },
+            ),
+            h('span', { style: styles.note }, t('perPage')),
+            h('button', { type: 'button', style: styles.button, disabled: page >= pages, onClick: () => setPage(page + 1) }, t('next')),
+          ),
+        );
+      }
+
+      function awaitingView() {
+        if (agentMode || awaitingCount === 0) return h('p', { style: styles.note }, t('awaitingEmpty'));
+        const compact = (row) =>
+          h(
+            'div',
+            { key: row.id, style: { ...styles.detail, marginBottom: 6 } },
+            h('div', { style: { fontWeight: 500, wordBreak: 'break-word' } }, row.summary || row.pattern || row.id),
+            h(
+              'div',
+              { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } },
+              `${row.id} · ${row.area || ''} · ${statusLabel(row.type === 'promotion' ? row.state || 'pending' : row.status)}`,
+            ),
+          );
+        return h(
+          React.Fragment,
+          null,
+          h('h2', { style: styles.sectionTitle }, t('awaitingEntries')),
+          awaitingEntries.length === 0 ? h('p', { style: styles.note }, t('awaitingEmpty')) : awaitingEntries.map(compact),
+          h('button', { type: 'button', style: styles.button, onClick: () => applyEntries({ status: 'pending' }) }, t('viewAll')),
+          h('h2', { style: styles.sectionTitle }, t('awaitingPromotions')),
+          awaitingPromotions.length === 0 ? h('p', { style: styles.note }, t('awaitingEmpty')) : awaitingPromotions.map(compact),
+          h('button', { type: 'button', style: styles.button, onClick: () => applyPromotions() }, t('viewAll')),
+        );
+      }
+
+      const meterCards = [
+        ...(agentMode ? [] : [meter(t('awaiting'), awaitingCount, { active: awaitingActive, onClick: applyAwaiting })]),
+        meter(t('entries'), stats?.entriesTotal ?? stats?.total, { active: entriesClean, onClick: () => applyEntries() }),
+        meter(t(agentMode ? 'acceptedStatus' : 'approvedStatus'), stats?.byStatus?.approved ?? 0, {
+          active: acceptedActive,
+          onClick: () => (acceptedActive ? applyEntries() : applyEntries({ status: 'approved' })),
+        }),
+        meter(t('pending'), stats?.byStatus?.pending ?? 0, {
+          active: pendingActive,
+          onClick: () => (pendingActive ? applyEntries() : applyEntries({ status: 'pending' })),
+        }),
+        meter(t('promotions'), stats?.promotions?.total ?? 0, { active: promotionsClean, onClick: () => applyPromotions() }),
+        meter(t('dueReview'), stats?.promotions?.due ?? 0, {
+          active: dueActive,
+          onClick: () => (dueActive ? applyPromotions() : applyPromotions({ due: true })),
+        }),
+        healthMeter(),
+      ];
       const pendingCount = stats?.byStatus?.pending ?? 0;
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
       const usingDefault = judge?.resolved?.source === 'default';
@@ -1888,7 +2110,7 @@ window.__ModuleLoader__.load({
           ? null
           : h('div', { style: styles.meters }, ...meterCards),
 
-        agentMode || approved.length === 0
+        tab !== 'promotions' || agentMode || approved.length === 0
           ? null
           : h(
               'div',
@@ -1898,33 +2120,68 @@ window.__ModuleLoader__.load({
 
         h(
           'div',
-          { style: styles.filters },
-          h('input', {
-            style: filterInput,
-            placeholder: t('searchPlaceholder'),
-            value: filter.q,
-            onChange: (event) => setFilter({ ...filter, q: event.target.value }),
-            'aria-label': t('search'),
-          }),
-          select(filterInput, [
-            ['', t('allTypes')],
-            ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, typeLabel(value)]),
-          ], filter.type, (value) => setFilter({ ...filter, type: value })),
-          select(filterInput, [
-            ['', t('allMemories')],
-            ...['lesson', 'directive', 'failure', 'profile'].map((value) => [value, memoryLabel(value)]),
-          ], filter.memory, (value) => setFilter({ ...filter, memory: value })),
-          select(filterInput, [
-            ['', t('allStatuses')],
-            ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, statusLabel(value)]),
-          ], filter.status, (value) => setFilter({ ...filter, status: value })),
-          select(filterInput, [
-            ['', t('judgeAllVerdicts')],
-            ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, judgementLabel(value)]),
-          ], filter.judgement, (value) => setFilter({ ...filter, judgement: value })),
+          { style: styles.tabs, role: 'tablist' },
+          tabButton('entries', t('entries'), stats?.entriesTotal ?? stats?.total ?? 0),
+          tabButton('promotions', t('promotions'), stats?.promotions?.total ?? 0),
+          !agentMode && awaitingCount > 0 ? tabButton('awaiting', t('awaiting'), awaitingCount) : null,
         ),
 
-        h(
+        tab === 'entries'
+          ? h(
+              'div',
+              { style: styles.filters },
+              h('input', {
+                style: filterInput,
+                placeholder: t('searchPlaceholder'),
+                value: filter.q,
+                onChange: (event) => updateFilter({ q: event.target.value }),
+                'aria-label': t('search'),
+              }),
+              select(filterInput, [
+                ['', t('allTypes')],
+                ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, typeLabel(value)]),
+              ], filter.type, (value) => updateFilter({ type: value })),
+              select(filterInput, [
+                ['', t('allMemories')],
+                ...['lesson', 'directive', 'failure', 'profile'].map((value) => [value, memoryLabel(value)]),
+              ], filter.memory, (value) => updateFilter({ memory: value })),
+              select(filterInput, [
+                ['', t('allStatuses')],
+                ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, statusLabel(value)]),
+              ], filter.status, (value) => updateFilter({ status: value })),
+              select(filterInput, [
+                ['', t('judgeAllVerdicts')],
+                ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, judgementLabel(value)]),
+              ], filter.judgement, (value) => updateFilter({ judgement: value })),
+            )
+          : tab === 'promotions'
+            ? h(
+                'div',
+                { style: styles.filters },
+                h('input', {
+                  style: filterInput,
+                  placeholder: t('searchPlaceholder'),
+                  value: filter.q,
+                  onChange: (event) => updateFilter({ q: event.target.value }),
+                  'aria-label': t('search'),
+                }),
+                select(filterInput, [
+                  ['', t('allStates')],
+                  ...['pending', 'proposed', 'approved', 'applied', 'rejected', 'verified'].map((value) => [value, statusLabel(value)]),
+                ], filter.state, (value) => updateFilter({ state: value })),
+                select(filterInput, [
+                  ['', t('allPromotionVerdicts')],
+                  ...['helped', 'neutral', 'hurt'].map((value) => [value, verdictLabel(value)]),
+                ], filter.verdict, (value) => updateFilter({ verdict: value })),
+                h('label', { style: { ...styles.note, display: 'flex', alignItems: 'center', gap: 6, margin: 0 } },
+                  h('input', { type: 'checkbox', checked: filter.due === true, onChange: (event) => updateFilter({ due: event.target.checked }) }),
+                  t('dueOnly'),
+                ),
+              )
+            : null,
+
+        tab === 'entries'
+          ? (        h(
           'div',
           { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: 8 } },
           h(
@@ -1932,9 +2189,12 @@ window.__ModuleLoader__.load({
             { type: 'button', style: { ...styles.button, ...(narrow ? { width: '100%' } : {}) }, onClick: openConsolidate },
             t('consolidateButton'),
           ),
-        ),
-        consolidateOpen ? consolidateSection() : null,
-        entries.length === 0
+        )
+            )
+          : null,
+        tab === 'entries' && consolidateOpen ? consolidateSection() : null,
+        tab === 'entries'
+          ? (        entries.length === 0
           ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.memory.length > 0 || filter.status.length > 0 || filter.judgement.length > 0 ? t('emptyFiltered') : t('empty'))
           : h(
               'table',
@@ -2111,20 +2371,27 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
-            ),
+            )
+            )
+          : null,
+        tab === 'entries' ? pagination() : null,
 
-        h(
+        tab === 'promotions'
+          ? (        h(
           'div',
           { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
           h('h2', { style: styles.sectionTitle }, t('promotions')),
           stats?.promotions?.total > 0
             ? h('button', { type: 'button', style: { ...styles.button, ...(narrow ? { width: '100%' } : {}) }, onClick: openReview }, t('reviewAccepted'))
             : null,
-        ),
-        reviewOpen ? reviewSection() : null,
-        agentMode ? h('p', { style: styles.note }, t('promotionsHint')) : null,
-        promotions.length === 0
-          ? h('p', { style: styles.note }, t(agentMode ? 'noPromotionsAgent' : 'noPromotions'))
+        )
+            )
+          : null,
+        tab === 'promotions' && reviewOpen ? reviewSection() : null,
+        tab === 'promotions' && agentMode ? h('p', { style: styles.note }, t('promotionsHint')) : null,
+        tab === 'promotions'
+          ? (        promotions.length === 0
+          ? h('p', { style: styles.note }, t(filter.q || filter.state || filter.verdict || filter.due ? 'promotionsEmpty' : agentMode ? 'noPromotionsAgent' : 'noPromotions'))
           : h(
               'table',
               { style: { ...styles.table, ...(narrow ? { tableLayout: 'fixed' } : {}) } },
@@ -2217,16 +2484,40 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
-            ),
+            )
+            )
+          : null,
+        tab === 'promotions' ? pagination() : null,
+
+        tab === 'awaiting' ? awaitingView() : null,
 
         h('p', { style: styles.note }, t('privacy')),
         h('p', { style: styles.note }, t('footer')),
       );
     }
 
-    function meter(label, value) {
-      return h('div', { style: styles.meter }, h('div', { style: styles.meterLabel }, label), h('div', { style: styles.meterValue }, String(value ?? 0)));
+    function meter(label, value, options = {}) {
+      const active = options.active === true;
+      return h(
+        'button',
+        {
+          type: 'button',
+          style: {
+            ...styles.meter,
+            ...(active ? styles.meterActive : null),
+            textAlign: 'left',
+            cursor: 'pointer',
+            color: 'inherit',
+            fontFamily: 'inherit',
+          },
+          'aria-pressed': active,
+          onClick: options.onClick,
+        },
+        h('div', { style: styles.meterLabel }, label),
+        h('div', { style: styles.meterValue }, String(value ?? 0)),
+      );
     }
+
 
     /**
      * The language picker.

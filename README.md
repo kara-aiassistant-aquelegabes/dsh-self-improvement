@@ -88,7 +88,8 @@ still apply.
 ### The panel
 
 A sidebar entry (**Learnings**) with counters, filters, in-place editing, delete,
-approve, reject and review. The approval controls are shown in manual mode; in
+approve, reject and review. The counters are buttons: they switch to the matching
+tab and filter. The list is paginated, and promotions have their own tab. The approval controls are shown in manual mode; in
 agent mode the same page is the record of what the agent wrote. A **Rule health**
 meter counts helped, neutral and hurt verdicts. **Review accepted** opens the
 review of every accepted rule, with a manual list and an agent pass. A
