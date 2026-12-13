@@ -77,7 +77,10 @@ Then stop. The edit happens after they answer, not before.
 1. Re-read the target file. If its hash changed since the proposal, the file moved
    under you: rebuild the proposal instead of forcing the write.
 2. Append the snippet where it belongs: under the section of `AGENTS.md` that
-   covers the area, or under a `## Learned rules` heading at the end.
+   covers the area, or under the `## Learned rules` heading the plugin itself
+   uses. That heading may carry a date, `## Learned rules (applied 2026-12-12)`;
+   it is still the same section, and a second heading with the same name is a
+   defect, not a fresh section.
 3. `learning_update` with `promotionId`, `state: applied`, and a note naming the
    file.
 4. That sets the review date, `reviewAfterDays` (default 30) later.

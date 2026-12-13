@@ -308,6 +308,12 @@ backup or the provenance.
   and the newest 20 are kept beside it.
 - The bullet carries its provenance, `- <rule> (<id>, seen Nx since <date>)`,
   which is what makes an applied rule traceable back to the entry that earned it.
+- The rule goes inside the file's learned-rules section, `## Learned rules` or
+  `## Regras aprendidas`, including a dated heading such as
+  `## Learned rules (applied 2026-12-12)`. A file without that section gets one
+  at the end. Every path uses the same placement: the background sweep, the tool
+  and the judge all insert in the same place, so where a rule lives does not
+  depend on who wrote it.
 - Only `agents-global` is eligible for the sweep. A `skill` promotion is written
   by the tool or the judge in agent mode, and stays for a person in manual mode.
 - `promotion.maxPerRun` (default 5) bounds one sweep, which is the only thing
@@ -677,7 +683,12 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   the scrubber is a net, not a guarantee: the agent is also told not to log
   secrets.
 - The panel route is same-origin only, accepts no file path from the browser, and
-  caps request bodies at 64 KB.
+  caps request bodies at 64 KB. Same-origin is a check on the browser, not
+  authentication: a request with no `Origin` header is accepted, which is what a
+  local process sends. Anything that already runs on this host, the agent
+  included, can reach the route and change a setting such as `promotion.mode`.
+  Treat the route as a control surface for whoever owns the process, not as a
+  boundary between users.
 - The store may contain private context from your sessions. If you copy it
   somewhere, treat it like a log file, not like documentation.
 
