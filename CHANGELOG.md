@@ -4,7 +4,7 @@
 
 - **Plugin settings button.** The panel header has a Settings button, like the
   dsh-flashcards panel. It opens this bundle's page in the Plugins panel through
-  `pluginNavigation.openBundle`.
+  `pluginNavigation.openBundle` and scrolls to the settings section.
 - **Settings section.** The bundle page registers `plugins.bundle.config` keyed by
   `dsh-self-improvement` and shows the live options: language, decision mode,
   recall, review and its automatic adoption, capture, promotion application,

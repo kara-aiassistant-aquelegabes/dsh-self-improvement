@@ -2005,7 +2005,7 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { style: { padding: '4px 0 24px', maxWidth: 760 } },
+        { style: { padding: '4px 0 24px', maxWidth: 760 }, 'data-self-improvement-settings': true },
         h('h2', { style: { ...styles.sectionTitle, margin: '0 0 4px' } }, t('settingsTitle')),
         h('p', { style: { ...styles.note, marginTop: 0 } }, t('settingsIntro')),
         error ? h('div', { style: { ...styles.error, marginBottom: 10 } }, error) : null,
@@ -2073,6 +2073,19 @@ window.__ModuleLoader__.load({
         const navigation = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
         if (navigation && typeof navigation.openBundle === 'function') {
           navigation.openBundle(PACKAGE_NAME);
+          // The bundle page renders its README before the config slot. Land on
+          // the settings section instead of making the person scroll past it.
+          let tries = 0;
+          const find = () => {
+            const element = document.querySelector('[data-self-improvement-settings]');
+            if (element !== null) {
+              element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              return;
+            }
+            tries += 1;
+            if (tries < 20) setTimeout(find, 150);
+          };
+          setTimeout(find, 350);
           return true;
         }
       } catch {
