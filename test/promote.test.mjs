@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { agentsSnippet, buildProposal, hashOf, readTarget, resolveTarget, ruleProblem, skillDocument } from '../lib/promote.js';
+import { agentsSnippet, buildProposal, hashOf, normalizePaths, readTarget, resolveTarget, ruleProblem, scopedDocument, skillDocument } from '../lib/promote.js';
 
 const entry = {
   id: 'LRN-20261204-001',
@@ -24,6 +24,9 @@ test('targets resolve under the home and the project', () => {
   const home = '/home/u/.dsh';
   assert.equal(resolveTarget('agents-global', { dshHome: home, cwd: '/p' }).path, path.join(home, 'AGENTS.md'));
   assert.equal(resolveTarget('agents-project', { dshHome: home, cwd: '/p' }).path, '/p/AGENTS.md');
+  const scoped = resolveTarget('agents-scoped', { dshHome: home, cwd: '/p', pattern: 'verify-exit-code' });
+  assert.equal(scoped.path, path.join(home, 'rules', 'verify-exit-code.md'));
+  assert.equal(scoped.kind, 'scoped');
   const skill = resolveTarget('skill', { dshHome: home, cwd: '/p', pattern: 'verify-exit-code' });
   assert.equal(skill.path, path.join(home, 'skills', 'verify-exit-code', 'SKILL.md'));
   assert.throws(() => resolveTarget('elsewhere', { dshHome: home, cwd: '/p' }), /unknown promotion target/);
@@ -54,6 +57,28 @@ test('the skill document has valid frontmatter', () => {
   assert.match(doc, /Memory: directive/);
   assert.match(doc, /Quote: the runner printed FAILED/);
   assert.match(doc, /Session: session-42/);
+});
+
+test('a scoped document carries its paths and needs them', () => {
+  const doc = scopedDocument(entry, 'Read the exit code before claiming a pass.', 'verify-exit-code', ['**/*.go', 'cmd/**/*.go']);
+  assert.match(doc, /paths: \["\*\*\/\*\.go","cmd\/\*\*\/\*\.go"\]/);
+  assert.match(doc, /Read the exit code/);
+  assert.deepEqual(normalizePaths(' **/*.go, cmd/**/*.go, **/*.go '), ['**/*.go', 'cmd/**/*.go']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scoped-propose-'));
+  assert.throws(
+    () => buildProposal(entry, 'agents-scoped', { dshHome: dir, cwd: '/p', rule: 'Read the exit code before claiming a pass.' }),
+    /at least one path glob/,
+  );
+  const proposal = buildProposal(entry, 'agents-scoped', {
+    dshHome: dir,
+    cwd: '/p',
+    rule: 'Read the exit code before claiming a pass.',
+    paths: ['**/*.go'],
+  });
+  assert.equal(proposal.path, path.join(dir, 'rules', 'verify-exit-code.md'));
+  assert.deepEqual(proposal.paths, ['**/*.go']);
+  assert.match(proposal.snippet, /Wrap errors|Read the exit code/);
+  assert.match(proposal.instructions, /only when the agent reads/);
 });
 
 test('buildProposal reports the target state without writing it', () => {

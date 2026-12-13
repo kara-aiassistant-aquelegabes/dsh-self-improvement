@@ -195,3 +195,29 @@ test('learning_promote refuses a profile fact', async () => {
     /profile fact is context, not a rule/,
   );
 });
+
+test('a scoped promotion needs paths and writes a path-scoped rule file', async () => {
+  const { tools, store, dir } = setup({ mode: 'agent' });
+  await assert.rejects(
+    () => tools.get('learning_promote').execute({ id: 'missing', target: 'agents-scoped' }, {}),
+    /no entry matched/,
+  );
+  const entry = await tools.get('learning_log').execute(base, {});
+  await assert.rejects(
+    () => tools.get('learning_promote').execute({ id: entry.id, target: 'agents-scoped', rule: 'Read the exit code first.' }, {}),
+    /at least one path glob/,
+  );
+  const result = await tools.get('learning_promote').execute(
+    { id: entry.id, target: 'agents-scoped', rule: 'Read the exit code first.', paths: '**/*.go, cmd/**/*.go' },
+    {},
+  );
+  assert.equal(result.target, 'agents-scoped');
+  assert.deepEqual(result.paths, ['**/*.go', 'cmd/**/*.go']);
+  assert.equal(result.applied, true);
+  const file = path.join(dir, 'rules', 'verify-exit-code.md');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /paths: \["\*\*\/\*\.go","cmd\/\*\*\/\*\.go"\]/);
+  assert.match(text, /Read the exit code first/);
+  assert.equal(store.get(result.promotionId).paths, '**/*.go, cmd/**/*.go');
+  assert.equal(store.get(entry.id).status, 'promoted');
+});

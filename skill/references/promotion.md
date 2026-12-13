@@ -36,10 +36,15 @@ too broad: `tests` instead of `verify-exit-code-before-claiming-tests-pass`.
 |---|---|---|
 | `agents-global` | `$DSH_HOME/AGENTS.md` | a rule for every session, on every project |
 | `agents-project` | `<cwd>/AGENTS.md` | a rule for this repository, shared with anyone who works in it |
+| `agents-scoped` | `$DSH_HOME/rules/<pattern>.md` | a rule that only applies to files matching its `paths` globs |
 | `skill` | `$DSH_HOME/skills/<pattern>/SKILL.md` | a procedure too big for one line: steps, examples, exceptions |
 
 `agents-global` is injected into every session, so it costs context forever. A
 rule earns its place there only if it is short and it prevents a real mistake.
+
+`agents-scoped` takes a `paths` list and is injected only after the agent touches
+a matching file. It still has to pass the one-line bar; the file carries the
+frontmatter and the rule.
 
 ## The proposal
 

@@ -267,7 +267,7 @@ validated writer and the same quality bar.
 
 | | `manual` (default) | `agent` |
 |---|---|---|
-| `learning_promote` | returns the proposal, writes nothing, `requiresApproval: true` | writes `agents-global`, `agents-project` or `skill`, settles both records, `requiresApproval: false`; `apply: false` stages |
+| `learning_promote` | returns the proposal, writes nothing, `requiresApproval: true` | writes `agents-global`, `agents-project`, `agents-scoped` or `skill`, settles both records, `requiresApproval: false`; `apply: false` stages |
 | Judge `promote` | creates the proposal and waits | applies the rule and marks the entry `promoted` |
 | Panel | counters, filters, `Needs you` and the Approve, Reject and Mark reviewed buttons | counters, filters and the record of what was applied; no approval buttons |
 | `/summary` and `/promotion` | `awaiting` and `approved` are used by the panel; the route decides | the same routes and fields still exist; the panel simply does not use them |
@@ -399,6 +399,42 @@ merge, because the rule still points at the source entry. Duplicate detection is
 lexical; a paraphrase can be missed, and a suggested group is never merged
 without an explicit action.
 
+## Rules by path
+
+A rule that only matters for one kind of file does not need to sit in every
+session. The `agents-scoped` target writes `$DSH_HOME/rules/<pattern>.md` with a
+`paths` list:
+
+```markdown
+---
+name: go-error-wrapping
+description: "Wrap errors with %w in Go files."
+paths: ["**/*.go", "cmd/**/*.go"]
+---
+
+# Go error wrapping
+
+Wrap errors with `%w` before returning them.
+```
+
+When the agent reads, writes or edits a matching file, the plugin adds the rule
+to that session and the next request carries a **path rules** section. The rule
+does not appear in a session that never touches a matching file, and the same
+rule is shown once per session. A session that reads outside the workspace does
+not activate it.
+
+The `paths` value is required for this target: `learning_promote` refuses a
+scoped promotion without at least one glob. The globs support `*`, `**`, `?` and
+`[...]`; a glob without a slash matches the basename at any depth.
+
+The file is created once, never overwritten by a promotion; the review can keep,
+retire or revise it like a skill. The review moves a retired file aside and keeps
+a backup.
+
+The rule arrives on the step after the file was touched. That is the same
+compromise the market's scoped-rules plugin makes: the event arrives after the
+read, so the rule guides the continuation, not the first call.
+
 ## Review accepted rules
 
 The **Review accepted** button lists every promotion in `approved`, `applied` or
@@ -499,7 +535,7 @@ own panel, and the panel has a **Settings** button that opens the bundle page in
 the Plugins panel. That page registers a `plugins.bundle.config` section, keyed by
 the package name, with the live options: language, decision mode, recall, review
 and automatic adoption, capture, promotion application, auto-resolve, judge
-batch and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
+batch, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
 patch into the profile value and lets the schema validate it. The same settings
 service is what the language and decision selectors use, so there is one source
 of truth.
@@ -547,6 +583,9 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `review.autoApply` | `true` | in agent mode, apply the judge decisions |
 | `review.staleDays` | `90` | days before a source entry counts as stale |
 | `review.notifyDue` | `true` | announce rules whose review date passed |
+| `scoped.enabled` | `true` | inject a path rule after a matching read, write or edit |
+| `scoped.maxRules` | `3` | rules injected at once |
+| `scoped.maxChars` | `1200` | character budget for the path rules section |
 | `consolidate.threshold` | `0.55` | token overlap needed for a duplicate group |
 | `consolidate.maxClusters` | `20` | groups shown in one pass |
 | `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
@@ -606,6 +645,10 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 - Consolidation is lexical. A paraphrase can be missed; a suggested group can be
   wrong. It only lists, and the merge is explicit, with a backup and no delete.
   An entry with a live promotion is never merged.
+- A path rule is matched lexically against the file path. A glob that is too
+  broad can inject the rule where it does not belong; the review and the file
+  make it visible. A rule that needs the file content, not the path, stays a
+  normal rule.
 - In manual mode, approving in the panel marks the promotion `approved`; the
   snippet is applied by the agent on the next session. The panel does not edit
   `AGENTS.md` itself, unless `promotion.autoApply` is on, and then it is the sweep
