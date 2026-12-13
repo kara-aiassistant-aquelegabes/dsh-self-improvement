@@ -85,10 +85,44 @@ it at the start of the next session. In agent mode there is no approval state:
 `applied` is the settled state and `proposed` is a staged write. The manual
 `approved` state remains for manual mode.
 
+**Settings are the profile, not a second store.** The settings page is a view of
+the same profile patch the panel and the plugin already read. It is a
+`plugins.bundle.config` slot keyed by the package name, so the Plugins page can
+place it without the panel owning the form. A partial patch goes to
+`POST /settings`, which merges it into the current value and lets the settings
+schema validate the result; the store files are untouched. The button opens the
+bundle page instead of duplicating a second modal with a second copy of the
+state.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
 configurable, the nudge is capped, and a missed signal costs one lesson.
+
+**Instruction updates are not corrections.** The host delivers a reloaded
+`AGENTS.md` or skill as a `user/message` with `source.kind: "agent-instructions"`.
+Scanning it for phrases is how "não dá para" inside an instruction file became a
+false nudge. The capture now drops that source before classification, and the
+setting that controls it is on by default. A repeated tool failure needs a
+signature and a threshold before it nudges once; one transient failure is not a
+lesson.
+
+**Recall has to be small and boring.** The store is useful only when the agent
+sees it, but a large memory block in every request is a context tax and a cache
+invalidator. Recall is a lexical score over the workspace and the latest message,
+capped at two lessons and 700 characters, with a high floor. It skips a rule that
+already became a file line, another workspace, a closed entry and a privacy
+marker. A miss is cheaper than a wrong rule, so the section renders nothing when
+the bar is not cleared.
+
+**A rule is a hypothesis, not a receipt.** Applying a rule does not prove it
+helps. The review lists every accepted rule and re-runs the current bar, the
+duplicate check, the path check, the review date, the source staleness and the
+verdict history. A person can keep, retire or revise it; the agent path asks the
+current judge prompt for the same decision. The button exists because the plugin
+will keep improving, and a rule accepted by an older version should not be
+grandfathered forever. Retiring or revising writes through the same backup and
+atomic path, and a rule whose file cannot be resolved is left alone.
 
 **No telemetry, no network.** Two rules, both about keeping the loop auditable
 and local.
@@ -139,9 +173,23 @@ wrong.
   manual` for a store that still needs a reader.
 - Closing by time can retire a lesson that would have repeated later. The entry
   keeps its history, and a later sighting brings it back with the count it had.
+- Recall is lexical. A synonym or a paraphrase can miss; the failure mode is a
+  lesson not shown, not a wrong rule injected.
+- The repeated-failure signature is the tool name plus the first line of the
+  error. Two different causes that print the same first line share a count.
+- The review's legacy path inference cannot know an `agents-project` file when the
+  promotion predates the stored `path` and its scope is global. It reports the
+  target as unresolved instead of guessing.
+- The agent review costs one generation per rule. `review.maxPerRun` is the cap,
+  and a model failure leaves the rule untouched.
+- Retiring a rule edits `AGENTS.md` or moves a skill file. The backup is the
+  recovery path; the panel shows the write result but does not diff it inline.
 
 ## What would come next
 
-- A weekly digest tool that surfaces stale entries and promotions due.
+- A consolidation tool that finds near-duplicate entries and conflicting rules,
+  shows the groups and only merges with confirmation and a backup.
+- Memory kinds: directive, lesson, failure and user fact, with precedence.
+- A per-rule compliance audit, in the style of the market's lesson counters.
 - Bucket the store by workspace when the same machine hosts unrelated projects.
 - A "why is this rule here" trace from an `AGENTS.md` line back to its entries.

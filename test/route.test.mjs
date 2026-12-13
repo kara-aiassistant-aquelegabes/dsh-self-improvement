@@ -33,9 +33,19 @@ async function start(options = {}) {
         };
   const handler = createRouteHandler({
     store,
-    config: () => ({ dataDir: dir, promotion: { reviewAfterDays: 30, mode: options.mode ?? 'manual' }, capture: {}, limits: {}, panel: { refreshSeconds: 30 } }),
+    dshHome: options.dshHome ?? dir,
+    config: () => ({
+      dataDir: dir,
+      promotion: { reviewAfterDays: 30, mode: options.mode ?? 'manual', agentsFile: options.agentsFile ?? '' },
+      review: options.review ?? { enabled: true, maxPerRun: 5, includeSkill: true },
+      capture: {},
+      limits: {},
+      panel: { refreshSeconds: 30 },
+    }),
     version: '0.1.0-test',
     setMode,
+    setConfig: options.setConfig,
+    judge: options.judge,
   });
   const server = http.createServer(handler);
   servers.push(server);
@@ -53,6 +63,7 @@ test('GET summary returns counters and configuration', async () => {
   assert.equal(body.stats.total, 1);
   assert.equal(body.config.promotion.reviewAfterDays, 30);
   assert.equal(body.config.promotion.mode, 'manual');
+  assert.equal(body.config.review.enabled, true);
   assert.equal('awaiting' in body, true, 'manual mode still exposes the approval queue');
   assert.equal('approved' in body, true, 'manual mode still exposes approved proposals');
 });
@@ -160,4 +171,150 @@ test('a body that is not JSON is a 400, not a crash', async () => {
   const { base } = await start();
   const res = await fetch(`${base}/entry`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not json' });
   assert.equal(res.status, 400);
+});
+
+
+test('GET review lists an applied rule and POST keep records a verdict', async () => {
+  const { base, store, dir, entry } = await start();
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, `- Read the exit code first. (${entry.id}, seen 2x)\n`);
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    snippet: `- Read the exit code first. (${entry.id}, seen 2x)`,
+  });
+  store.update(record.id, { state: 'applied', path: agents, review: '2026-01-01' });
+  const list = await fetch(`${base}/review`);
+  assert.equal(list.status, 200);
+  const body = await list.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].id, record.id);
+  assert.equal(body.items[0].present, true);
+  assert.ok(body.items[0].due);
+  const kept = await fetch(`${base}/review`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: record.id, decision: 'keep', verdict: 'helped' }),
+  });
+  assert.equal(kept.status, 200);
+  assert.equal((await kept.json()).state, 'verified');
+  assert.equal(store.get(record.id).verdict, 'helped');
+});
+
+test('POST review/agent runs the judge stub and stages in manual mode', async () => {
+  const { base, store, dir, entry } = await start({
+    judge: {
+      reviewRules: async ({ items }) => ({ ok: true, model: 'p/m', results: items.map((item) => ({ id: item.id, ok: true, decision: 'keep', confidence: 0.8, reason: 'still useful' })) }),
+    },
+  });
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, `- Read the exit code first. (${entry.id}, seen 2x)\n`);
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    snippet: `- Read the exit code first. (${entry.id}, seen 2x)`,
+  });
+  store.update(record.id, { state: 'applied', path: agents, review: '2026-01-01' });
+  const res = await fetch(`${base}/review/agent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'manual' }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.auto, false);
+  assert.equal(body.results.length, 1);
+  assert.equal(body.results[0].decision, 'keep');
+  assert.equal(body.results[0].applied, false);
+});
+
+test('POST review/agent applies a revise in agent mode', async () => {
+  const { base, store, dir, entry } = await start({
+    mode: 'agent',
+    judge: {
+      reviewRules: async ({ items }) => ({
+        ok: true,
+        model: 'p/m',
+        results: items.map((item) => ({ id: item.id, ok: true, decision: 'revise', confidence: 0.9, reason: 'shorter', rule: 'Read the exit code before any claim.' })),
+      }),
+    },
+  });
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, `- Read the exit code first. (${entry.id}, seen 2x)\n`);
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    snippet: `- Read the exit code first. (${entry.id}, seen 2x)`,
+  });
+  store.update(record.id, { state: 'applied', path: agents, review: '2026-01-01' });
+  const res = await fetch(`${base}/review/agent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'agent' }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.auto, true);
+  assert.equal(body.results[0].applied, true);
+  assert.match(fs.readFileSync(agents, 'utf8'), /Read the exit code before any claim\./);
+  assert.equal(store.get(record.id).summary, 'Read the exit code before any claim.');
+});
+
+test('POST judge starts a background run and GET exposes the status', async () => {
+  let runs = 0;
+  const judgeStub = {
+    config: () => ({ config: { fast: { enabled: false }, models: [] }, source: 'defaults' }),
+    resolveModels: () => ({ models: [], source: 'none' }),
+    start: async () => {
+      runs += 1;
+      return { ok: true, started: true, running: true, startedAt: 1, max: 5 };
+    },
+    status: () => ({ running: true, startedAt: 1, finishedAt: null, lastResult: null }),
+  };
+  const { base } = await start({ judge: judgeStub });
+  const res = await fetch(`${base}/judge`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ op: 'run' }),
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).started, true);
+  assert.equal(runs, 1);
+  const status = await (await fetch(`${base}/judge`)).json();
+  assert.equal(status.running, true);
+});
+
+
+test('POST settings writes a partial plugin configuration', async () => {
+  const patches = [];
+  const { base } = await start({
+    setConfig: async (patch) => {
+      patches.push(patch);
+    },
+  });
+  const res = await fetch(`${base}/settings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ config: { recall: { enabled: false }, review: { maxPerRun: 3 } } }),
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).ok, true);
+  assert.deepEqual(patches, [{ recall: { enabled: false }, review: { maxPerRun: 3 } }]);
+});
+
+test('POST settings rejects a non-object patch and reports a missing setter', async () => {
+  const { base } = await start({ setConfig: async () => {} });
+  const bad = await fetch(`${base}/settings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ config: [] }),
+  });
+  assert.equal(bad.status, 400);
+  const { base: noSetter } = await start();
+  const missing = await fetch(`${noSetter}/settings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ config: { language: 'pt-BR' } }),
+  });
+  assert.equal(missing.status, 501);
 });
