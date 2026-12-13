@@ -33,9 +33,18 @@ async function start(options = {}) {
         };
   const handler = createRouteHandler({
     store,
-    config: () => ({ dataDir: dir, promotion: { reviewAfterDays: 30, mode: options.mode ?? 'manual' }, capture: {}, limits: {}, panel: { refreshSeconds: 30 } }),
+    dshHome: options.dshHome ?? dir,
+    config: () => ({
+      dataDir: dir,
+      promotion: { reviewAfterDays: 30, mode: options.mode ?? 'manual', agentsFile: options.agentsFile ?? '' },
+      review: options.review ?? { enabled: true, maxPerRun: 5, includeSkill: true },
+      capture: {},
+      limits: {},
+      panel: { refreshSeconds: 30 },
+    }),
     version: '0.1.0-test',
     setMode,
+    judge: options.judge,
   });
   const server = http.createServer(handler);
   servers.push(server);
@@ -53,6 +62,7 @@ test('GET summary returns counters and configuration', async () => {
   assert.equal(body.stats.total, 1);
   assert.equal(body.config.promotion.reviewAfterDays, 30);
   assert.equal(body.config.promotion.mode, 'manual');
+  assert.equal(body.config.review.enabled, true);
   assert.equal('awaiting' in body, true, 'manual mode still exposes the approval queue');
   assert.equal('approved' in body, true, 'manual mode still exposes approved proposals');
 });
@@ -160,4 +170,59 @@ test('a body that is not JSON is a 400, not a crash', async () => {
   const { base } = await start();
   const res = await fetch(`${base}/entry`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not json' });
   assert.equal(res.status, 400);
+});
+
+
+test('GET review lists an applied rule and POST keep records a verdict', async () => {
+  const { base, store, dir, entry } = await start();
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, `- Read the exit code first. (${entry.id}, seen 2x)\n`);
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    snippet: `- Read the exit code first. (${entry.id}, seen 2x)`,
+  });
+  store.update(record.id, { state: 'applied', path: agents, review: '2026-01-01' });
+  const list = await fetch(`${base}/review`);
+  assert.equal(list.status, 200);
+  const body = await list.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].id, record.id);
+  assert.equal(body.items[0].present, true);
+  assert.ok(body.items[0].due);
+  const kept = await fetch(`${base}/review`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: record.id, decision: 'keep', verdict: 'helped' }),
+  });
+  assert.equal(kept.status, 200);
+  assert.equal((await kept.json()).state, 'verified');
+  assert.equal(store.get(record.id).verdict, 'helped');
+});
+
+test('POST review/agent runs the judge stub and stages in manual mode', async () => {
+  const { base, store, dir, entry } = await start({
+    judge: {
+      reviewRules: async ({ items }) => ({ ok: true, model: 'p/m', results: items.map((item) => ({ id: item.id, ok: true, decision: 'keep', confidence: 0.8, reason: 'still useful' })) }),
+    },
+  });
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, `- Read the exit code first. (${entry.id}, seen 2x)\n`);
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    snippet: `- Read the exit code first. (${entry.id}, seen 2x)`,
+  });
+  store.update(record.id, { state: 'applied', path: agents, review: '2026-01-01' });
+  const res = await fetch(`${base}/review/agent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'manual' }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.auto, false);
+  assert.equal(body.results.length, 1);
+  assert.equal(body.results[0].decision, 'keep');
+  assert.equal(body.results[0].applied, false);
 });

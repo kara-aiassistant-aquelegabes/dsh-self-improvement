@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { apply } from '../lib/index.js';
+import { openStore } from '../lib/store.js';
 import { resetLiveConfig } from '../lib/live.js';
 import { Config } from '../lib/config.js';
 
@@ -302,3 +303,73 @@ test('a preset on the skip list never gets the nudge, another preset still does'
   assert.equal(steered.length, 1, 'a session outside the list keeps the nudge');
 });
 
+
+test('an AGENTS.md update is not a correction signal', () => {
+  const { emit } = mount();
+  const steered = [];
+  const agent = { session: { id: 's-instructions' }, steer: (input) => steered.push(input) };
+  emit('session/event', { id: 's-instructions' }, {
+    type: 'user/message',
+    data: {
+      content: [{ type: 'text', text: 'Não dá para compilar código C neste container.' }],
+      source: { kind: 'agent-instructions', form: 'instructions' },
+    },
+  });
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 0, 'an instruction reload must not look like a correction');
+});
+
+test('the same failure must repeat before it nudges, and it nudges once', () => {
+  const { emit } = mount({
+    capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 5, cooldownTurns: 0, repeatThreshold: 2 },
+  });
+  const steered = [];
+  const agent = { session: { id: 's-repeat' }, steer: (input) => steered.push(input) };
+  for (const callId of ['c1', 'c2']) {
+    emit('session/event', { id: 's-repeat' }, { type: 'tool/call', data: { callId, name: 'bash' } });
+    emit('session/event', { id: 's-repeat' }, {
+      type: 'tool/result',
+      data: { message: { callId, isError: true, content: [{ type: 'text', text: 'command not found: pnpm' }] } },
+    });
+  }
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  assert.match(steered[0].content[0].text, /same failure repeated/);
+  assert.match(steered[0].content[0].text, /2x/);
+  emit('session/event', { id: 's-repeat' }, { type: 'tool/call', data: { callId: 'c3', name: 'bash' } });
+  emit('session/event', { id: 's-repeat' }, {
+    type: 'tool/result',
+    data: { message: { callId: 'c3', isError: true, content: [{ type: 'text', text: 'command not found: pnpm' }] } },
+  });
+  emit('agent/turn-stopping', { agent, turn: 2 });
+  assert.equal(steered.length, 1, 'the same signature must not nudge again');
+});
+
+
+test('a rule past its review date produces one review notice per session', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-due-'));
+  const store = openStore({ dir });
+  store.ensure();
+  const entry = store.log({
+    type: 'correction',
+    pattern: 'due-review-test',
+    summary: 'A due review test.',
+    action: 'Read the exit code first.',
+  }).entry;
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    snippet: '- Read the exit code first.',
+  });
+  store.update(record.id, { state: 'applied', review: '2026-01-01' });
+  const fake = fakeContext();
+  resetLiveConfig();
+  apply(fake.ctx, { dataDir: dir, exposeSkill: false });
+  const steered = [];
+  const agent = { session: { id: 's-due' }, steer: (input) => steered.push(input) };
+  fake.emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  assert.match(steered[0].content[0].text, /Review due/);
+  fake.emit('agent/turn-stopping', { agent, turn: 2 });
+  assert.equal(steered.length, 1, 'the notice is once per session');
+});

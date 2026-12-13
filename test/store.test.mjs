@@ -243,3 +243,19 @@ test('a note below the trailer marker survives append, update and remove', () =>
   assert.match(text, /prune this list monthly/);
   assert.doesNotMatch(text, /Another lesson/);
 });
+
+test('stats counts review verdicts and due dates', () => {
+  const dir = tempDir();
+  const store = openStore({ dir });
+  store.ensure();
+  const { entry } = store.log(base);
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code before claiming a pass.',
+    snippet: '- Read the exit code before claiming a pass.',
+  });
+  store.update(record.id, { state: 'applied', verdict: 'helped', review: '2026-01-01' });
+  const stats = store.stats();
+  assert.deepEqual(stats.promotions.byVerdict, { helped: 1, neutral: 0, hurt: 0 });
+  assert.equal(stats.promotions.due, 1);
+});
