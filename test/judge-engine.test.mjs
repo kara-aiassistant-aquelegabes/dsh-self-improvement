@@ -60,6 +60,7 @@ function setup(options = {}) {
   const judge = createJudge({
     store,
     configOf: () => ({
+      promotion: options.mode ? { mode: options.mode } : {},
       judge: {
         enabled: options.enabled !== false,
         maxEntriesPerRun: 5,
@@ -133,6 +134,22 @@ test('a promote escalates, and the text judge writes the proposal', async () => 
   assert.equal(promotions.length, 1);
   assert.equal(promotions[0].state, 'proposed');
   assert.match(promotions[0].summary, /Read the exit code/);
+});
+
+test('agent mode applies a promote and settles the records', async () => {
+  const { store, judge, entry, dir } = setup({
+    mode: 'agent',
+    fastAnswers: screen({ promotion: 'agora', confidence: 0.9 }),
+    defaultModel: { provider: 'p', model: 'm' },
+    llmText: PROMOTE_JSON,
+  });
+  const result = await judge.judge();
+  assert.equal(result.judged[0].promotionState, 'applied');
+  const row = store.get(entry.id);
+  assert.equal(row.status, 'promoted');
+  const promotions = store.search({ type: 'promotion' }).entries;
+  assert.equal(promotions[0].state, 'applied');
+  assert.match(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), /Read the exit code/);
 });
 
 test('a fast failure falls through to the text judge', async () => {

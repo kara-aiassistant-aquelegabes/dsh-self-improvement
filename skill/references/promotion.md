@@ -2,7 +2,8 @@
 
 A promotion moves a lesson out of the store and into the place the agent reads
 before it acts. It is the only step in this loop that changes behaviour, which is
-why it needs a person.
+why in manual mode it needs a person, and in agent mode it goes through the same
+validated writer with the quality bar, the backup and the provenance.
 
 ## The threshold
 
@@ -33,13 +34,13 @@ rule earns its place there only if it is short and it prevents a real mistake.
 
 ## The proposal
 
-`learning_promote` returns:
+In manual mode, `learning_promote` returns:
 
 - `path`: the exact file.
 - `snippet`: the exact text to write.
 - `currentHash`: what the target held when the proposal was built.
 - `alreadyPresent`: whether the rule is already there, so you do not add it twice.
-- `requiresApproval`: always true.
+- `requiresApproval`: true.
 
 Show the user this, in one block:
 
@@ -60,6 +61,33 @@ Then stop. The edit happens after they answer, not before.
 3. `learning_update` with `promotionId`, `state: applied`, and a note naming the
    file.
 4. That sets the review date, `reviewAfterDays` (default 30) later.
+
+## Agent mode
+
+With `promotion.mode: agent`, the same `learning_promote` call writes the rule
+and settles both records; there is no round trip to a person. The judge applies
+the `promote` verdict it produces, and the panel hides the approval controls. The
+manual code, the `/promotion` route and the approval state remain available; the
+deployment is simply in the other mode.
+
+What the tool returns in agent mode:
+
+- `applied`: whether the file changed.
+- `created`: the same fact, so a caller can tell a new rule from one already in
+  the file.
+- `state`: `applied`, or `proposed` when `apply: false` staged it.
+- `review`: the review date.
+- `requiresApproval`: false.
+- `ok` and `problem`: `ok: false` means the rule could not be written; the
+  promotion is still staged so the agent can retry or choose another target.
+
+`apply: false` stages without writing, for a rule the agent wants to revisit. A
+skill is written by this path and by the judge, never overwritten; an existing
+skill with a different rule is refused.
+
+In manual mode, `learning_promote` returns `requiresApproval: true` and the
+sequence in "The proposal" above applies. The two modes are chosen by the
+deployment, not by the agent; the panel selector writes the setting.
 
 ## Review
 
@@ -95,8 +123,9 @@ Good: `Fetch the OpenAPI document and diff it against the client types before st
 - The rule is a duplicate of something already in `AGENTS.md`.
 - The same lesson is better served by a script or a test than by prose.
 
-Refusal is a normal outcome. Record it with `state: rejected` and the reason, and
-do not reopen it without new evidence.
+In agent mode the agent makes that judgement itself. Refusal is a normal outcome
+in both modes. Record it with `state: rejected` and the reason, and do not reopen
+it without new evidence.
 
 ## When the pass applies a rule instead of a person
 
