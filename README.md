@@ -2,7 +2,7 @@
 
 A self-improvement loop for an agent running on the DeepSeek Harness: the agent
 writes down what a session taught it, the store notices when a lesson repeats,
-and a repeating lesson becomes a rule only after a person approves it.
+and the agent turns a repeating lesson into a rule through a validated writer.
 
 Two artifacts in one package:
 
@@ -32,11 +32,15 @@ agents, cut to what a local harness can actually verify:
 2. **Reflection**: what is the rule that prevents it.
 3. **Verification**: does the pattern repeat, across more than one day, inside a
    window.
-4. **Activation**: a person approves the rule before it enters the context.
+4. **Activation**: the agent writes the rule through the promotion tool, which
+   validates it, backs the file up and keeps the provenance.
 
 Steps 1 and 2 are the agent's job. Step 3 is arithmetic in the plugin. Step 4 is
-deliberately human, because the failure mode of automatic activation is a
-`AGENTS.md` full of plausible-sounding rules nobody checked.
+the agent's call too: the model that accumulated the evidence decides, and
+`lib/rules.js` is the gate that replaces a human reader. The failure mode of
+automatic activation, an `AGENTS.md` full of plausible rules nobody checked, is
+what the bar, the deduplication, the backup and the provenance suffix exist for.
+A deployment that wants the old staged flow sets `promotion.autoApply: false`.
 
 ## Install
 
@@ -83,10 +87,11 @@ still apply.
 
 ### The panel
 
-A sidebar entry (**Learnings**) with counters, filters, in-place editing, delete,
-approve, reject and review. It reads the store files on every refresh, so a hand
-edit shows up there too, and every write goes through the store, which keeps a
-backup of the previous file.
+A sidebar entry (**Learnings**) with counters, filters, in-place editing and
+delete. It reads the store files on every refresh, so a hand edit shows up there
+too, and every write goes through the store, which keeps a backup of the previous
+file. Promotions are read-only there: the agent decides and applies them, and the
+panel is the record.
 
 ### The tools
 
@@ -95,8 +100,8 @@ backup of the previous file.
 | `learning_log` | something was learned: a correction, a failure, a missing capability, a discovered convention |
 | `learning_search` | before working in an area with past lessons, or when the user asks what was learned |
 | `learning_update` | an entry needs fixing or resolving, or a promotion changes state |
-| `learning_promote` | a pattern crossed the threshold, or the user asks to make something a rule |
-| `learning_judge` | the user asks whether the pending entries are worth keeping |
+| `learning_promote` | a pattern crossed the threshold, or the user asks to make something a rule; it writes it |
+| `learning_judge` | the user asks whether the pending entries are worth keeping; a verdict it cannot settle comes back to you |
 
 ### The judge
 
@@ -142,26 +147,29 @@ verdict is then a majority, with a tie broken by mean confidence.
 It answers with one JSON object: verdict, confidence, reason, and, when it
 promotes, the rule and its target.
 
-**What it applies.** `deny` becomes `wont-fix`, `keep` and `promote` become
-`approved`, and `promote` also creates a promotion proposal. It never writes
-`AGENTS.md`: applying the rule is still a click, a diff and a person. Verdicts
-below `minConfidenceToApply` are recorded without changing the status, which is
-how a shaky deny stays visible instead of quietly deleting a lesson. A `promote`
-whose rule fails the bar in `lib/rules.js` produces no proposal, so that case is
-handed back to the chat instead of reading as settled.
+**What it applies.** `deny` becomes `wont-fix`, `keep` becomes `approved`, and
+`promote` becomes `promoted`, with the rule written and the promotion recorded.
+When automatic application is off, `promote` stays `approved` and the promotion
+stays `proposed` for the agent to settle. The rule goes through the same validated
+writer the tool uses, so the bar in `lib/rules.js`, the deduplication, the backup
+and the provenance are identical. Verdicts below `minConfidenceToApply` are
+recorded without changing the status, which is how a shaky deny stays visible
+instead of quietly deleting a lesson. A `promote` whose rule fails the bar
+produces no rule, so that case is handed back to the agent instead of reading as
+settled.
 
 **When it runs.** Every new entry is judged automatically. `learning_log` queues
 it and returns; the verdict lands a moment later, one entry at a time, with a
 ceiling of `auto.maxPerHour` (default 20) and it steps aside while someone judges
-by hand. The point is the panel: what the judge settled stops showing up, so
-`Needs you` counts only what actually wants a decision, plus the promotions
-waiting for approval. Turn automatic judgment off in the panel to go back to the
-button.
+manually. The point is the panel: what the judge settled stops showing up, so the
+pending count is only what the agent still owes. Turn automatic judgment off in
+the panel to go back to the button.
 
-**What comes back to the chat.** When a verdict needs a person, the plugin says so
-in the session that produced the entry, at the end of that turn: one line with the
-id and the decision that is missing. It covers `needs-evidence`, a verdict below
-the threshold, a promotion awaiting approval, and a judgment that could not run.
+**What comes back to the chat.** When a verdict leaves work for the agent, the
+plugin says so in the session that produced the entry, at the end of that turn:
+one line with the id and what is open. It covers `needs-evidence`, a verdict
+below the threshold, a promotion staged because automatic application is off, and
+a rule that was refused. The agent settles it; the user is not asked.
 
 **The prompt** is built in and editable in the panel. It tells the model what a
 lesson worth keeping looks like, the evidence bar, the four verdicts, how to
@@ -172,8 +180,8 @@ default for everyone who never edited it.
 **Privacy.** Judging sends entry text to a model, and the store can contain names,
 values, symptoms or a quoted conversation. `judge.privacy.markers` lists text that
 never leaves the machine: an entry matching one is skipped, shows as skipped in
-the panel, and waits for a human. The default list is empty because the
-repository is public; fill it in your own deployment.
+the panel, and stays for the agent to decide from the store. The default list is
+empty because the repository is public; fill it in your own deployment.
 
 Costs, in one line: one fast call per entry, and one generation per entry only
 when the case is close or worth promoting. The panel shows the estimate before
@@ -243,21 +251,20 @@ version. A project copy of the same name still wins.
 
 ## Automatic application and closing
 
-Both switches are off, and the plugin behaves exactly as the rest of this README
-describes until someone turns one on. They exist because a store that nominates a
-promotion and then waits forever slowly turns a short list of real decisions into
-noise, and because an entry that never repeats sits in `pending` for good.
+Both switches are on by default. The agent owns the decision, so the plugin writes
+the rule the agent or the judge validated: `AGENTS.md` gains rules without a
+session asking first. The switches exist to opt out.
 
-**`promotion.autoApply`** (default `false`) writes a promotion to the global
-`AGENTS.md` during a sweep. Turning it on is a deliberate trade: you give up
-reading the diff. What you do not give up is the bar, the deduplication, the
-backup or the provenance.
+**`promotion.autoApply`** (default `true`) writes a promotion to the global
+`AGENTS.md` during a sweep. The trade is that nobody reads the diff before it
+lands; what replaces that reader is code. The same writer applies the rule when
+the agent calls `learning_promote`, so both paths agree on what a rule is.
 
 - The bar is code, in `lib/rules.js`: a rule that is empty, over 320 characters,
   more than two lines, or that hedges (`consider`, `try to`) is refused, and the
   promotion is closed as `rejected` with the reason instead of staying pending.
-  The same module builds the proposal a person approves, so both paths agree on
-  what a rule is.
+  The tool that applies a rule uses the same module, so both paths agree on what
+  a rule is.
 - A rule already in the file is recorded as `applied` without a second write.
   Matching ignores the provenance suffix, so a hand-written duplicate counts.
 - The file is replaced through a temp file and a rename, because every session
@@ -265,15 +272,19 @@ backup or the provenance.
   and the newest 20 are kept beside it.
 - The bullet carries its provenance, `- <rule> (<id>, seen Nx since <date>)`,
   which is what makes an applied rule traceable back to the entry that earned it.
-- Only `agents-global` is eligible. A `skill` promotion means a second file this
-  module cannot validate, so it keeps the manual flow.
+- Only `agents-global` is eligible for the unattended sweep. A `skill` is applied
+  by `learning_promote`, or by the judge that proposed it, and neither overwrites
+  an existing skill.
 - `promotion.maxPerRun` (default 5) bounds one sweep, which is the only thing
   bounding the file's growth.
 - `promotion.agentsFile` names the file; empty means `$DSH_HOME/AGENTS.md`. One
-  resolver answers for both the sweep and the proposal, so the two cannot name
+  resolver answers for both the sweep and the tool, so the two cannot name
   different files.
+- With `promotion.autoApply: false`, the sweep and the judge write nothing. A
+  promotion stays `proposed` and the agent applies it with `learning_promote`, or
+  closes it with the reason.
 
-**`autoResolve`** (default off) closes a pending entry that aged without
+**`autoResolve`** (default on) closes a pending entry that aged without
 repeating: a single sighting past `autoResolve.afterDays` (default 7), or a repeat
 that never crossed the day threshold and sat out the whole
 `promotion.windowDays` window. It is a statement about elapsed time, not a verdict
@@ -287,8 +298,10 @@ when a sighting crosses the threshold. A failure is logged as a warning and
 never keeps the plugin from loading.
 
 **The limit worth stating.** Nothing bounds how much `AGENTS.md` grows except
-`maxPerRun` and the fact that a duplicate is never written. The switch is worth
-turning on for a store that is already curated, not to replace curation.
+`maxPerRun` and the fact that a duplicate is never written. The bar, the
+provenance and the backup are what replaced the reader. Set
+`promotion.autoApply: false` when a store still needs a session to look at each
+rule before it lands.
 
 ## The loop in practice
 
@@ -296,10 +309,8 @@ turning on for a store that is already curated, not to replace curation.
 user corrects you
   → learning_log({type: "correction", pattern: "verify-exit-code-before-claiming-tests-pass", ...})
   → same pattern next week: count 2, same entry, no duplicate
-  → third sighting on a second day: the store creates a PMO- proposal
-  → learning_promote → a snippet, a path, a hash
-  → you show it, the user approves
-  → you write the snippet into AGENTS.md, then mark the promotion applied
+  → third sighting on a second day: the store creates a PMO- record
+  → learning_promote → validated, written to the target, both records settled
   → 30 days later it is due for review: helped, neutral or hurt
 ```
 
@@ -380,10 +391,10 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `promotion.minTasks` | `2` | distinct days needed |
 | `promotion.windowDays` | `30` | window the sightings must fall inside |
 | `promotion.reviewAfterDays` | `30` | when an applied rule is due for review |
-| `promotion.autoApply` | `false` | write a promotion to `AGENTS.md` without a person approving it |
-| `promotion.maxPerRun` | `5` | promotions applied automatically in one sweep |
+| `promotion.autoApply` | `true` | apply a promotion to its target without asking a person; off stages it |
+| `promotion.maxPerRun` | `5` | promotions the maintenance pass applies in one sweep |
 | `promotion.agentsFile` | *(empty)* | file the `agents-global` target writes; empty means `$DSH_HOME/AGENTS.md` |
-| `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
+| `autoResolve.enabled` | `true` | close pending entries that aged without repeating |
 | `autoResolve.afterDays` | `7` | days without a repeat before a single sighting is closed |
 | `judge.enabled` | `true` | master switch for the judge |
 | `judge.maxEntriesPerRun` | `5` | entries judged in one run |
@@ -425,10 +436,9 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   sightings in one afternoon count as one day.
 - Two harness instances writing the same store at once can lose one write; the
   write is atomic per file, the read-modify-write is not locked across processes.
-- Approving in the panel marks the promotion `approved`; the snippet is applied by
-  the agent on the next session. The panel does not edit `AGENTS.md` itself,
-  unless `promotion.autoApply` is on, and then it is the sweep that writes, not
-  the panel.
+- The promotion is the agent's call. The panel shows the record and lets you fix
+  an entry or a status by hand; it has no approve button and does not write
+  `AGENTS.md`. The maintenance pass writes it when `promotion.autoApply` is on.
 - The bundled skill is a suggestion, not a cage: a project-level skill with the
   same name takes precedence.
 - The judge is a model, not an oracle. Its reason is stored with the verdict, the

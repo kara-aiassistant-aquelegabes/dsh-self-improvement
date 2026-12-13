@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.5.0 — 2026-12-12
+
+The decision is the agent's now. This removes the human approval gate instead of
+leaving it off by default: the tools, the judge, the panel, the skill and the
+design notes change together.
+
+- `learning_promote` applies the rule in the same call. It builds the snippet,
+  writes `agents-global`, `agents-project` or `skill`, backs the file up,
+  deduplicates and records the promotion as `applied` and the entry as
+  `promoted`. The output no longer carries `requiresApproval`, and the new
+  `apply: false` stages without writing.
+- A skill target is written by `learning_promote`, and by the judge for the
+  promotion it proposed. The plugin never overwrites an existing skill: an
+  existing file with another rule is refused and the promotion stays staged.
+- `promotion.autoApply` defaults to `true`, and `autoResolve.enabled` defaults to
+  `true`. An explicit `false` keeps the old staged flow. The unattended sweep
+  still writes only `agents-global`.
+- The judge applies its own `promote` verdict through the same writer. A verdict
+  it cannot settle (below the threshold, a refused rule, application off) comes
+  back to the agent in one line, never to the user.
+- The panel loses the `Needs you` meter, the approved banner and the
+  approve/reject/verify buttons. `GET /summary` drops `awaiting` and `approved`,
+  and `POST /promotion` is gone, because nothing in the browser decides a
+  promotion anymore.
+- Documentation and the bundled skill match the new flow: "Promotion is your
+  decision", `skill/references/promotion.md` describes the applied result instead
+  of a proposal to show the user, and `docs/design.md` records the reversal and
+  the trade it makes.
+- A rule that lands in `AGENTS.md` is inserted under the file's learned-rules
+  heading (`## Regras aprendidas` or `## Learned rules`) instead of the very end
+  of the file, so it does not end up under whatever section happens to be last. A
+  file without that heading gets one created.
+- A skill description is the rule itself, without an English "Use when" prefix
+  that reads wrong in a Portuguese rule, and double quotes in the rule are
+  escaped so the frontmatter stays valid.
+- A truncated slug no longer ends in a hyphen, which produced skill directory
+  names like `verify-dsh-client-plugin-change-in-live-`.
+- Tests: 163, including the shared writer for a skill, the learned-rules
+  insertion, the default-on paths and the staged path when a switch is off.
+
 ## 0.4.1 — 2026-12-12
 
 - New `capture.skipPresets`: agent presets whose sessions never get the capture

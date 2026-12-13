@@ -126,5 +126,6 @@ test('removeBlock collapses only the seam', () => {
 test('slug normalizes and caps', () => {
   assert.equal(slug('  Verify EXIT code  '), 'verify-exit-code');
   assert.equal(slug('a'.repeat(80)).length, 64);
+  assert.equal(slug('verify-dsh-client-plugin-change-in-live-gui', 40), 'verify-dsh-client-plugin-change-in-live');
   assert.equal(normalizeFieldName('See  Also'), 'see-also');
 });

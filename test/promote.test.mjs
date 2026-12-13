@@ -42,7 +42,7 @@ test('the agents snippet is one line with its evidence', () => {
 
 test('the skill document has valid frontmatter', () => {
   const doc = skillDocument(entry, 'Read the exit code before claiming a pass.', 'verify-exit-code');
-  assert.match(doc, /^---\nname: verify-exit-code\ndescription: "Use when read the exit code/);
+  assert.match(doc, /^---\nname: verify-exit-code\ndescription: "Read the exit code/);
   assert.match(doc, /## Evidence/);
 });
 
