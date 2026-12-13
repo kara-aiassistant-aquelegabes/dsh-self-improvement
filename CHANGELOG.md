@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.5.0 — 2026-12-13
+
+Adds an opt-in agent decision mode and leaves the manual flow untouched.
+
+- New `promotion.mode` (`manual` by default, `agent` opt-in). The panel gained a
+  **Decision** selector and `POST /self-improvement/mode`; the choice is written
+  through the settings service and survives a reload.
+- In agent mode `learning_promote` writes the rule for `agents-global`,
+  `agents-project` or `skill`, backs the target up, deduplicates, and records the
+  promotion as `applied` and the entry as `promoted`. `apply: false` stages. The
+  judge applies its own `promote` verdict; a rule it cannot write comes back to the
+  agent.
+- In manual mode every existing path stays: the tool returns
+  `requiresApproval: true`, the judge waits, the panel shows `Needs you`, the
+  approve/reject/verify buttons and `POST /promotion`, and `/summary` still
+  returns `awaiting` and `approved`. No option, route, string or button was
+  removed.
+- `autoApply` and `autoResolve` keep their meanings and defaults; they are the
+  background pass, separate from the mode.
+- Rules written by the agent go under the learned-rules heading instead of the
+  end of the file. Supporting fixes: one shared writer for the tool, the judge and
+  the sweep; a skill that is never overwritten; a slug that does not end in a
+  hyphen; and a skill description that no longer gets an English "Use when" prefix
+  in a Portuguese rule.
+- Tests: 167, including the agent tool, the agent judge, the manual defaults, the
+  mode setter, the mode route, the shared skill writer and the heading insertion.
+
 ## 0.4.1 — 2026-12-12
 
 - New `capture.skipPresets`: agent presets whose sessions never get the capture

@@ -27,6 +27,11 @@ window.__ModuleLoader__.load({
       panel: 'Learnings',
       title: 'Self-improvement',
       subtitle: 'What the agent learned, what is waiting for approval, and what to fix by hand.',
+      agentSubtitle: 'What the agent learned and the rules it promoted. You read; the agent decides and writes.',
+      mode: 'Decision',
+      modeAgent: 'Agent',
+      modeManual: 'Manual',
+      modeSaved: 'applied',
       refresh: 'Refresh',
       store: 'Store',
       entries: 'Entries',
@@ -73,6 +78,8 @@ window.__ModuleLoader__.load({
       target: 'Target',
       state: 'State',
       noPromotions: 'No promotion proposal. A pattern becomes one after it is seen often enough.',
+      noPromotionsAgent: 'No promotion yet. A pattern becomes a rule once it was seen enough times, and the agent writes it.',
+      promotionsHint: 'The agent decides and writes these rules. This section is the record of what it applied; there is no approval step.',
       errorTitle: 'Could not read the store',
       retry: 'Try again',
       unreachable: 'The host did not answer.',
@@ -130,12 +137,18 @@ window.__ModuleLoader__.load({
       escalateBelow: 'Escalate below',
       applyAbove: 'Apply above',
       approvedStatus: 'approved',
+      acceptedStatus: 'Accepted by the judge',
     };
 
     const ptBR = {
       panel: 'Aprendizados',
       title: 'Auto-aprendizado',
       subtitle: 'O que o agente aprendeu, o que espera aprovação e o que corrigir à mão.',
+      agentSubtitle: 'O que o agente aprendeu e as regras que ele promoveu. Você lê; o agente decide e escreve.',
+      mode: 'Decisão',
+      modeAgent: 'Agente',
+      modeManual: 'Manual',
+      modeSaved: 'aplicado',
       refresh: 'Atualizar',
       store: 'Store',
       entries: 'Entradas',
@@ -182,6 +195,8 @@ window.__ModuleLoader__.load({
       target: 'Destino',
       state: 'Estado',
       noPromotions: 'Nenhuma proposta de promoção. Um padrão vira proposta depois de ser visto vezes suficientes.',
+      noPromotionsAgent: 'Nenhuma promoção ainda. Um padrão vira regra depois de ser visto vezes suficientes, e o agente a escreve.',
+      promotionsHint: 'O agente decide e escreve estas regras. Esta seção é o registro do que ele aplicou; não há etapa de aprovação.',
       errorTitle: 'Não foi possível ler o store',
       retry: 'Tentar de novo',
       unreachable: 'O host não respondeu.',
@@ -239,6 +254,7 @@ window.__ModuleLoader__.load({
       escalateBelow: 'Escalar abaixo de',
       applyAbove: 'Aplicar acima de',
       approvedStatus: 'aprovado',
+      acceptedStatus: 'Aceitas pelo juiz',
     };
 
     const TYPE_LABEL = {
@@ -401,6 +417,7 @@ window.__ModuleLoader__.load({
       const [saved, setSaved] = React.useState(undefined);
       const [language, setLanguage] = React.useState(undefined);
       const [languageSaved, setLanguageSaved] = React.useState(undefined);
+      const [modeSaved, setModeSaved] = React.useState(undefined);
       const [judge, setJudge] = React.useState(undefined);
       const [judgeForm, setJudgeForm] = React.useState(undefined);
       const [judgeOpen, setJudgeOpen] = React.useState(false);
@@ -475,6 +492,18 @@ window.__ModuleLoader__.load({
           const payload = await send('/language', { language: next });
           setLanguage(payload.language);
           setLanguageSaved(payload.language);
+          await load();
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function applyMode(next) {
+        setError(undefined);
+        setModeSaved(undefined);
+        try {
+          const payload = await send('/mode', { mode: next });
+          setModeSaved(payload.mode);
           await load();
         } catch (failure) {
           setError(String(failure?.message ?? failure));
@@ -613,6 +642,24 @@ window.__ModuleLoader__.load({
       const promotions = rows.filter((row) => row.type === 'promotion');
       const entries = rows.filter((row) => row.type !== 'promotion');
       const approved = Array.isArray(summary?.approved) ? summary.approved : [];
+      const currentMode = summary?.config?.promotion?.mode === 'agent' ? 'agent' : 'manual';
+      const agentMode = currentMode === 'agent';
+      const meterCards = agentMode
+        ? [
+            meter(t('entries'), stats?.total),
+            meter(t('acceptedStatus'), stats?.byStatus?.approved ?? 0),
+            meter(t('pending'), stats?.byStatus?.pending ?? 0),
+            meter(t('promotions'), stats?.promotions?.total ?? 0),
+            meter(t('dueReview'), stats?.promotions?.due ?? 0),
+          ]
+        : [
+            meter(t('awaiting'), summary?.awaiting ?? 0),
+            meter(t('entries'), stats?.total),
+            meter(t('approvedStatus'), stats?.byStatus?.approved ?? 0),
+            meter(t('pending'), stats?.byStatus?.pending ?? 0),
+            meter(t('promotions'), stats?.promotions?.total ?? 0),
+            meter(t('dueReview'), stats?.promotions?.due ?? 0),
+          ];
       const pendingCount = stats?.byStatus?.pending ?? 0;
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
       const usingDefault = judge?.resolved?.source === 'default';
@@ -911,7 +958,7 @@ window.__ModuleLoader__.load({
             'div',
             null,
             h('h1', { style: styles.title }, t('title')),
-            h('p', { style: styles.sub }, t('subtitle')),
+            h('p', { style: styles.sub }, t(agentMode ? 'agentSubtitle' : 'subtitle')),
             stats === undefined
               ? null
               : h('p', { style: { ...styles.sub, ...styles.mono } }, `${t('store')}: ${stats.dir}`),
@@ -920,6 +967,7 @@ window.__ModuleLoader__.load({
             'div',
             { style: { display: 'flex', gap: 8, alignItems: 'center' } },
             loading ? h('span', { style: styles.pill }, t('indexing')) : null,
+            modeControl(t, currentMode, applyMode, modeSaved),
             languageControl(t, summary, language, applyLanguage, languageSaved),
             h('button', { type: 'button', style: styles.button, onClick: load }, t('refresh')),
           ),
@@ -941,18 +989,9 @@ window.__ModuleLoader__.load({
 
         stats === undefined
           ? null
-          : h(
-              'div',
-              { style: styles.meters },
-              meter(t('awaiting'), summary.awaiting ?? 0),
-              meter(t('entries'), stats.total),
-              meter(t('approvedStatus'), stats.byStatus?.approved ?? 0),
-              meter(t('pending'), stats.byStatus?.pending ?? 0),
-              meter(t('promotions'), stats.promotions?.total ?? 0),
-              meter(t('dueReview'), stats.promotions?.due ?? 0),
-            ),
+          : h('div', { style: styles.meters }, ...meterCards),
 
-        approved.length === 0
+        agentMode || approved.length === 0
           ? null
           : h(
               'div',
@@ -1129,8 +1168,9 @@ window.__ModuleLoader__.load({
             ),
 
         h('h2', { style: styles.sectionTitle }, t('promotions')),
+        agentMode ? h('p', { style: styles.note }, t('promotionsHint')) : null,
         promotions.length === 0
-          ? h('p', { style: styles.note }, t('noPromotions'))
+          ? h('p', { style: styles.note }, t(agentMode ? 'noPromotionsAgent' : 'noPromotions'))
           : h(
               'table',
               { style: styles.table },
@@ -1167,19 +1207,21 @@ window.__ModuleLoader__.load({
                       'td',
                       { style: styles.td },
                       row.verdict ? h('span', { style: styles.pill }, row.verdict) : null,
-                      h(
-                        'div',
-                        { style: styles.actions },
-                        row.state === 'pending' || row.state === 'proposed'
-                          ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
-                          : null,
-                        row.state === 'pending' || row.state === 'proposed'
-                          ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'reject') }, t('reject'))
-                          : null,
-                        row.state === 'applied'
-                          ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
-                          : null,
-                      ),
+                      agentMode
+                        ? null
+                        : h(
+                            'div',
+                            { style: styles.actions },
+                            row.state === 'pending' || row.state === 'proposed'
+                              ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
+                              : null,
+                            row.state === 'pending' || row.state === 'proposed'
+                              ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'reject') }, t('reject'))
+                              : null,
+                            row.state === 'applied'
+                              ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
+                              : null,
+                          ),
                     ),
                   ),
                 ),
@@ -1219,6 +1261,27 @@ window.__ModuleLoader__.load({
         h('span', null, t('language')),
         select({ ...styles.input, minWidth: 96, width: 108 }, options.map((code) => [code, code]), value, onChange),
         saved !== undefined && saved === value ? h('span', { style: styles.pill }, t('languageSaved')) : null,
+      );
+    }
+
+    /**
+     * The decision mode picker.
+     *
+     * manual keeps the proposal and the approval buttons; agent lets the tool
+     * and the judge write the rule. It writes through the plugin route, so the
+     * choice lands in the profile patch like the language picker.
+     *
+     * @param {function} t @param {string} current @param {function} onChange
+     * @param {string|undefined} saved
+     */
+    function modeControl(t, current, onChange, saved) {
+      const value = current === 'agent' ? 'agent' : 'manual';
+      return h(
+        'label',
+        { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' } },
+        h('span', null, t('mode')),
+        select({ ...styles.input, minWidth: 96, width: 108 }, [['agent', t('modeAgent')], ['manual', t('modeManual')]], value, onChange),
+        saved !== undefined ? h('span', { style: styles.pill }, t('modeSaved')) : null,
       );
     }
 
