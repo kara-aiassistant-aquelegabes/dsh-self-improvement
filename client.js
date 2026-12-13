@@ -152,6 +152,22 @@ window.__ModuleLoader__.load({
       settingsAutoResolve: 'Close aged pending entries',
       settingsJudgeEnabled: 'Judge new entries',
       settingsJudgeBatch: 'Entries per judge run',
+      settingsConsolidate: 'Consolidation',
+      settingsThreshold: 'Similarity threshold',
+      settingsClusters: 'Groups per pass',
+      consolidateButton: 'Consolidate',
+      consolidateTitle: 'Similar entries',
+      consolidateIntro: 'Groups of active entries that say nearly the same thing. Merging keeps the selected entry and marks the others resolved, with a backup.',
+      consolidateEmpty: 'No similar active entries. Nothing to merge.',
+      consolidateKeep: 'Keep',
+      consolidateMerge: 'Merge',
+      consolidateClose: 'Close',
+      consolidateDone: 'Merged.',
+      consolidateFailed: 'Could not merge. Try again.',
+      consolidateConflict: 'Possible conflict',
+      consolidateEntries: '{count} entries',
+      consolidateSimilarity: 'similarity',
+      confirmConsolidate: 'Merge these entries into the selected one? The others are marked resolved and a backup is kept.',
       settingsStore: 'Store',
       settingsVersion: 'Version',
       settingsProfile: 'The data directory and agents file are edited in the profile patch.',
@@ -343,6 +359,22 @@ window.__ModuleLoader__.load({
       settingsAutoResolve: 'Fechar entradas antigas pendentes',
       settingsJudgeEnabled: 'Julgar entradas novas',
       settingsJudgeBatch: 'Entradas por rodada do juiz',
+      settingsConsolidate: 'Consolidação',
+      settingsThreshold: 'Limiar de similaridade',
+      settingsClusters: 'Grupos por rodada',
+      consolidateButton: 'Consolidar',
+      consolidateTitle: 'Entradas parecidas',
+      consolidateIntro: 'Grupos de entradas ativas que dizem quase a mesma coisa. Fundir mantém a selecionada e marca as outras como resolvidas, com backup.',
+      consolidateEmpty: 'Nenhuma entrada ativa parecida. Nada para fundir.',
+      consolidateKeep: 'Manter',
+      consolidateMerge: 'Fundir',
+      consolidateClose: 'Fechar',
+      consolidateDone: 'Fundido.',
+      consolidateFailed: 'Não foi possível fundir. Tente de novo.',
+      consolidateConflict: 'Possível conflito',
+      consolidateEntries: '{count} entradas',
+      consolidateSimilarity: 'similaridade',
+      confirmConsolidate: 'Fundir estas entradas na selecionada? As outras viram resolvidas e um backup é mantido.',
       settingsStore: 'Store',
       settingsVersion: 'Versão',
       settingsProfile: 'O dataDir e o agents file são editados no patch do perfil.',
@@ -645,6 +677,11 @@ window.__ModuleLoader__.load({
       const [reviewError, setReviewError] = React.useState(undefined);
       const [reviewEdits, setReviewEdits] = React.useState({});
       const [reviewVerdicts, setReviewVerdicts] = React.useState({});
+      const [consolidateOpen, setConsolidateOpen] = React.useState(false);
+      const [consolidate, setConsolidate] = React.useState(undefined);
+      const [consolidateBusy, setConsolidateBusy] = React.useState(false);
+      const [consolidateError, setConsolidateError] = React.useState(undefined);
+      const [consolidateMessage, setConsolidateMessage] = React.useState(undefined);
       const [narrow, setNarrow] = React.useState(() => {
         try {
           return window.matchMedia('(max-width: 760px)').matches;
@@ -745,6 +782,36 @@ window.__ModuleLoader__.load({
           setReview(payload);
         } catch (failure) {
           setReviewError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function openConsolidate() {
+        setConsolidateOpen(true);
+        setConsolidateError(undefined);
+        setConsolidateMessage(undefined);
+        setConsolidate(undefined);
+        try {
+          setConsolidate(await get('/consolidate'));
+        } catch (failure) {
+          setConsolidateError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function mergeCluster(cluster) {
+        if (!window.confirm(t('confirmConsolidate'))) return;
+        setConsolidateBusy(true);
+        setConsolidateError(undefined);
+        setConsolidateMessage(undefined);
+        try {
+          const ids = cluster.items.map((item) => item.id).filter((id) => id !== cluster.canonical.id);
+          await send('/consolidate', { canonical: cluster.canonical.id, ids });
+          setConsolidateMessage(t('consolidateDone'));
+          setConsolidate(await get('/consolidate'));
+          await load();
+        } catch (failure) {
+          setConsolidateError(String(failure?.message ?? failure));
+        } finally {
+          setConsolidateBusy(false);
         }
       }
 
@@ -1460,6 +1527,85 @@ window.__ModuleLoader__.load({
         );
       }
 
+      function consolidateSection() {
+        if (!consolidateOpen) return null;
+        const clusters = Array.isArray(consolidate?.clusters) ? consolidate.clusters : [];
+        const conflicts = Array.isArray(consolidate?.conflicts) ? consolidate.conflicts : [];
+        return h(
+          'div',
+          { style: { ...styles.detail, marginBottom: 16 } },
+          h(
+            'div',
+            { style: { ...styles.head, marginBottom: 8, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
+            h(
+              'div',
+              null,
+              h('h2', { style: { ...styles.sectionTitle, margin: 0 } }, t('consolidateTitle')),
+              h('p', { style: styles.note }, t('consolidateIntro')),
+            ),
+            h('button', { type: 'button', style: styles.button, onClick: () => setConsolidateOpen(false) }, t('consolidateClose')),
+          ),
+          consolidateError ? h('div', { style: { ...styles.error, marginBottom: 8 } }, consolidateError) : null,
+          consolidateMessage ? h('div', { style: { ...styles.banner, marginBottom: 8 } }, consolidateMessage) : null,
+          consolidate === undefined ? h('p', { style: styles.note }, t('settingsLoading')) : null,
+          consolidate !== undefined && clusters.length === 0
+            ? h('p', { style: styles.note }, t('consolidateEmpty'))
+            : clusters.map((cluster) =>
+                h(
+                  'div',
+                  { key: cluster.id, style: { ...styles.detail, marginBottom: 10 } },
+                  h(
+                    'div',
+                    { style: { display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' } },
+                    h(
+                      'div',
+                      null,
+                      h('div', { style: { fontWeight: 500, wordBreak: 'break-word' } }, cluster.canonical.summary || cluster.canonical.id),
+                      h(
+                        'div',
+                        { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } },
+                        `${cluster.canonical.id} · ${memoryLabel(cluster.canonical.memory)} · ${t('consolidateEntries', { count: String(cluster.size) })}`,
+                      ),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        style: { ...styles.button, ...styles.buttonPrimary },
+                        disabled: consolidateBusy,
+                        onClick: () => mergeCluster(cluster),
+                      },
+                      t('consolidateMerge'),
+                    ),
+                  ),
+                  cluster.items
+                    .filter((item) => item.id !== cluster.canonical.id)
+                    .map((item) =>
+                      h(
+                        'div',
+                        { key: item.id, style: { ...styles.note, ...styles.mono, wordBreak: 'break-word' } },
+                        `${item.id} · ${memoryLabel(item.memory)} · ${item.count}x · ${t('consolidateSimilarity')} ${item.similarity.toFixed(2)}`,
+                      ),
+                    ),
+                ),
+              ),
+          conflicts.length > 0
+            ? h(
+                'div',
+                { style: { ...styles.banner, marginTop: 8 } },
+                h('strong', null, t('consolidateConflict')),
+                conflicts.map((conflict) =>
+                  h(
+                    'div',
+                    { key: `${conflict.a.id}-${conflict.b.id}`, style: { ...styles.note, ...styles.mono } },
+                    `${conflict.a.id} ↔ ${conflict.b.id}: ${conflict.a.action} / ${conflict.b.action}`,
+                  ),
+                ),
+              )
+            : null,
+        );
+      }
+
       return h(
         'div',
         { style: { ...styles.page, ...(narrow ? { padding: '14px 14px 32px' } : {}) }, 'data-self-improvement-panel': true },
@@ -1550,6 +1696,16 @@ window.__ModuleLoader__.load({
           ], filter.judgement, (value) => setFilter({ ...filter, judgement: value })),
         ),
 
+        h(
+          'div',
+          { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: 8 } },
+          h(
+            'button',
+            { type: 'button', style: { ...styles.button, ...(narrow ? { width: '100%' } : {}) }, onClick: openConsolidate },
+            t('consolidateButton'),
+          ),
+        ),
+        consolidateOpen ? consolidateSection() : null,
         entries.length === 0
           ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.memory.length > 0 || filter.status.length > 0 || filter.judgement.length > 0 ? t('emptyFiltered') : t('empty'))
           : h(
@@ -2005,6 +2161,7 @@ window.__ModuleLoader__.load({
       const promotion = section('promotion');
       const autoResolve = section('autoResolve');
       const judge = section('judge');
+      const consolidate = section('consolidate');
 
       const card = (title, children) =>
         h(
@@ -2093,6 +2250,11 @@ window.__ModuleLoader__.load({
         card(t('settingsJudge'), [
           toggleRow(t('settingsJudgeEnabled'), judge.enabled !== false, (value) => toggle('judge', 'enabled', value)),
           numberRow(t('settingsJudgeBatch'), judge.maxEntriesPerRun ?? 5, 1, 20, (value) => number('judge', 'maxEntriesPerRun', value), (value) => number('judge', 'maxEntriesPerRun', value, true)),
+        ]),
+
+        card(t('settingsConsolidate'), [
+          numberRow(t('settingsThreshold'), consolidate.threshold ?? 0.55, 0.3, 0.95, (value) => number('consolidate', 'threshold', value), (value) => number('consolidate', 'threshold', value, true)),
+          numberRow(t('settingsClusters'), consolidate.maxClusters ?? 20, 1, 50, (value) => number('consolidate', 'maxClusters', value), (value) => number('consolidate', 'maxClusters', value, true)),
         ]),
 
         card(t('settingsInfo'), [

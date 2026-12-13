@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0 — 2026-12-13
+
+- **Consolidation.** `learning_consolidate` groups active entries by token
+  overlap and returns a suggested canonical entry, plus read-only conflict hints.
+  Nothing is written until `learning_merge` is called with an explicit canonical
+  and ids.
+- **Merge semantics.** The canonical sums `Count`, keeps the largest `Tasks`,
+  the earliest `First`, the latest `Last`, unites `Tags` and `Related`, and records
+  the absorbed ids in `Supersedes`. The other entries become `resolved` with a
+  pointer; every write keeps a backup and takes the store lock.
+- **Live rules stay out.** Entries with a live promotion are excluded from the
+  groups and refused by the merge, so a rule never points at a resolved duplicate.
+- **Panel and settings.** A **Consolidate** button shows the groups and merges one
+  at a time; the settings page exposes the similarity threshold and the group
+  limit.
+- Tests: 204, including clustering, canonical choice, merge counters/dates/tags,
+  live-promotion refusal, the tools and the route.
+
 ## 0.7.0 — 2026-12-13
 
 - **Memory roles.** Entries gain `memory`: `lesson` (default), `directive`,

@@ -81,10 +81,10 @@ test('sync does nothing while the language is unchanged', () => {
   const registered = [];
   const ctx = { tools: { register: (tool) => (registered.push(tool.name), () => {}) } };
   const { sync } = registerTools(ctx, { configOf: () => ({ language: 'en' }), store, dshHome: dir, note: () => {} });
-  assert.equal(registered.length, 4);
+  assert.equal(registered.length, 6);
   sync();
   sync();
-  assert.equal(registered.length, 4, 'an unchanged setting must not churn the registry');
+  assert.equal(registered.length, 6, 'an unchanged setting must not churn the registry');
 });
 
 test('dispose unregisters what this mount registered', () => {
@@ -100,7 +100,7 @@ test('dispose unregisters what this mount registered', () => {
     },
   };
   const handle = registerTools(ctx, { configOf: () => ({ language: 'en' }), store, dshHome: dir, note: () => {} });
-  assert.equal(live.size, 4);
+  assert.equal(live.size, 6);
   handle.dispose();
   assert.equal(live.size, 0, 'a patch reload must not leave the old registrations behind');
 });

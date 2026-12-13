@@ -106,6 +106,8 @@ between the two modes.
 | `learning_search` | before working in an area with past lessons, by type, memory role or due review |
 | `learning_update` | an entry needs fixing or resolving, or a promotion changes state |
 | `learning_promote` | a pattern crossed the threshold; in manual mode it returns a proposal, in agent mode it writes the rule |
+| `learning_consolidate` | active entries look like near-duplicates; returns groups without writing |
+| `learning_merge` | merge one checked group into a canonical entry |
 | `learning_judge` | the user asks whether the pending entries are worth keeping |
 
 ### The judge
@@ -379,6 +381,24 @@ Two optional fields make an entry auditable:
 They are optional. An entry without them is still a valid entry; the judge and
 the review simply have less to point at.
 
+## Consolidation
+
+The store deduplicates by `pattern`, not by meaning. Two entries can still say
+the same thing under different slugs. **Consolidate** in the panel, or
+`learning_consolidate`, groups active entries by token overlap and returns the
+groups with a suggested canonical entry. It is read-only.
+
+`learning_merge`, or **Merge** in the group, keeps the canonical entry and marks
+the others `resolved` with `Merged into <id>`. Counts are summed, `Tasks` takes
+the largest value, `First`/`Last` take the earliest and latest sightings, tags
+and related files are united, and the canonical records the merged ids in
+`Supersedes`. Every write keeps a backup and takes the store lock.
+
+Entries with a live promotion are left out of the groups and refused by the
+merge, because the rule still points at the source entry. Duplicate detection is
+lexical; a paraphrase can be missed, and a suggested group is never merged
+without an explicit action.
+
 ## Review accepted rules
 
 The **Review accepted** button lists every promotion in `approved`, `applied` or
@@ -478,8 +498,8 @@ All defaults are in `lib/config.js`. The language has a picker in this plugin's
 own panel, and the panel has a **Settings** button that opens the bundle page in
 the Plugins panel. That page registers a `plugins.bundle.config` section, keyed by
 the package name, with the live options: language, decision mode, recall, review
-and automatic adoption, capture, promotion application, auto-resolve and judge
-batch. Each change is written through `POST /settings`, which merges a partial
+and automatic adoption, capture, promotion application, auto-resolve, judge
+batch and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
 patch into the profile value and lets the schema validate it. The same settings
 service is what the language and decision selectors use, so there is one source
 of truth.
@@ -527,6 +547,8 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `review.autoApply` | `true` | in agent mode, apply the judge decisions |
 | `review.staleDays` | `90` | days before a source entry counts as stale |
 | `review.notifyDue` | `true` | announce rules whose review date passed |
+| `consolidate.threshold` | `0.55` | token overlap needed for a duplicate group |
+| `consolidate.maxClusters` | `20` | groups shown in one pass |
 | `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
 | `autoResolve.afterDays` | `7` | days without a repeat before a single sighting is closed |
 | `judge.enabled` | `true` | master switch for the judge |
@@ -581,6 +603,9 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 - A profile entry is context. The plugin refuses to promote it; the judge keeps
   it. If the fact should become a rule, change the role to lesson or directive
   first.
+- Consolidation is lexical. A paraphrase can be missed; a suggested group can be
+  wrong. It only lists, and the merge is explicit, with a backup and no delete.
+  An entry with a live promotion is never merged.
 - In manual mode, approving in the panel marks the promotion `approved`; the
   snippet is applied by the agent on the next session. The panel does not edit
   `AGENTS.md` itself, unless `promotion.autoApply` is on, and then it is the sweep

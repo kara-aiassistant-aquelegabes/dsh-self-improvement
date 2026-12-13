@@ -120,6 +120,17 @@ the rule, why, a check and an example. The rule still has to fit the one-line ba
 the skill is where the procedure and the evidence live. That keeps the promotion
 rule small and gives the skill a reason to exist beyond a copy of the line.
 
+**Consolidation suggests, it does not sweep.** The store already deduplicates by
+slug; meaning-level duplicates are a different problem. The cluster pass is
+lexical, read-only and explicit: a group has to be merged by a person or by the
+agent, and the canonical entry is named in that action. Counts are summed, dates
+are preserved at their extremes, tags and files are united, and `Supersedes`
+records the ids. The merged entries become resolved with a pointer, never
+deleted. An entry with a live promotion is excluded, because merging the source
+of a rule would leave the rule pointing at a resolved duplicate. The same reason
+the entry judge is not automatic applies here: a wrong merge is not a log line,
+it is a lost history.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
@@ -211,6 +222,9 @@ wrong.
   extra call when the agent gets it wrong.
 - A quote can still contain a secret the redactor does not recognize. The
   privacy markers and the redactor are the guard; the quote is optional.
+- Consolidation clusters by token overlap. A paraphrase with different words can
+  miss; a wrong canonical choice is reversible only by the history in the
+  resolved entries. Entries with a live promotion are excluded.
 - The lock is per file. A writer that holds the store lock and then waits for a
   target lock can still be delayed; the timeouts are short and the writes are
   small, but this is not a distributed transaction.
