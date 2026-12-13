@@ -59,6 +59,7 @@ function mount(overrides = {}) {
     dataDir: dir,
     exposeSkill: true,
     capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 1, cooldownTurns: 1 },
+    ruleset: { enabled: false },
     ...overrides,
   });
   return { dir, ...fake };
@@ -268,6 +269,7 @@ test('a configuration parsed from the schema is unwrapped before use', () => {
     Config({
       dataDir: dir,
       exposeSkill: false,
+      ruleset: { enabled: false },
       capture: { enabled: true, nudge: true, maxPerTurn: 1, maxPerSession: 1, cooldownTurns: 1 },
     }),
   );
@@ -366,7 +368,7 @@ test('a rule past its review date produces one review notice per session', () =>
   store.update(record.id, { state: 'applied', review: '2026-01-01' });
   const fake = fakeContext();
   resetLiveConfig();
-  apply(fake.ctx, { dataDir: dir, exposeSkill: false });
+  apply(fake.ctx, { dataDir: dir, exposeSkill: false, ruleset: { enabled: false } });
   const steered = [];
   const agent = { session: { id: 's-due' }, steer: (input) => steered.push(input) };
   fake.emit('agent/turn-stopping', { agent, turn: 1 });
