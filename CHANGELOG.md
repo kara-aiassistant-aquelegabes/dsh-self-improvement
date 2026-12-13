@@ -31,7 +31,7 @@ store, the tools, the manual flow and the agent mode from 0.5.0 are unchanged.
   and `capture.repeatThreshold`. `review.enabled`, `review.maxPerRun`,
   `review.includeSkill`, `review.autoApply`, `review.staleDays` and
   `review.notifyDue` all have conservative defaults.
-- Tests: 183, including recall selection and privacy, instruction-update capture,
+- Tests: 184, including recall selection and privacy, instruction-update capture,
   repeated failure, review checks, keep/retire/revise/apply, legacy path
   inference, the judge rule review, the review routes and the verdict counters.
 
