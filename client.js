@@ -80,6 +80,46 @@ window.__ModuleLoader__.load({
       noPromotions: 'No promotion proposal. A pattern becomes one after it is seen often enough.',
       noPromotionsAgent: 'No promotion yet. A pattern becomes a rule once it was seen enough times, and the agent writes it.',
       promotionsHint: 'The agent decides and writes these rules. This section is the record of what it applied; there is no approval step.',
+      reviewAccepted: 'Review accepted',
+      reviewTitle: 'Accepted rules',
+      reviewClose: 'Close',
+      reviewManual: 'Manual',
+      reviewAgent: 'Agent',
+      reviewMode: 'Review mode',
+      reviewManualHint: 'Read each rule and decide. Keep records a verdict, Retire removes it with a backup, Revise replaces the line.',
+      reviewAgentHint: 'The agent judge reviews the batch with the current prompt and models. In agent mode it applies the decisions; in manual mode it stages them.',
+      reviewRun: 'Review with the agent',
+      reviewRunning: 'Reviewing…',
+      reviewSummary: '{total} rules · {due} due · {duplicate} duplicated · {missing} missing',
+      reviewEmpty: 'No accepted rule yet.',
+      reviewChecks: 'Checks',
+      reviewNoIssues: 'No issue found.',
+      reviewKeep: 'Keep',
+      reviewRetire: 'Retire',
+      reviewRevise: 'Revise',
+      reviewApply: 'Apply',
+      reviewSave: 'Save',
+      reviewRule: 'Rule',
+      reviewPath: 'Path',
+      reviewEvidence: 'Source',
+      reviewDecision: 'Decision',
+      reviewReason: 'Reason',
+      reviewCost: 'The agent review uses the current judge model, one generation per rule, up to {count}.',
+      reviewDone: 'Review done.',
+      reviewConfirmRetire: 'Remove this rule from its target? A backup is kept.',
+      reviewKept: 'Kept',
+      reviewRetired: 'Retired',
+      reviewRevised: 'Revised',
+      reviewApplied: 'Applied',
+      reviewHealth: 'Rule health',
+      reviewHelped: 'helped',
+      reviewNeutral: 'neutral',
+      reviewHurt: 'hurt',
+      reviewDue: 'due',
+      reviewPrivate: 'private, manual only',
+      reviewStaged: 'staged',
+      reviewNoModel: 'No model available. The checks are still shown; review manually.',
+      reviewAgentResult: 'Agent review',
       errorTitle: 'Could not read the store',
       retry: 'Try again',
       unreachable: 'The host did not answer.',
@@ -197,6 +237,46 @@ window.__ModuleLoader__.load({
       noPromotions: 'Nenhuma proposta de promoção. Um padrão vira proposta depois de ser visto vezes suficientes.',
       noPromotionsAgent: 'Nenhuma promoção ainda. Um padrão vira regra depois de ser visto vezes suficientes, e o agente a escreve.',
       promotionsHint: 'O agente decide e escreve estas regras. Esta seção é o registro do que ele aplicou; não há etapa de aprovação.',
+      reviewAccepted: 'Revisar aceitas',
+      reviewTitle: 'Regras aceitas',
+      reviewClose: 'Fechar',
+      reviewManual: 'Manual',
+      reviewAgent: 'Agente',
+      reviewMode: 'Modo da revisão',
+      reviewManualHint: 'Leia cada regra e decida. Manter registra um veredito, Aposentar remove com backup, Revisar troca a linha.',
+      reviewAgentHint: 'O juiz do agente revisa o lote com o prompt e os modelos atuais. No modo agente ele aplica as decisões; no manual ele deixa para você.',
+      reviewRun: 'Revisar com o agente',
+      reviewRunning: 'Revisando…',
+      reviewSummary: '{total} regras · {due} vencidas · {duplicate} duplicadas · {missing} ausentes',
+      reviewEmpty: 'Nenhuma regra aceita ainda.',
+      reviewChecks: 'Checagens',
+      reviewNoIssues: 'Nenhum problema encontrado.',
+      reviewKeep: 'Manter',
+      reviewRetire: 'Aposentar',
+      reviewRevise: 'Revisar',
+      reviewApply: 'Aplicar',
+      reviewSave: 'Salvar',
+      reviewRule: 'Regra',
+      reviewPath: 'Caminho',
+      reviewEvidence: 'Origem',
+      reviewDecision: 'Decisão',
+      reviewReason: 'Razão',
+      reviewCost: 'A revisão do agente usa o modelo atual do juiz, uma geração por regra, até {count}.',
+      reviewDone: 'Revisão concluída.',
+      reviewConfirmRetire: 'Remover esta regra do destino? Um backup é mantido.',
+      reviewKept: 'Mantida',
+      reviewRetired: 'Aposentada',
+      reviewRevised: 'Revisada',
+      reviewApplied: 'Aplicada',
+      reviewHealth: 'Saúde das regras',
+      reviewHelped: 'ajudou',
+      reviewNeutral: 'neutra',
+      reviewHurt: 'atrapalhou',
+      reviewDue: 'vencida',
+      reviewPrivate: 'privada, só manual',
+      reviewStaged: 'estagiada',
+      reviewNoModel: 'Nenhum modelo disponível. As checagens continuam na tela; revise manualmente.',
+      reviewAgentResult: 'Revisão do agente',
       errorTitle: 'Não foi possível ler o store',
       retry: 'Tentar de novo',
       unreachable: 'O host não respondeu.',
@@ -426,6 +506,15 @@ window.__ModuleLoader__.load({
       const [judgeResult, setJudgeResult] = React.useState(undefined);
       const [judgeSaved, setJudgeSaved] = React.useState(false);
       const [probe, setProbe] = React.useState(undefined);
+      const [reviewOpen, setReviewOpen] = React.useState(false);
+      const [review, setReview] = React.useState(undefined);
+      const [reviewMode, setReviewMode] = React.useState('manual');
+      const [reviewBusy, setReviewBusy] = React.useState(false);
+      const [reviewRun, setReviewRun] = React.useState(undefined);
+      const [reviewMessage, setReviewMessage] = React.useState(undefined);
+      const [reviewError, setReviewError] = React.useState(undefined);
+      const [reviewEdits, setReviewEdits] = React.useState({});
+      const [reviewVerdicts, setReviewVerdicts] = React.useState({});
 
       const load = React.useCallback(async () => {
         try {
@@ -471,6 +560,64 @@ window.__ModuleLoader__.load({
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error?.message ?? 'request failed');
         return payload;
+      }
+
+      async function get(path) {
+        const response = await fetch(`${BASE}${path}`, { headers: { accept: 'application/json' } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error?.message ?? 'request failed');
+        return payload;
+      }
+
+      async function openReview() {
+        setReviewOpen(true);
+        setReviewError(undefined);
+        setReviewMessage(undefined);
+        setReview(undefined);
+        try {
+          const payload = await get('/review');
+          setReview(payload);
+        } catch (failure) {
+          setReviewError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function refreshReview() {
+        const [nextReview, nextSummary] = await Promise.all([get('/review'), get('/summary')]);
+        setReview(nextReview);
+        setSummary(nextSummary);
+        return nextReview;
+      }
+
+      async function actOnReview(item, decision, extra = {}) {
+        if (decision === 'retire' && !window.confirm(t('reviewConfirmRetire'))) return;
+        setReviewBusy(true);
+        setReviewError(undefined);
+        setReviewMessage(undefined);
+        try {
+          await send('/review', { id: item.id, decision, ...extra });
+          setReviewMessage(`${item.id}: ${decision === 'keep' ? t('reviewKept') : decision === 'retire' ? t('reviewRetired') : decision === 'revise' ? t('reviewRevised') : t('reviewApplied')}`);
+          await refreshReview();
+        } catch (failure) {
+          setReviewError(String(failure?.message ?? failure));
+        } finally {
+          setReviewBusy(false);
+        }
+      }
+
+      async function runAgentReview() {
+        setReviewBusy(true);
+        setReviewError(undefined);
+        setReviewRun(undefined);
+        try {
+          const payload = await send('/review/agent', { mode: reviewMode });
+          setReviewRun(payload);
+          await refreshReview();
+        } catch (failure) {
+          setReviewError(String(failure?.message ?? failure));
+        } finally {
+          setReviewBusy(false);
+        }
       }
 
       async function save(id) {
@@ -644,6 +791,7 @@ window.__ModuleLoader__.load({
       const approved = Array.isArray(summary?.approved) ? summary.approved : [];
       const currentMode = summary?.config?.promotion?.mode === 'agent' ? 'agent' : 'manual';
       const agentMode = currentMode === 'agent';
+      const byVerdict = stats?.promotions?.byVerdict ?? {};
       const meterCards = agentMode
         ? [
             meter(t('entries'), stats?.total),
@@ -651,6 +799,7 @@ window.__ModuleLoader__.load({
             meter(t('pending'), stats?.byStatus?.pending ?? 0),
             meter(t('promotions'), stats?.promotions?.total ?? 0),
             meter(t('dueReview'), stats?.promotions?.due ?? 0),
+            meter(t('reviewHealth'), `${byVerdict.helped ?? 0} / ${byVerdict.neutral ?? 0} / ${byVerdict.hurt ?? 0}`),
           ]
         : [
             meter(t('awaiting'), summary?.awaiting ?? 0),
@@ -659,6 +808,7 @@ window.__ModuleLoader__.load({
             meter(t('pending'), stats?.byStatus?.pending ?? 0),
             meter(t('promotions'), stats?.promotions?.total ?? 0),
             meter(t('dueReview'), stats?.promotions?.due ?? 0),
+            meter(t('reviewHealth'), `${byVerdict.helped ?? 0} / ${byVerdict.neutral ?? 0} / ${byVerdict.hurt ?? 0}`),
           ];
       const pendingCount = stats?.byStatus?.pending ?? 0;
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
@@ -948,6 +1098,171 @@ window.__ModuleLoader__.load({
         );
       }
 
+      function reviewItem(item) {
+        const verdict = reviewVerdicts[item.id] ?? 'neutral';
+        const edit = reviewEdits[item.id] ?? item.rule;
+        return h(
+          'div',
+          { key: item.id, style: { ...styles.detail, marginBottom: 10 } },
+          h(
+            'div',
+            { style: { display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' } },
+            h(
+              'div',
+              null,
+              h(
+                'div',
+                { style: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' } },
+                h('span', { style: styles.pill }, item.state || 'applied'),
+                h('span', { style: styles.mono }, item.id),
+                h('span', { style: styles.mono }, item.pattern || ''),
+                item.due ? h('span', { style: styles.pill }, t('reviewDue')) : null,
+                item.private ? h('span', { style: styles.pill }, t('reviewPrivate')) : null,
+              ),
+              h('div', { style: { marginTop: 4 } }, item.rule || '—'),
+              h(
+                'div',
+                { style: { ...styles.note, ...styles.mono } },
+                `${item.target || '—'} ${item.path || '—'}${item.pathInferred ? ' (inferred)' : ''}`,
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { style: { ...styles.note, marginTop: 6 } },
+            h('strong', null, `${t('reviewChecks')}: `),
+            item.checks?.length ? item.checks.join(' · ') : t('reviewNoIssues'),
+          ),
+          item.entry
+            ? h(
+                'div',
+                { style: { ...styles.note, ...styles.mono } },
+                `${t('reviewEvidence')}: ${item.entry.id} ${item.entry.status} ${item.entry.count}x ${item.entry.last}`,
+              )
+            : null,
+          h(
+            'div',
+            { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, alignItems: 'center' } },
+            h('span', { style: styles.note }, t('reviewDecision')),
+            select(
+              styles.input,
+              [
+                ['helped', t('reviewHelped')],
+                ['neutral', t('reviewNeutral')],
+                ['hurt', t('reviewHurt')],
+              ],
+              verdict,
+              (value) => setReviewVerdicts({ ...reviewVerdicts, [item.id]: value }),
+            ),
+            h(
+              'button',
+              { type: 'button', style: styles.button, disabled: reviewBusy, onClick: () => actOnReview(item, 'keep', { verdict }) },
+              t('reviewKeep'),
+            ),
+            item.state === 'approved'
+              ? h(
+                  'button',
+                  { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: reviewBusy, onClick: () => actOnReview(item, 'apply') },
+                  t('reviewApply'),
+                )
+              : null,
+            h(
+              'button',
+              { type: 'button', style: { ...styles.button, ...styles.buttonDanger }, disabled: reviewBusy, onClick: () => actOnReview(item, 'retire') },
+              t('reviewRetire'),
+            ),
+          ),
+          h(
+            'div',
+            { style: { marginTop: 6 } },
+            h('textarea', {
+              style: { ...styles.textarea, minHeight: 54 },
+              value: edit,
+              onChange: (event) => setReviewEdits({ ...reviewEdits, [item.id]: event.target.value }),
+            }),
+            h(
+              'button',
+              { type: 'button', style: { ...styles.button, marginTop: 4 }, disabled: reviewBusy, onClick: () => actOnReview(item, 'revise', { rule: edit }) },
+              t('reviewRevise'),
+            ),
+          ),
+        );
+      }
+
+      function reviewSection() {
+        if (!reviewOpen) return null;
+        const items = Array.isArray(review?.items) ? review.items : [];
+        const counts = review?.summary ?? {};
+        const maxPerRun = summary?.config?.review?.maxPerRun ?? 5;
+        return h(
+          'div',
+          { style: { ...styles.detail, marginBottom: 16 } },
+          h(
+            'div',
+            { style: { ...styles.head, marginBottom: 8 } },
+            h(
+              'div',
+              null,
+              h('h2', { style: { ...styles.sectionTitle, margin: 0 } }, t('reviewTitle')),
+              h(
+                'p',
+                { style: styles.note },
+                t('reviewSummary', {
+                  total: String(counts.total ?? 0),
+                  due: String(counts.due ?? 0),
+                  duplicate: String(counts.duplicate ?? 0),
+                  missing: String(counts.missing ?? 0),
+                }),
+              ),
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } },
+              h('span', { style: styles.note }, t('reviewMode')),
+              select(
+                styles.input,
+                [
+                  ['manual', t('reviewManual')],
+                  ['agent', t('reviewAgent')],
+                ],
+                reviewMode,
+                setReviewMode,
+              ),
+              reviewMode === 'agent'
+                ? h(
+                    'button',
+                    { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: reviewBusy, onClick: runAgentReview },
+                    reviewBusy ? t('reviewRunning') : t('reviewRun'),
+                  )
+                : null,
+              h('button', { type: 'button', style: styles.button, onClick: () => setReviewOpen(false) }, t('reviewClose')),
+            ),
+          ),
+          h('p', { style: styles.note }, t(reviewMode === 'agent' ? 'reviewAgentHint' : 'reviewManualHint')),
+          reviewMode === 'agent' ? h('p', { style: styles.note }, t('reviewCost', { count: String(maxPerRun) })) : null,
+          reviewError ? h('div', { style: { ...styles.error, marginBottom: 8 } }, reviewError) : null,
+          reviewMessage ? h('div', { style: { ...styles.banner, marginBottom: 8 } }, reviewMessage) : null,
+          reviewRun
+            ? h(
+                'div',
+                { style: { ...styles.detail, marginBottom: 10 } },
+                h('strong', null, t('reviewAgentResult')),
+                reviewRun.note ? h('div', { style: styles.note }, reviewRun.note) : null,
+                (reviewRun.results ?? []).map((result) =>
+                  h(
+                    'div',
+                    { key: result.id, style: { ...styles.note, ...styles.mono } },
+                    `${result.id}: ${result.decision ?? 'error'} ${result.confidence !== undefined ? result.confidence.toFixed(2) : ''} ${
+                      result.applied ? '✓' : t('reviewStaged')
+                    } ${result.reason ?? result.problem ?? ''}`,
+                  ),
+                ),
+              )
+            : null,
+          items.length === 0 ? h('p', { style: styles.note }, t('reviewEmpty')) : items.map((item) => reviewItem(item)),
+        );
+      }
+
       return h(
         'div',
         { style: styles.page, 'data-self-improvement-panel': true },
@@ -1167,7 +1482,15 @@ window.__ModuleLoader__.load({
               ),
             ),
 
-        h('h2', { style: styles.sectionTitle }, t('promotions')),
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
+          h('h2', { style: styles.sectionTitle }, t('promotions')),
+          stats?.promotions?.total > 0
+            ? h('button', { type: 'button', style: styles.button, onClick: openReview }, t('reviewAccepted'))
+            : null,
+        ),
+        reviewOpen ? reviewSection() : null,
         agentMode ? h('p', { style: styles.note }, t('promotionsHint')) : null,
         promotions.length === 0
           ? h('p', { style: styles.note }, t(agentMode ? 'noPromotionsAgent' : 'noPromotions'))

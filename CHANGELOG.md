@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.0 — 2026-12-13
+
+Adds automatic recall and a review of the rules that were already accepted. The
+store, the tools, the manual flow and the agent mode from 0.5.0 are unchanged.
+
+- **Recall.** A small dynamic system-prompt section shows up to two lessons that
+  match the workspace and the latest message. It is lexical, local and budgeted
+  (700 characters), skips rules that already became AGENTS.md lines, other
+  workspaces, resolved entries and entries with a privacy marker. `recall.enabled`
+  defaults to true; `learning_search` still exists for a deliberate lookup.
+- **Capture hygiene.** A reloaded AGENTS.md or skill arrives as a user message
+  with `source.kind: "agent-instructions"`; the capture now ignores it. That
+  removes the false nudge caused by a phrase inside an instruction file. The same
+  tool failure must repeat `capture.repeatThreshold` times (default 2) before it
+  nudges once with the exact signature, and the signal is cleared after the nudge.
+- **Review accepted.** A **Review accepted** button lists the promotions in
+  `approved`, `applied` or `verified`. It re-runs the current quality bar, the
+  duplicate check, the path check, the review date, the source-entry staleness and
+  the verdict history. Manual actions keep, retire (remove with a backup) or
+  revise a rule; an accepted rule can be applied. The agent mode runs the current
+  judge prompt over the batch, one generation per rule up to `review.maxPerRun`
+  (default 5), and applies the decisions in agent mode or stages them in manual.
+  New promotions store the exact `path`; older ones infer it from the target.
+- **Rule health.** `stats.promotions` now has `byVerdict` and counts applied and
+  verified rules as due. The panel has a Rule health meter, and a due-review
+  notice is sent once per session in the same queue as the judge and capture
+  notices.
+- **Config.** New `recall` and `review` groups; new `capture.skipAgentInstructions`
+  and `capture.repeatThreshold`. `review.enabled`, `review.maxPerRun`,
+  `review.includeSkill`, `review.autoApply`, `review.staleDays` and
+  `review.notifyDue` all have conservative defaults.
+- Tests: 183, including recall selection and privacy, instruction-update capture,
+  repeated failure, review checks, keep/retire/revise/apply, legacy path
+  inference, the judge rule review, the review routes and the verdict counters.
+
 ## 0.5.0 — 2026-12-13
 
 Adds an opt-in agent decision mode and leaves the manual flow untouched.

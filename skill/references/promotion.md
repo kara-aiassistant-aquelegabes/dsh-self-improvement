@@ -102,6 +102,17 @@ and in the panel. Judge it on evidence, not on how tidy it looks:
 removed from the file and the entry goes back to `pending` with a note, so the
 next sighting starts the argument again.
 
+The panel's **Review accepted** button is the batch version: it lists every rule
+in `approved`, `applied` or `verified`, not only the due ones, and re-runs the
+current bar, the duplicate check, the path check and the source-entry staleness.
+Manual actions are keep, retire, revise and apply. Retire removes the line from
+`AGENTS.md` or moves the skill file aside, with a backup; revise replaces the rule
+and validates the bar; apply writes an approved promotion that was never written.
+The agent mode runs the current judge prompt over the batch, one generation per
+rule up to `review.maxPerRun`, and applies the decisions in agent mode or stages
+them in manual mode. A promotion written before the `path` field existed gets its
+file inferred from the target, and an unresolved project file is never guessed.
+
 ## A rule worth installing
 
 - One or two imperative lines.
@@ -135,9 +146,9 @@ stops applying to those promotions; the ones it does not cover are unchanged.
 
 What the pass does, so you can explain it:
 
-- Only `agents-global` qualifies. A `skill` promotion always waits for a person,
-  because applying it means writing a second file nothing in the plugin
-  validates.
+- Only `agents-global` qualifies for the background pass. A `skill` promotion is
+  written by the tool or the judge in agent mode, and waits for a person in manual
+  mode.
 - The rule must pass the bar in `lib/rules.js`: not empty, at most 320 characters,
   at most two lines, and no hedge like "consider" or "try to". A rule that fails
   is closed as `rejected` with the reason recorded in `Resolution`.

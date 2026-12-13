@@ -89,10 +89,12 @@ still apply.
 
 A sidebar entry (**Learnings**) with counters, filters, in-place editing, delete,
 approve, reject and review. The approval controls are shown in manual mode; in
-agent mode the same page is the record of what the agent wrote. It reads the
-store files on every refresh, so a hand edit shows up there too, and every write
-goes through the store, which keeps a backup of the previous file. A **Decision**
-selector in the header switches between the two modes.
+agent mode the same page is the record of what the agent wrote. A **Rule health**
+meter counts helped, neutral and hurt verdicts. **Review accepted** opens the
+review of every accepted rule, with a manual list and an agent pass. The page
+reads the store files on every refresh, so a hand edit shows up there too, and
+every write goes through the store, which keeps a backup of the previous file. A
+**Decision** selector in the header switches between the two modes.
 
 ### The tools
 
@@ -324,6 +326,63 @@ never keeps the plugin from loading.
 `maxPerRun` and the fact that a duplicate is never written. The switch is worth
 turning on for a store that is already curated, not to replace curation.
 
+## Recall
+
+The store is only useful when the agent sees it. A small dynamic section in the
+system prompt carries up to two lessons that match the current workspace and the
+latest message. The section is data, not instructions: it says so in its own
+heading, and the agent is told to use one only when it fits the task.
+
+- It scores the pattern, area, summary and action of every learning and error
+  entry, and prefers the workspace scope over global.
+- It skips a lesson that already became a rule, because `AGENTS.md` or the skill
+  already carries it; it also skips another workspace, a resolved or discarded
+  entry, and anything with a `judge.privacy.markers` string.
+- It is capped: `recall.maxItems` (2), `recall.maxChars` (700) and
+  `recall.minScore` (0.45). A weak match renders nothing, so an unrelated task
+  pays no context.
+- It is local and lexical. No model call, no embedding index, no network.
+- `recall.enabled` is on by default. Turn it off and the store stays available
+  through `learning_search` only.
+
+The match is intentionally conservative. A synonym the lexical score misses is a
+lesson not shown, not a wrong rule injected. `learning_search` is still the way
+to pull the full entry once the agent knows the id.
+
+## Review accepted rules
+
+The **Review accepted** button lists every promotion in `approved`, `applied` or
+`verified`, which is what you already accepted, with or without the rule written.
+It does not trust the old verdict: it runs the current bar and the current checks
+again, so a newer version of the plugin can retire an old rule that no longer
+earns its place.
+
+For each rule it shows the quality bar, a duplicate count in the target, whether
+the line is still there, the review date, whether the source entry is stale and
+the last verdict. It resolves the exact file from the stored `path`; for a
+promotion written before `path` existed it infers `agents-global`, `skill` or a
+workspace `AGENTS.md`, and refuses to guess when the project is unknown.
+
+The **Manual** mode gives four actions:
+
+- **Keep** records helped, neutral or hurt and sets the next review date.
+- **Retire** removes the line from `AGENTS.md` or moves the skill file aside,
+  keeps a backup, closes the promotion as `rejected` and the source entry as
+  `resolved`.
+- **Revise** replaces the rule text, validates the bar, and keeps the promotion
+  applied.
+- **Apply** writes an accepted promotion that was never applied.
+
+The **Agent** mode sends the same batch to the current judge prompt, one
+generation per rule, up to `review.maxPerRun` (5). In agent mode the decisions are
+applied with backups; in manual mode they are staged for you to confirm. The
+panel shows the model, the reason and whether each result was applied. If no
+model is available, the checks still work and the manual mode remains.
+
+The chat agent still sees a due-review notice at the end of a turn, once per
+session, and can record a verdict with `learning_search({dueReview: true})` and
+`learning_update`.
+
 ## The loop in practice
 
 ```
@@ -389,11 +448,12 @@ own panel, because the Plugins page never opens a configuration surface for this
 bundle: the plugin manager makes a component row clickable only when the bundle
 registers a `plugins.row.config` slot, and hands the form model to that slot.
 
-The rest of the live fields (`capture`, `panel.refreshSeconds`) are volatile in
-the schema, so the settings service knows about them, but they have no control in
-the UI yet. Everything the plugin reads when it mounts belongs in the profile
-patch (`config:` under the `self-improvement` entry) and applies on the next
-reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
+The rest of the live fields (`capture`, `recall`, `review`, `panel.refreshSeconds`)
+are volatile in the schema, so the settings service knows about them, but they
+have no control in the UI yet. Everything the plugin reads when it mounts belongs
+in the profile patch (`config:` under the `self-improvement` entry) and applies on
+the next reload: `dataDir`, `exposeSkill`, `redact`, `limits`, `promotion`,
+`recall` and `review`.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -407,6 +467,8 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `capture.cooldownTurns` | `1` | turns between nudges |
 | `capture.skipPresets` | `[]` | agent presets that never get the nudge, for a chat channel |
 | `capture.ignoreTools` | `[]` | tools whose failures never count |
+| `capture.skipAgentInstructions` | `true` | never treat a reloaded `AGENTS.md` or skill as a user correction |
+| `capture.repeatThreshold` | `2` | repeats of the same failure before one nudge with the evidence |
 | `capture.patterns` | PT/EN phrase lists | what counts as a correction or a capability request |
 | `redact.enabled` | `true` | scrub secrets before writing |
 | `redact.patterns` | key/token/Bearer/`sk-`/`ghp_`/long hex | what gets replaced with `[redacted]` |
@@ -420,6 +482,18 @@ reload: `dataDir`, `exposeSkill`, `redact`, `limits` and `promotion`.
 | `promotion.autoApply` | `false` | write a promotion to `AGENTS.md` during a sweep, without a person approving it |
 | `promotion.maxPerRun` | `5` | promotions applied automatically in one sweep |
 | `promotion.agentsFile` | *(empty)* | file the `agents-global` target writes; empty means `$DSH_HOME/AGENTS.md` |
+| `recall.enabled` | `true` | show matching lessons in the system prompt |
+| `recall.maxItems` | `2` | lessons shown at once |
+| `recall.maxChars` | `700` | character budget for the recall section |
+| `recall.minScore` | `0.45` | minimum lexical match |
+| `recall.skipPromoted` | `true` | hide a lesson that already became a rule |
+| `recall.maxSessionChars` | `4000` | latest message kept for matching |
+| `review.enabled` | `true` | enable the accepted-rule review |
+| `review.maxPerRun` | `5` | rules in one agent review, one generation each |
+| `review.includeSkill` | `true` | include skill promotions in the review |
+| `review.autoApply` | `true` | in agent mode, apply the judge decisions |
+| `review.staleDays` | `90` | days before a source entry counts as stale |
+| `review.notifyDue` | `true` | announce rules whose review date passed |
 | `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
 | `autoResolve.afterDays` | `7` | days without a repeat before a single sighting is closed |
 | `judge.enabled` | `true` | master switch for the judge |
@@ -446,6 +520,12 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   to that endpoint. `judge.privacy.markers` keeps entries containing a listed
   string away from every model; a skipped entry stays pending and says so in the
   panel.
+- The recall section puts lesson text into the system prompt of the model you are
+  already talking to. It is not a new network call; the same provider sees it.
+  `recall.enabled: false` removes it.
+- The agent review sends the rule, its source entry and a target excerpt to the
+  judge model, with the same privacy-marker filter as the entry judge. An entry
+  marked private stays out of the agent pass and is reviewed by hand.
 - Obvious secrets are replaced with `[redacted]` before text reaches a file, but
   the scrubber is a net, not a guarantee: the agent is also told not to log
   secrets.
@@ -469,6 +549,13 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   record.
 - The bundled skill is a suggestion, not a cage: a project-level skill with the
   same name takes precedence.
+- Recall is lexical. A synonym or a paraphrase can miss; a wrong lesson is not
+  injected, it is just not shown. Raise `recall.minScore` for fewer suggestions.
+- The agent review costs one generation per rule. `review.maxPerRun` and the
+  estimate in the panel are the cap; a failed call leaves the rule untouched.
+- Retiring or revising edits `AGENTS.md` or a skill. Every write keeps a backup,
+  and the panel shows the command's result; a rule whose file cannot be resolved
+  is not touched.
 - The judge is a model, not an oracle. Its reason is stored with the verdict, the
   raw answer is in `judge-log.jsonl`, and every verdict is reversible in the
   panel. A single sighting of a cheap mistake will often come back `keep`, and
