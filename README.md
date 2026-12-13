@@ -9,7 +9,7 @@ Two artifacts in one package:
 
 - **Skill `learning-loop`**: when to capture, how to deduplicate, how a pattern is
   promoted, and what not to log.
-- **Plugin `dsh-self-improvement`**: the store, four tools, a local signal
+- **Plugin `dsh-self-improvement`**: the store, seven tools, a local signal
   detector, a promotion ledger and a panel in the Web UI.
 
 Nothing leaves the machine. There is no telemetry, no network call and no second
@@ -447,7 +447,10 @@ the panel shows **Audit (dsh-ruleset)** with the last audit time and the counts 
 pass, violation, warn, stat and unknown. A missing report is shown as missing, not
 as a clean result.
 
-**Export rules** writes a policy from the promotions in `applied` or `verified`:
+**Export rules** writes a policy from the promotions in `applied` or `verified`.
+With `ruleset.exportOnlyChecked` on (the default), only rules with a `check` are
+sent; the semantic rules stay in the store and prompt. A rule edited in the
+ruleset panel is preserved and reported as a conflict instead of overwritten.
 
 - no `policy.yaml`: creates one as JSON, which is valid YAML;
 - a JSON policy: merges the `si-` rules, backs the old file up and keeps every
@@ -630,6 +633,7 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `review.notifyDue` | `true` | announce rules whose review date passed |
 | `ruleset.enabled` | `true` | show the dsh-ruleset audit and allow exporting rules |
 | `ruleset.autoExport` | `true` | export the policy after a rule is applied |
+| `ruleset.exportOnlyChecked` | `true` | export only rules with a dsh-ruleset check |
 | `ruleset.remindAfterChange` | `true` | tell the agent to audit when the policy is newer than the report |
 | `ruleset.auditWindowHours` | `720` | window used by Re-audit and the reminder |
 | `scoped.enabled` | `true` | inject a path rule after a matching read, write or edit |

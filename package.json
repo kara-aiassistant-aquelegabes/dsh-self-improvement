@@ -1,7 +1,7 @@
 {
   "name": "dsh-self-improvement",
-  "version": "0.12.0",
-  "description": "Self-improvement loop for the DSH agent: a Markdown learning store, four tools, automatic recall, a promotion ledger that can stay manual or be settled by the agent, and a review of the rules already accepted.",
+  "version": "0.13.0",
+  "description": "Self-improvement loop for the DSH agent: a Markdown learning store, seven tools, automatic recall, a promotion ledger that can stay manual or be settled by the agent, and a review of the rules already accepted.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -25,6 +25,8 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "test:coverage": "node --test --experimental-test-coverage test/*.test.mjs",
     "repair-session-log": "node scripts/repair-session-log.mjs"
   },
   "keywords": [

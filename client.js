@@ -189,6 +189,7 @@ window.__ModuleLoader__.load({
       settingsRuleset: 'Audit (dsh-ruleset)',
       settingsRulesetEnabled: 'Show the ruleset audit and export rules',
       settingsRulesetAutoExport: 'Export the policy after a rule is applied',
+      settingsRulesetOnlyChecked: 'Export only rules with a check',
       settingsRulesetRemind: 'Ask the agent to audit when the report is stale',
       settingsScoped: 'Path rules',
       settingsScopedEnabled: 'Inject a rule when a matching file is touched',
@@ -438,6 +439,7 @@ window.__ModuleLoader__.load({
       settingsRuleset: 'Auditoria (dsh-ruleset)',
       settingsRulesetEnabled: 'Mostrar a auditoria e exportar as regras',
       settingsRulesetAutoExport: 'Exportar a política ao aplicar uma regra',
+      settingsRulesetOnlyChecked: 'Exportar só regras com check',
       settingsRulesetRemind: 'Pedir ao agente para auditar quando o relatório estiver velho',
       settingsScoped: 'Regras por caminho',
       settingsScopedEnabled: 'Injetar uma regra quando um arquivo compatível for tocado',
@@ -752,7 +754,6 @@ window.__ModuleLoader__.load({
       const [page, setPage] = React.useState(1);
       const [pageSize, setPageSize] = React.useState(25);
       const [rowTotal, setRowTotal] = React.useState(0);
-      const [openPromotion, setOpenPromotion] = React.useState(undefined);
       const [awaitingEntries, setAwaitingEntries] = React.useState([]);
       const [awaitingPromotions, setAwaitingPromotions] = React.useState([]);
       const [open, setOpen] = React.useState(undefined);
@@ -788,6 +789,8 @@ window.__ModuleLoader__.load({
       const [rulesetBusy, setRulesetBusy] = React.useState(false);
       const [rulesetMessage, setRulesetMessage] = React.useState(undefined);
       const [rulesetError, setRulesetError] = React.useState(undefined);
+      const loadGeneration = React.useRef(0);
+      const loadAbort = React.useRef(undefined);
       const [narrow, setNarrow] = React.useState(() => {
         try {
           return window.matchMedia('(max-width: 760px)').matches;
@@ -825,8 +828,12 @@ window.__ModuleLoader__.load({
       void hostT;
 
       const load = React.useCallback(async () => {
+        const generation = ++loadGeneration.current;
+        loadAbort.current?.abort();
+        const controller = new AbortController();
+        loadAbort.current = controller;
         try {
-          const base = { headers: { accept: 'application/json' } };
+          const base = { headers: { accept: 'application/json' }, signal: controller.signal };
           if (tab === 'awaiting') {
             const [nextSummary, entryList, promoList, nextJudge, nextRuleset] = await Promise.all([
               fetch(`${BASE}/summary`, base).then((r) => r.json()),
@@ -835,6 +842,7 @@ window.__ModuleLoader__.load({
               fetch(`${BASE}/judge`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
               fetch(`${BASE}/ruleset`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
             ]);
+            if (generation !== loadGeneration.current) return;
             sidebarLabel = /^pt(-|$)/i.test(String(nextSummary?.config?.language ?? 'en')) ? ptBR.panel : en.panel;
             setSummary(nextSummary);
             setAwaitingEntries(Array.isArray(entryList.entries) ? entryList.entries : []);
@@ -874,6 +882,7 @@ window.__ModuleLoader__.load({
             fetch(`${BASE}/judge`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
             fetch(`${BASE}/ruleset`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
           ]);
+          if (generation !== loadGeneration.current) return;
           sidebarLabel = /^pt(-|$)/i.test(String(nextSummary?.config?.language ?? 'en')) ? ptBR.panel : en.panel;
           setSummary(nextSummary);
           const total = Number(list.total ?? 0);
@@ -888,9 +897,10 @@ window.__ModuleLoader__.load({
           }
           setError(undefined);
         } catch (failure) {
+          if (failure?.name === 'AbortError' || generation !== loadGeneration.current) return;
           setError(String(failure?.message ?? failure));
         } finally {
-          setLoading(false);
+          if (generation === loadGeneration.current) setLoading(false);
         }
       }, [tab, page, pageSize, filter.q, filter.type, filter.memory, filter.status, filter.judgement, filter.state, filter.verdict, filter.due]);
 
@@ -898,7 +908,10 @@ window.__ModuleLoader__.load({
         load();
         const seconds = Number(refreshSeconds) > 0 ? Number(refreshSeconds) : 30;
         const timer = setInterval(load, seconds * 1000);
-        return () => clearInterval(timer);
+        return () => {
+          clearInterval(timer);
+          loadAbort.current?.abort();
+        };
       }, [load, refreshSeconds]);
 
       async function send(path, body) {
@@ -975,11 +988,14 @@ window.__ModuleLoader__.load({
         setRulesetBusy(true);
         setRulesetError(undefined);
         setRulesetMessage(undefined);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 60000);
         try {
           const response = await fetch('/api/dsh-ruleset/audit', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ window_hours: Number(ruleset?.report?.windowHours ?? 720) || 720 }),
+            signal: controller.signal,
           });
           const payload = await response.json().catch(() => undefined);
           if (!response.ok || payload?.ok === false) {
@@ -988,8 +1004,11 @@ window.__ModuleLoader__.load({
           setRulesetMessage(t('rulesetAudited'));
           await refreshRuleset();
         } catch (failure) {
-          setRulesetError(String(failure?.message ?? failure));
+          setRulesetError(
+            failure?.name === 'AbortError' ? 'A auditoria demorou mais de 60 segundos e foi cancelada.' : String(failure?.message ?? failure),
+          );
         } finally {
+          clearTimeout(timer);
           setRulesetBusy(false);
         }
       }
@@ -1266,7 +1285,6 @@ window.__ModuleLoader__.load({
         setPage(1);
         setOpen(undefined);
         setDraft(undefined);
-        setOpenPromotion(undefined);
         setFilter({ ...emptyFilter, ...patch });
       }
 
@@ -1275,7 +1293,6 @@ window.__ModuleLoader__.load({
         setPage(1);
         setOpen(undefined);
         setDraft(undefined);
-        setOpenPromotion(undefined);
         setFilter({ ...emptyFilter, ...patch });
       }
 
@@ -1284,7 +1301,6 @@ window.__ModuleLoader__.load({
         setPage(1);
         setOpen(undefined);
         setDraft(undefined);
-        setOpenPromotion(undefined);
         setFilter({ ...emptyFilter });
       }
 
@@ -1333,6 +1349,8 @@ window.__ModuleLoader__.load({
           {
             type: 'button',
             style: { ...styles.tab, ...(active ? styles.tabActive : null) },
+            role: 'tab',
+            'aria-selected': active,
             'aria-pressed': active,
             onClick: () => switchTab(id),
           },
@@ -1359,6 +1377,7 @@ window.__ModuleLoader__.load({
                 setPageSize(Number(value));
                 setPage(1);
               },
+              t('perPage'),
             ),
             h('span', { style: styles.note }, t('perPage')),
             h('button', { type: 'button', style: styles.button, disabled: page >= pages, onClick: () => setPage(page + 1) }, t('next')),
@@ -2140,19 +2159,19 @@ window.__ModuleLoader__.load({
               select(filterInput, [
                 ['', t('allTypes')],
                 ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, typeLabel(value)]),
-              ], filter.type, (value) => updateFilter({ type: value })),
+              ], filter.type, (value) => updateFilter({ type: value }), t('type')),
               select(filterInput, [
                 ['', t('allMemories')],
                 ...['lesson', 'directive', 'failure', 'profile'].map((value) => [value, memoryLabel(value)]),
-              ], filter.memory, (value) => updateFilter({ memory: value })),
+              ], filter.memory, (value) => updateFilter({ memory: value }), t('memory')),
               select(filterInput, [
                 ['', t('allStatuses')],
                 ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, statusLabel(value)]),
-              ], filter.status, (value) => updateFilter({ status: value })),
+              ], filter.status, (value) => updateFilter({ status: value }), t('status')),
               select(filterInput, [
                 ['', t('judgeAllVerdicts')],
                 ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, judgementLabel(value)]),
-              ], filter.judgement, (value) => updateFilter({ judgement: value })),
+              ], filter.judgement, (value) => updateFilter({ judgement: value }), t('judgeVerdict')),
             )
           : tab === 'promotions'
             ? h(
@@ -2168,11 +2187,11 @@ window.__ModuleLoader__.load({
                 select(filterInput, [
                   ['', t('allStates')],
                   ...['pending', 'proposed', 'approved', 'applied', 'rejected', 'verified'].map((value) => [value, statusLabel(value)]),
-                ], filter.state, (value) => updateFilter({ state: value })),
+                ], filter.state, (value) => updateFilter({ state: value }), t('status')),
                 select(filterInput, [
                   ['', t('allPromotionVerdicts')],
                   ...['helped', 'neutral', 'hurt'].map((value) => [value, verdictLabel(value)]),
-                ], filter.verdict, (value) => updateFilter({ verdict: value })),
+                ], filter.verdict, (value) => updateFilter({ verdict: value }), t('verdict')),
                 h('label', { style: { ...styles.note, display: 'flex', alignItems: 'center', gap: 6, margin: 0 } },
                   h('input', { type: 'checkbox', checked: filter.due === true, onChange: (event) => updateFilter({ due: event.target.checked }) }),
                   t('dueOnly'),
@@ -2223,7 +2242,18 @@ window.__ModuleLoader__.load({
                     { key: row.id },
                     h(
                       'tr',
-                      { style: styles.row, onClick: () => openRow(row) },
+                      {
+                        style: styles.row,
+                        tabIndex: 0,
+                        role: 'button',
+                        onClick: () => openRow(row),
+                        onKeyDown: (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            openRow(row);
+                          }
+                        },
+                      },
                       h(
                         'td',
                         { style: { ...styles.td, ...(narrow ? { width: 78 } : {}) } },
@@ -2535,13 +2565,15 @@ window.__ModuleLoader__.load({
       const value = current ?? configured;
       const known = Array.isArray(summary?.config?.languages) && summary.config.languages.length > 0
         ? summary.config.languages
-        : ['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'zh-CN'];
-      const options = [...new Set([...known, value])];
+        : ['en', 'pt-BR'];
+      const supported = ['en', 'pt-BR'];
+      const options = [...new Set([...known.filter((code) => supported.includes(code)), value])];
       return h(
         'label',
         { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' } },
         h('span', null, t('language')),
         select({ ...styles.input, minWidth: 96, width: 108 }, options.map((code) => [code, code]), value, onChange),
+        supported.includes(value) ? null : h('span', { style: styles.pill }, t('languageFallback')),
         saved !== undefined && saved === value ? h('span', { style: styles.pill }, t('languageSaved')) : null,
       );
     }
@@ -2580,10 +2612,10 @@ window.__ModuleLoader__.load({
       });
     }
 
-    function select(style, options, value, onChange) {
+    function select(style, options, value, onChange, ariaLabel) {
       return h(
         'select',
-        { style, value: value ?? '', onChange: (event) => onChange(event.target.value) },
+        { style, value: value ?? '', onChange: (event) => onChange(event.target.value), ...(ariaLabel ? { 'aria-label': ariaLabel } : {}) },
         options.map(([optionValue, label]) => h('option', { key: optionValue, value: optionValue }, label)),
       );
     }
@@ -2776,6 +2808,7 @@ window.__ModuleLoader__.load({
         card(t('settingsRuleset'), [
           toggleRow(t('settingsRulesetEnabled'), ruleset.enabled !== false, (value) => toggle('ruleset', 'enabled', value)),
           toggleRow(t('settingsRulesetAutoExport'), ruleset.autoExport !== false, (value) => toggle('ruleset', 'autoExport', value)),
+          toggleRow(t('settingsRulesetOnlyChecked'), ruleset.exportOnlyChecked !== false, (value) => toggle('ruleset', 'exportOnlyChecked', value)),
           toggleRow(t('settingsRulesetRemind'), ruleset.remindAfterChange !== false, (value) => toggle('ruleset', 'remindAfterChange', value)),
         ]),
 
