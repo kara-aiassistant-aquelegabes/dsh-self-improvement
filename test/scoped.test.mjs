@@ -71,7 +71,7 @@ test('a read on a matching file activates the rule once', () => {
   const { dshHome } = setup({ go: goRule, plain: plainRule });
   const state = { scoped: new Set() };
   const stateOf = () => state;
-  const session = { id: 's1', cwd: '/proj' };
+  const session = { id: 's1', header: { cwd: '/proj' } };
   const event = (name, file) => ({
     type: 'tool/call',
     data: { name, arguments: JSON.stringify({ file_path: file }) },
