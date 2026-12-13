@@ -152,6 +152,10 @@ window.__ModuleLoader__.load({
       settingsAutoResolve: 'Close aged pending entries',
       settingsJudgeEnabled: 'Judge new entries',
       settingsJudgeBatch: 'Entries per judge run',
+      settingsScoped: 'Path rules',
+      settingsScopedEnabled: 'Inject a rule when a matching file is touched',
+      settingsScopedRules: 'Rules per injection',
+      settingsScopedChars: 'Character budget',
       settingsConsolidate: 'Consolidation',
       settingsThreshold: 'Similarity threshold',
       settingsClusters: 'Groups per pass',
@@ -359,6 +363,10 @@ window.__ModuleLoader__.load({
       settingsAutoResolve: 'Fechar entradas antigas pendentes',
       settingsJudgeEnabled: 'Julgar entradas novas',
       settingsJudgeBatch: 'Entradas por rodada do juiz',
+      settingsScoped: 'Regras por caminho',
+      settingsScopedEnabled: 'Injetar uma regra quando um arquivo compatível for tocado',
+      settingsScopedRules: 'Regras por injeção',
+      settingsScopedChars: 'Orçamento de caracteres',
       settingsConsolidate: 'Consolidação',
       settingsThreshold: 'Limiar de similaridade',
       settingsClusters: 'Grupos por rodada',
@@ -483,6 +491,11 @@ window.__ModuleLoader__.load({
         rejected: 'recusada',
         verified: 'verificada',
       },
+    };
+
+    const TARGET_LABELS = {
+      en: { 'agents-global': 'global rule', 'agents-project': 'project rule', 'agents-scoped': 'path rule', skill: 'skill' },
+      pt: { 'agents-global': 'regra global', 'agents-project': 'regra do projeto', 'agents-scoped': 'regra por caminho', skill: 'skill' },
     };
 
     const MEMORY_LABELS = {
@@ -715,6 +728,7 @@ window.__ModuleLoader__.load({
       const verdictLabel = (value) => (portuguese ? VERDICT_LABELS.pt : VERDICT_LABELS.en)[value] ?? value;
       const judgementLabel = (value) => (portuguese ? JUDGEMENT_LABELS.pt : JUDGEMENT_LABELS.en)[value] ?? value;
       const memoryLabel = (value) => (portuguese ? MEMORY_LABELS.pt : MEMORY_LABELS.en)[value] ?? value;
+      const targetLabel = (value) => (portuguese ? TARGET_LABELS.pt : TARGET_LABELS.en)[value] ?? value;
       void hostT;
 
       const load = React.useCallback(async () => {
@@ -1387,7 +1401,7 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { style: { ...styles.note, ...styles.mono, wordBreak: 'break-word' } },
-                `${item.target || '—'} ${item.path || '—'}${item.pathInferred ? ' (inferred)' : ''}`,
+                `${item.target ? targetLabel(item.target) : '—'} ${item.path || '—'}${item.pathInferred ? ' (inferred)' : ''}`,
               ),
             ),
           ),
@@ -1933,7 +1947,7 @@ window.__ModuleLoader__.load({
                           h('div', { style: styles.mono }, row.pattern || '—'),
                           h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.id),
                         ),
-                    narrow ? null : h('td', { style: { ...styles.td, ...styles.mono } }, row.target || '—'),
+                    narrow ? null : h('td', { style: { ...styles.td, ...styles.mono } }, row.target ? targetLabel(row.target) : '—'),
                     h(
                       'td',
                       { style: { ...styles.td, ...(narrow ? { wordBreak: 'break-word' } : {}) } },
@@ -2162,6 +2176,7 @@ window.__ModuleLoader__.load({
       const autoResolve = section('autoResolve');
       const judge = section('judge');
       const consolidate = section('consolidate');
+      const scoped = section('scoped');
 
       const card = (title, children) =>
         h(
@@ -2250,6 +2265,12 @@ window.__ModuleLoader__.load({
         card(t('settingsJudge'), [
           toggleRow(t('settingsJudgeEnabled'), judge.enabled !== false, (value) => toggle('judge', 'enabled', value)),
           numberRow(t('settingsJudgeBatch'), judge.maxEntriesPerRun ?? 5, 1, 20, (value) => number('judge', 'maxEntriesPerRun', value), (value) => number('judge', 'maxEntriesPerRun', value, true)),
+        ]),
+
+        card(t('settingsScoped'), [
+          toggleRow(t('settingsScopedEnabled'), scoped.enabled !== false, (value) => toggle('scoped', 'enabled', value)),
+          numberRow(t('settingsScopedRules'), scoped.maxRules ?? 3, 1, 5, (value) => number('scoped', 'maxRules', value), (value) => number('scoped', 'maxRules', value, true)),
+          numberRow(t('settingsScopedChars'), scoped.maxChars ?? 1200, 200, 3000, (value) => number('scoped', 'maxChars', value), (value) => number('scoped', 'maxChars', value, true)),
         ]),
 
         card(t('settingsConsolidate'), [

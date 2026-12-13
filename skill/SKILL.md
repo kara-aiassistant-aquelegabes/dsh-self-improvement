@@ -33,6 +33,7 @@ top.
 | A promotion is `proposed` in agent mode (apply:false or a failed write) | call `learning_promote` again to apply it, or record `rejected` with the reason |
 | A promotion is due for review | `learning_search` with `dueReview`, judge it, record `helped`, `neutral` or `hurt` |
 | The store has active entries that say nearly the same thing | `learning_consolidate` to see the groups, then `learning_merge` on a checked group |
+| The rule only matters for one kind of file | `learning_promote` with `target: agents-scoped` and a `paths` list |
 
 Two calls cover most of it. Do not narrate the logging; one line in the reply at
 most, and only when the entry matters to the user.
@@ -69,6 +70,20 @@ unites tags and files and records the ids in `Supersedes`. Every write has a
 backup. An entry with a live promotion is refused; review or retire the rule
 first. A merged entry can be reopened later with `learning_update` if the merge
 was wrong.
+
+## Rules by path
+
+A `agents-scoped` promotion writes `$DSH_HOME/rules/<pattern>.md`. The file has a
+`paths` list in its frontmatter; the plugin injects the rule only after a read,
+write or edit touches a matching file, and only once per session.
+
+Pass `paths` as a comma-separated list of globs, for example `**/*.go,cmd/**/*.go`.
+A scoped promotion without paths is refused. The rule still has to pass the
+one-line bar. The file is created once; if it already carries another rule, the
+promotion is refused and the review can revise or retire it.
+
+Do not use a path rule for a general convention. If every file needs it, it is
+`agents-global`. If it needs steps and examples, it is a skill.
 
 ## Review accepted rules
 
@@ -176,7 +191,8 @@ The store flags a pattern after `minCount` sightings on `minTasks` days inside
 by itself. The sequence is fixed:
 
 1. `learning_promote` with the entry id and a target: `agents-global`,
-   `agents-project` or `skill`.
+   `agents-project`, `agents-scoped` or `skill`. For `agents-scoped`, pass
+   `paths`, the globs the rule applies to.
 2. Show the user the rule, the path and the snippet. One short block, not a
    lecture.
 3. On yes, write the snippet with your ordinary file tools, then
