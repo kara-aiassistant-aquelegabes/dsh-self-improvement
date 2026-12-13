@@ -1,5 +1,88 @@
 # Changelog
 
+## 0.6.3 — 2026-12-13
+
+- **Plugin settings button.** The panel header has a Settings button, like the
+  dsh-flashcards panel. It opens this bundle's page in the Plugins panel through
+  `pluginNavigation.openBundle` and scrolls to the settings section.
+- **Settings section.** The bundle page registers `plugins.bundle.config` keyed by
+  `dsh-self-improvement` and shows the live options: language, decision mode,
+  recall, review and its automatic adoption, capture, promotion application,
+  auto-resolve and judge batch. Each change is saved in the profile patch.
+- **`POST /settings`.** A partial configuration is merged into the current
+  settings value, schema-validated and written; `GET /summary` now also exposes
+  `autoResolve`.
+- Tests: 189, including the settings route, the nested merge and the previous
+  judge/review suite.
+
+## 0.6.2 — 2026-12-13
+
+- **Judge runs in the background.** The Judge button now gets an immediate
+  `started` response and the panel polls the run status. A slow model call no
+  longer holds the HTTP request open, so the browser stops showing "failed to
+  fetch" and the next click no longer races a still-running judgment.
+- The button judges one batch of up to `judge.maxEntriesPerRun` (5 by default),
+  and the cost line shows the batch rather than every pending entry. Click again
+  after the batch finishes for the next one.
+- The judge status exposes `running`, `startedAt`, `finishedAt` and `lastResult`
+  in `GET /judge`. A page reloaded during a run keeps the button disabled and
+  says "Judging…"; the result is available when the run ends.
+- Individual entry errors are included in the result line.
+- Tests: 186, including the background start/status and the route.
+
+## 0.6.1 — 2026-12-13
+
+- The panel now follows the plugin's own `language` setting instead of the host
+  UI locale. With `pt-BR` selected, the panel strings, type labels, status,
+  verdict and the judge/review controls are Portuguese; the tool descriptions and
+  the skill keep using the same setting for the next turn.
+- The panel is usable at phone widths. The header and the judge card stack, the
+  filters take the full width, the entries table keeps Type, Summary and Pattern
+  with seen/last/status inline, the promotions table keeps State and the
+  prevention rule with the verdict and manual buttons inline, and the review
+  mode selector takes the full width.
+- No horizontal overflow at 412 or 360 CSS pixels. Verified in a headless
+  Chromium with the panel rendered at both widths.
+- Fixed a client initialization order that hid the sidebar entry after the
+  language-label change: the label was read before the English dictionary was
+  declared.
+- Tests: 184, unchanged.
+
+## 0.6.0 — 2026-12-13
+
+Adds automatic recall and a review of the rules that were already accepted. The
+store, the tools, the manual flow and the agent mode from 0.5.0 are unchanged.
+
+- **Recall.** A small dynamic system-prompt section shows up to two lessons that
+  match the workspace and the latest message. It is lexical, local and budgeted
+  (700 characters), skips rules that already became AGENTS.md lines, other
+  workspaces, resolved entries and entries with a privacy marker. `recall.enabled`
+  defaults to true; `learning_search` still exists for a deliberate lookup.
+- **Capture hygiene.** A reloaded AGENTS.md or skill arrives as a user message
+  with `source.kind: "agent-instructions"`; the capture now ignores it. That
+  removes the false nudge caused by a phrase inside an instruction file. The same
+  tool failure must repeat `capture.repeatThreshold` times (default 2) before it
+  nudges once with the exact signature, and the signal is cleared after the nudge.
+- **Review accepted.** A **Review accepted** button lists the promotions in
+  `approved`, `applied` or `verified`. It re-runs the current quality bar, the
+  duplicate check, the path check, the review date, the source-entry staleness and
+  the verdict history. Manual actions keep, retire (remove with a backup) or
+  revise a rule; an accepted rule can be applied. The agent mode runs the current
+  judge prompt over the batch, one generation per rule up to `review.maxPerRun`
+  (default 5), and applies the decisions in agent mode or stages them in manual.
+  New promotions store the exact `path`; older ones infer it from the target.
+- **Rule health.** `stats.promotions` now has `byVerdict` and counts applied and
+  verified rules as due. The panel has a Rule health meter, and a due-review
+  notice is sent once per session in the same queue as the judge and capture
+  notices.
+- **Config.** New `recall` and `review` groups; new `capture.skipAgentInstructions`
+  and `capture.repeatThreshold`. `review.enabled`, `review.maxPerRun`,
+  `review.includeSkill`, `review.autoApply`, `review.staleDays` and
+  `review.notifyDue` all have conservative defaults.
+- Tests: 184, including recall selection and privacy, instruction-update capture,
+  repeated failure, review checks, keep/retire/revise/apply, legacy path
+  inference, the judge rule review, the review routes and the verdict counters.
+
 ## 0.5.0 — 2026-12-13
 
 Adds an opt-in agent decision mode and leaves the manual flow untouched.

@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'self-improvement';
     const PANEL_ID = 'self-improvement';
+    const PACKAGE_NAME = 'dsh-self-improvement';
     const BASE = '/self-improvement';
 
     const en = {
@@ -80,6 +81,76 @@ window.__ModuleLoader__.load({
       noPromotions: 'No promotion proposal. A pattern becomes one after it is seen often enough.',
       noPromotionsAgent: 'No promotion yet. A pattern becomes a rule once it was seen enough times, and the agent writes it.',
       promotionsHint: 'The agent decides and writes these rules. This section is the record of what it applied; there is no approval step.',
+      reviewAccepted: 'Review accepted',
+      reviewTitle: 'Accepted rules',
+      reviewClose: 'Close',
+      reviewManual: 'Manual',
+      reviewAgent: 'Agent',
+      reviewMode: 'Review mode',
+      reviewManualHint: 'Read each rule and decide. Keep records a verdict, Retire removes it with a backup, Revise replaces the line.',
+      reviewAgentHint: 'The agent judge reviews the batch with the current prompt and models. In agent mode it applies the decisions; in manual mode it stages them.',
+      reviewRun: 'Review with the agent',
+      reviewRunning: 'Reviewing…',
+      reviewSummary: '{total} rules · {due} due · {duplicate} duplicated · {missing} missing',
+      reviewEmpty: 'No accepted rule yet.',
+      reviewChecks: 'Checks',
+      reviewNoIssues: 'No issue found.',
+      reviewKeep: 'Keep',
+      reviewRetire: 'Retire',
+      reviewRevise: 'Revise',
+      reviewApply: 'Apply',
+      reviewSave: 'Save',
+      reviewRule: 'Rule',
+      reviewPath: 'Path',
+      reviewEvidence: 'Source',
+      reviewDecision: 'Decision',
+      reviewReason: 'Reason',
+      reviewCost: 'The agent review uses the current judge model, one generation per rule, up to {count}.',
+      reviewDone: 'Review done.',
+      reviewConfirmRetire: 'Remove this rule from its target? A backup is kept.',
+      reviewKept: 'Kept',
+      reviewRetired: 'Retired',
+      reviewRevised: 'Revised',
+      reviewApplied: 'Applied',
+      reviewHealth: 'Rule health',
+      reviewHelped: 'helped',
+      reviewNeutral: 'neutral',
+      reviewHurt: 'hurt',
+      reviewDue: 'due',
+      reviewPrivate: 'private, manual only',
+      reviewStaged: 'staged',
+      reviewNoModel: 'No model available. The checks are still shown; review manually.',
+      reviewAgentResult: 'Agent review',
+      pluginSettings: 'Settings',
+      settingsTitle: 'Plugin settings',
+      settingsIntro: 'Saved in your profile. Changes apply on the next turn; the markdown store is not touched.',
+      settingsLoading: 'Reading the settings…',
+      settingsSaved: 'Saved.',
+      settingsFailed: 'Could not save. Try again.',
+      settingsUnavailable: 'This build cannot open the plugin page from here. Open Plugins in the sidebar.',
+      settingsAssistant: 'Assistant',
+      settingsMemory: 'Memory',
+      settingsCapture: 'Capture',
+      settingsPromotion: 'Promotion',
+      settingsJudge: 'Judge',
+      settingsInfo: 'About',
+      settingsRecall: 'Recall lessons in the prompt',
+      settingsRecallItems: 'Lessons per prompt',
+      settingsReview: 'Review accepted rules',
+      settingsReviewAuto: 'Apply agent review decisions',
+      settingsReviewDue: 'Announce due reviews',
+      settingsReviewBatch: 'Rules per agent review',
+      settingsCaptureEnabled: 'Capture signals',
+      settingsCaptureNudge: 'Nudge when a lesson is unlogged',
+      settingsSkipInstructions: 'Ignore AGENTS.md updates',
+      settingsRepeat: 'Repeated failure threshold',
+      settingsAutoApply: 'Apply promotions in the background',
+      settingsAutoResolve: 'Close aged pending entries',
+      settingsJudgeEnabled: 'Judge new entries',
+      settingsJudgeBatch: 'Entries per judge run',
+      settingsStore: 'Store',
+      settingsVersion: 'Version',
+      settingsProfile: 'The data directory and agents file are edited in the profile patch.',
       errorTitle: 'Could not read the store',
       retry: 'Try again',
       unreachable: 'The host did not answer.',
@@ -197,6 +268,76 @@ window.__ModuleLoader__.load({
       noPromotions: 'Nenhuma proposta de promoção. Um padrão vira proposta depois de ser visto vezes suficientes.',
       noPromotionsAgent: 'Nenhuma promoção ainda. Um padrão vira regra depois de ser visto vezes suficientes, e o agente a escreve.',
       promotionsHint: 'O agente decide e escreve estas regras. Esta seção é o registro do que ele aplicou; não há etapa de aprovação.',
+      reviewAccepted: 'Revisar aceitas',
+      reviewTitle: 'Regras aceitas',
+      reviewClose: 'Fechar',
+      reviewManual: 'Manual',
+      reviewAgent: 'Agente',
+      reviewMode: 'Modo da revisão',
+      reviewManualHint: 'Leia cada regra e decida. Manter registra um veredito, Aposentar remove com backup, Revisar troca a linha.',
+      reviewAgentHint: 'O juiz do agente revisa o lote com o prompt e os modelos atuais. No modo agente ele aplica as decisões; no manual ele deixa para você.',
+      reviewRun: 'Revisar com o agente',
+      reviewRunning: 'Revisando…',
+      reviewSummary: '{total} regras · {due} vencidas · {duplicate} duplicadas · {missing} ausentes',
+      reviewEmpty: 'Nenhuma regra aceita ainda.',
+      reviewChecks: 'Checagens',
+      reviewNoIssues: 'Nenhum problema encontrado.',
+      reviewKeep: 'Manter',
+      reviewRetire: 'Aposentar',
+      reviewRevise: 'Revisar',
+      reviewApply: 'Aplicar',
+      reviewSave: 'Salvar',
+      reviewRule: 'Regra',
+      reviewPath: 'Caminho',
+      reviewEvidence: 'Origem',
+      reviewDecision: 'Decisão',
+      reviewReason: 'Razão',
+      reviewCost: 'A revisão do agente usa o modelo atual do juiz, uma geração por regra, até {count}.',
+      reviewDone: 'Revisão concluída.',
+      reviewConfirmRetire: 'Remover esta regra do destino? Um backup é mantido.',
+      reviewKept: 'Mantida',
+      reviewRetired: 'Aposentada',
+      reviewRevised: 'Revisada',
+      reviewApplied: 'Aplicada',
+      reviewHealth: 'Saúde das regras',
+      reviewHelped: 'ajudou',
+      reviewNeutral: 'neutra',
+      reviewHurt: 'atrapalhou',
+      reviewDue: 'vencida',
+      reviewPrivate: 'privada, só manual',
+      reviewStaged: 'estagiada',
+      reviewNoModel: 'Nenhum modelo disponível. As checagens continuam na tela; revise manualmente.',
+      reviewAgentResult: 'Revisão do agente',
+      pluginSettings: 'Configurações',
+      settingsTitle: 'Configurações do plugin',
+      settingsIntro: 'Ficam salvas no seu perfil. Valem no próximo turno; o store em Markdown não é tocado.',
+      settingsLoading: 'Lendo as configurações…',
+      settingsSaved: 'Salvo.',
+      settingsFailed: 'Não foi possível salvar. Tente de novo.',
+      settingsUnavailable: 'Esta versão não consegue abrir a página do plugin por aqui. Abra Plugins na barra.',
+      settingsAssistant: 'Assistente',
+      settingsMemory: 'Memória',
+      settingsCapture: 'Captura',
+      settingsPromotion: 'Promoções',
+      settingsJudge: 'Juiz',
+      settingsInfo: 'Sobre',
+      settingsRecall: 'Lembrar lições no prompt',
+      settingsRecallItems: 'Lições por prompt',
+      settingsReview: 'Revisar regras aceitas',
+      settingsReviewAuto: 'Aplicar decisões da revisão do agente',
+      settingsReviewDue: 'Avisar revisões vencidas',
+      settingsReviewBatch: 'Regras por revisão do agente',
+      settingsCaptureEnabled: 'Capturar sinais',
+      settingsCaptureNudge: 'Avisar quando uma lição não foi registrada',
+      settingsSkipInstructions: 'Ignorar atualizações do AGENTS.md',
+      settingsRepeat: 'Limiar de falhas repetidas',
+      settingsAutoApply: 'Aplicar promoções em segundo plano',
+      settingsAutoResolve: 'Fechar entradas antigas pendentes',
+      settingsJudgeEnabled: 'Julgar entradas novas',
+      settingsJudgeBatch: 'Entradas por rodada do juiz',
+      settingsStore: 'Store',
+      settingsVersion: 'Versão',
+      settingsProfile: 'O dataDir e o agents file são editados no patch do perfil.',
       errorTitle: 'Não foi possível ler o store',
       retry: 'Tentar de novo',
       unreachable: 'O host não respondeu.',
@@ -257,6 +398,8 @@ window.__ModuleLoader__.load({
       acceptedStatus: 'Aceitas pelo juiz',
     };
 
+    let sidebarLabel = en.panel;
+
     const TYPE_LABEL = {
       correction: 'correction',
       'knowledge-gap': 'knowledge gap',
@@ -266,6 +409,60 @@ window.__ModuleLoader__.load({
       'tool-error': 'tool error',
       promotion: 'promotion',
     };
+
+    const TYPE_LABEL_PT = {
+      correction: 'correção',
+      'knowledge-gap': 'lacuna de conhecimento',
+      'best-practice': 'boa prática',
+      'capability-gap': 'lacuna de capacidade',
+      environment: 'ambiente',
+      'tool-error': 'erro de ferramenta',
+      promotion: 'promoção',
+    };
+
+    const STATUS_LABELS = {
+      en: {
+        pending: 'pending',
+        approved: 'approved',
+        resolved: 'resolved',
+        promoted: 'promoted',
+        'wont-fix': 'wont fix',
+        proposed: 'proposed',
+        applied: 'applied',
+        rejected: 'rejected',
+        verified: 'verified',
+      },
+      pt: {
+        pending: 'pendente',
+        approved: 'aprovada',
+        resolved: 'resolvida',
+        promoted: 'promovida',
+        'wont-fix': 'não corrigir',
+        proposed: 'proposta',
+        applied: 'aplicada',
+        rejected: 'recusada',
+        verified: 'verificada',
+      },
+    };
+
+    const VERDICT_LABELS = {
+      en: { helped: 'helped', neutral: 'neutral', hurt: 'hurt' },
+      pt: { helped: 'ajudou', neutral: 'neutra', hurt: 'atrapalhou' },
+    };
+
+    const JUDGEMENT_LABELS = {
+      en: { promote: 'promote', keep: 'keep', deny: 'deny', 'needs-evidence': 'needs evidence' },
+      pt: { promote: 'promover', keep: 'manter', deny: 'recusar', 'needs-evidence': 'falta evidência' },
+    };
+
+    /** One dictionary lookup with `{name}` interpolation. */
+    function translate(dictionary, key, vars) {
+      let text = dictionary[key] ?? en[key] ?? key;
+      if (vars !== undefined && vars !== null && typeof vars === 'object') {
+        text = text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] !== undefined ? String(vars[name]) : match));
+      }
+      return text;
+    }
 
     const styles = {
       page: {
@@ -406,7 +603,7 @@ window.__ModuleLoader__.load({
      *
      * @param {object} props - `{t, refreshSeconds}` from the slot injection.
      */
-    function Panel({ t, refreshSeconds }) {
+    function Panel({ t: hostT, refreshSeconds, openSettings }) {
       const [summary, setSummary] = React.useState(undefined);
       const [rows, setRows] = React.useState([]);
       const [error, setError] = React.useState(undefined);
@@ -426,6 +623,48 @@ window.__ModuleLoader__.load({
       const [judgeResult, setJudgeResult] = React.useState(undefined);
       const [judgeSaved, setJudgeSaved] = React.useState(false);
       const [probe, setProbe] = React.useState(undefined);
+      const [reviewOpen, setReviewOpen] = React.useState(false);
+      const [review, setReview] = React.useState(undefined);
+      const [reviewMode, setReviewMode] = React.useState('manual');
+      const [reviewBusy, setReviewBusy] = React.useState(false);
+      const [reviewRun, setReviewRun] = React.useState(undefined);
+      const [reviewMessage, setReviewMessage] = React.useState(undefined);
+      const [reviewError, setReviewError] = React.useState(undefined);
+      const [reviewEdits, setReviewEdits] = React.useState({});
+      const [reviewVerdicts, setReviewVerdicts] = React.useState({});
+      const [narrow, setNarrow] = React.useState(() => {
+        try {
+          return window.matchMedia('(max-width: 760px)').matches;
+        } catch {
+          return false;
+        }
+      });
+
+      React.useEffect(() => {
+        let media;
+        try {
+          media = window.matchMedia('(max-width: 760px)');
+        } catch {
+          return undefined;
+        }
+        const update = () => setNarrow(media.matches);
+        update();
+        media.addEventListener?.('change', update);
+        return () => media.removeEventListener?.('change', update);
+      }, []);
+
+      // The panel follows the plugin's own language setting, not the host UI
+      // locale. The selector writes `language`; the same value is what the tool
+      // descriptions and the skill use, so the two cannot disagree.
+      const uiLanguage = language ?? summary?.config?.language ?? 'en';
+      const portuguese = /^pt(-|$)/i.test(String(uiLanguage));
+      const dictionary = portuguese ? ptBR : en;
+      const t = (key, vars) => translate(dictionary, key, vars);
+      const typeLabel = (value) => (portuguese ? TYPE_LABEL_PT : TYPE_LABEL)[value] ?? value;
+      const statusLabel = (value) => (portuguese ? STATUS_LABELS.pt : STATUS_LABELS.en)[value] ?? value;
+      const verdictLabel = (value) => (portuguese ? VERDICT_LABELS.pt : VERDICT_LABELS.en)[value] ?? value;
+      const judgementLabel = (value) => (portuguese ? JUDGEMENT_LABELS.pt : JUDGEMENT_LABELS.en)[value] ?? value;
+      void hostT;
 
       const load = React.useCallback(async () => {
         try {
@@ -441,6 +680,7 @@ window.__ModuleLoader__.load({
               .then((r) => (r.ok ? r.json() : undefined))
               .catch(() => undefined),
           ]);
+          sidebarLabel = /^pt(-|$)/i.test(String(nextSummary?.config?.language ?? 'en')) ? ptBR.panel : en.panel;
           setSummary(nextSummary);
           setRows(Array.isArray(nextRows.entries) ? nextRows.entries : []);
           if (nextJudge !== undefined) {
@@ -471,6 +711,64 @@ window.__ModuleLoader__.load({
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error?.message ?? 'request failed');
         return payload;
+      }
+
+      async function get(path) {
+        const response = await fetch(`${BASE}${path}`, { headers: { accept: 'application/json' } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error?.message ?? 'request failed');
+        return payload;
+      }
+
+      async function openReview() {
+        setReviewOpen(true);
+        setReviewError(undefined);
+        setReviewMessage(undefined);
+        setReview(undefined);
+        try {
+          const payload = await get('/review');
+          setReview(payload);
+        } catch (failure) {
+          setReviewError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function refreshReview() {
+        const [nextReview, nextSummary] = await Promise.all([get('/review'), get('/summary')]);
+        setReview(nextReview);
+        setSummary(nextSummary);
+        return nextReview;
+      }
+
+      async function actOnReview(item, decision, extra = {}) {
+        if (decision === 'retire' && !window.confirm(t('reviewConfirmRetire'))) return;
+        setReviewBusy(true);
+        setReviewError(undefined);
+        setReviewMessage(undefined);
+        try {
+          await send('/review', { id: item.id, decision, ...extra });
+          setReviewMessage(`${item.id}: ${decision === 'keep' ? t('reviewKept') : decision === 'retire' ? t('reviewRetired') : decision === 'revise' ? t('reviewRevised') : t('reviewApplied')}`);
+          await refreshReview();
+        } catch (failure) {
+          setReviewError(String(failure?.message ?? failure));
+        } finally {
+          setReviewBusy(false);
+        }
+      }
+
+      async function runAgentReview() {
+        setReviewBusy(true);
+        setReviewError(undefined);
+        setReviewRun(undefined);
+        try {
+          const payload = await send('/review/agent', { mode: reviewMode });
+          setReviewRun(payload);
+          await refreshReview();
+        } catch (failure) {
+          setReviewError(String(failure?.message ?? failure));
+        } finally {
+          setReviewBusy(false);
+        }
       }
 
       async function save(id) {
@@ -576,10 +874,31 @@ window.__ModuleLoader__.load({
         setJudgeResult(undefined);
         try {
           const payload = await send('/judge', { op: 'run', ids });
-          setJudgeResult(payload);
-          await load();
+          if (payload.started !== true) {
+            setJudgeResult(payload);
+            await load();
+            return;
+          }
+          setJudgeResult({ ...payload, judging: true });
+          const deadline = Date.now() + 15 * 60 * 1000;
+          while (Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const next = await get('/judge');
+            setJudge(next);
+            if (next.running !== true) {
+              setJudgeResult(next.lastResult ?? { ok: true, judged: [], skipped: [], errors: [] });
+              await load();
+              return;
+            }
+          }
+          setJudgeResult({ ok: false, problem: 'the judgment is still running; refresh to see the result' });
         } catch (failure) {
           setJudgeResult({ ok: false, problem: String(failure?.message ?? failure) });
+          try {
+            await load();
+          } catch {
+            // The page can still show the error without the refreshed status.
+          }
         } finally {
           setJudgeBusy(false);
         }
@@ -644,6 +963,7 @@ window.__ModuleLoader__.load({
       const approved = Array.isArray(summary?.approved) ? summary.approved : [];
       const currentMode = summary?.config?.promotion?.mode === 'agent' ? 'agent' : 'manual';
       const agentMode = currentMode === 'agent';
+      const byVerdict = stats?.promotions?.byVerdict ?? {};
       const meterCards = agentMode
         ? [
             meter(t('entries'), stats?.total),
@@ -651,6 +971,7 @@ window.__ModuleLoader__.load({
             meter(t('pending'), stats?.byStatus?.pending ?? 0),
             meter(t('promotions'), stats?.promotions?.total ?? 0),
             meter(t('dueReview'), stats?.promotions?.due ?? 0),
+            meter(t('reviewHealth'), `${byVerdict.helped ?? 0} / ${byVerdict.neutral ?? 0} / ${byVerdict.hurt ?? 0}`),
           ]
         : [
             meter(t('awaiting'), summary?.awaiting ?? 0),
@@ -659,10 +980,15 @@ window.__ModuleLoader__.load({
             meter(t('pending'), stats?.byStatus?.pending ?? 0),
             meter(t('promotions'), stats?.promotions?.total ?? 0),
             meter(t('dueReview'), stats?.promotions?.due ?? 0),
+            meter(t('reviewHealth'), `${byVerdict.helped ?? 0} / ${byVerdict.neutral ?? 0} / ${byVerdict.hurt ?? 0}`),
           ];
       const pendingCount = stats?.byStatus?.pending ?? 0;
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
       const usingDefault = judge?.resolved?.source === 'default';
+      const filterInput = narrow ? { ...styles.input, width: '100%', minWidth: 0 } : styles.input;
+      const maxBatch = Math.max(1, Number(judge?.limits?.maxEntriesPerRun ?? summary?.config?.judge?.maxEntriesPerRun ?? 5));
+      const batchCount = Math.min(pendingCount, maxBatch);
+      const judgeRunning = judgeBusy || judge?.running === true;
       const modelCount = Math.max(1, judgeForm?.models?.length ?? 0);
       const fastEnabled = judgeForm?.fast?.enabled === true;
 
@@ -693,7 +1019,7 @@ window.__ModuleLoader__.load({
           { style: styles.judgeCard },
           h(
             'div',
-            { style: styles.head },
+            { style: { ...styles.head, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch', gap: 8 } : {}) } },
             h(
               'div',
               null,
@@ -713,17 +1039,17 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+              { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
               h('button', { type: 'button', style: styles.button, onClick: () => setJudgeOpen(!judgeOpen) }, judgeOpen ? t('judgeClose') : t('judgeOpen')),
               h(
                 'button',
                 {
                   type: 'button',
                   style: { ...styles.button, ...styles.buttonPrimary },
-                  disabled: judgeBusy || pendingCount === 0,
+                  disabled: judgeRunning || pendingCount === 0,
                   onClick: () => runJudge(),
                 },
-                judgeBusy ? t('judgeRunning') : t('judgePending', { count: String(pendingCount) }),
+                judgeRunning ? t('judgeRunning') : t('judgePending', { count: String(batchCount) }),
               ),
             ),
           ),
@@ -732,9 +1058,9 @@ window.__ModuleLoader__.load({
             'p',
             { style: styles.note },
             t('judgeCost', {
-              entries: String(pendingCount),
-              fast: fastEnabled ? String(pendingCount) : '0',
-              generations: String(pendingCount * modelCount),
+              entries: String(batchCount),
+              fast: fastEnabled ? String(batchCount) : '0',
+              generations: String(batchCount * modelCount),
             }),
           ),
 
@@ -743,12 +1069,15 @@ window.__ModuleLoader__.load({
             : h(
                 'div',
                 { style: judgeResult.ok === false ? styles.error : styles.banner },
-                judgeResult.ok === false
-                  ? judgeResult.problem
-                  : (judgeResult.judged ?? [])
-                      .map((item) => `${item.id}: ${item.verdict} ${item.applied ? '✓' : '(not applied)'}`)
-                      .concat((judgeResult.skipped ?? []).map((item) => `${item.id}: skipped`))
-                      .join(' · ') || '—',
+                judgeResult.judging === true
+                  ? t('judgeRunning')
+                  : judgeResult.ok === false
+                    ? judgeResult.problem
+                    : (judgeResult.judged ?? [])
+                        .map((item) => `${item.id}: ${item.verdict} ${item.applied ? '✓' : '(not applied)'}`)
+                        .concat((judgeResult.skipped ?? []).map((item) => `${item.id}: skipped`))
+                        .concat((judgeResult.errors ?? []).map((item) => `${item.id}: error (${item.problem})`))
+                        .join(' · ') || '—',
               ),
 
           judgeOpen
@@ -948,12 +1277,177 @@ window.__ModuleLoader__.load({
         );
       }
 
+      function reviewItem(item) {
+        const verdict = reviewVerdicts[item.id] ?? 'neutral';
+        const edit = reviewEdits[item.id] ?? item.rule;
+        return h(
+          'div',
+          { key: item.id, style: { ...styles.detail, marginBottom: 10 } },
+          h(
+            'div',
+            { style: { display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', ...(narrow ? { flexDirection: 'column' } : {}) } },
+            h(
+              'div',
+              null,
+              h(
+                'div',
+                { style: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' } },
+                h('span', { style: styles.pill }, statusLabel(item.state || 'applied')),
+                h('span', { style: styles.mono }, item.id),
+                h('span', { style: styles.mono }, item.pattern || ''),
+                item.due ? h('span', { style: styles.pill }, t('reviewDue')) : null,
+                item.private ? h('span', { style: styles.pill }, t('reviewPrivate')) : null,
+              ),
+              h('div', { style: { marginTop: 4, wordBreak: 'break-word' } }, item.rule || '—'),
+              h(
+                'div',
+                { style: { ...styles.note, ...styles.mono, wordBreak: 'break-word' } },
+                `${item.target || '—'} ${item.path || '—'}${item.pathInferred ? ' (inferred)' : ''}`,
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { style: { ...styles.note, marginTop: 6 } },
+            h('strong', null, `${t('reviewChecks')}: `),
+            item.checks?.length ? item.checks.join(' · ') : t('reviewNoIssues'),
+          ),
+          item.entry
+            ? h(
+                'div',
+                { style: { ...styles.note, ...styles.mono } },
+                `${t('reviewEvidence')}: ${item.entry.id} ${item.entry.status} ${item.entry.count}x ${item.entry.last}`,
+              )
+            : null,
+          h(
+            'div',
+            { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, alignItems: 'center' } },
+            h('span', { style: styles.note }, t('reviewDecision')),
+            select(
+              styles.input,
+              [
+                ['helped', t('reviewHelped')],
+                ['neutral', t('reviewNeutral')],
+                ['hurt', t('reviewHurt')],
+              ],
+              verdict,
+              (value) => setReviewVerdicts({ ...reviewVerdicts, [item.id]: value }),
+            ),
+            h(
+              'button',
+              { type: 'button', style: styles.button, disabled: reviewBusy, onClick: () => actOnReview(item, 'keep', { verdict }) },
+              t('reviewKeep'),
+            ),
+            item.state === 'approved'
+              ? h(
+                  'button',
+                  { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: reviewBusy, onClick: () => actOnReview(item, 'apply') },
+                  t('reviewApply'),
+                )
+              : null,
+            h(
+              'button',
+              { type: 'button', style: { ...styles.button, ...styles.buttonDanger }, disabled: reviewBusy, onClick: () => actOnReview(item, 'retire') },
+              t('reviewRetire'),
+            ),
+          ),
+          h(
+            'div',
+            { style: { marginTop: 6 } },
+            h('textarea', {
+              style: { ...styles.textarea, minHeight: 54 },
+              value: edit,
+              onChange: (event) => setReviewEdits({ ...reviewEdits, [item.id]: event.target.value }),
+            }),
+            h(
+              'button',
+              { type: 'button', style: { ...styles.button, marginTop: 4 }, disabled: reviewBusy, onClick: () => actOnReview(item, 'revise', { rule: edit }) },
+              t('reviewRevise'),
+            ),
+          ),
+        );
+      }
+
+      function reviewSection() {
+        if (!reviewOpen) return null;
+        const items = Array.isArray(review?.items) ? review.items : [];
+        const counts = review?.summary ?? {};
+        const maxPerRun = summary?.config?.review?.maxPerRun ?? 5;
+        return h(
+          'div',
+          { style: { ...styles.detail, marginBottom: 16 } },
+          h(
+            'div',
+            { style: { ...styles.head, marginBottom: 8, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
+            h(
+              'div',
+              null,
+              h('h2', { style: { ...styles.sectionTitle, margin: 0 } }, t('reviewTitle')),
+              h(
+                'p',
+                { style: styles.note },
+                t('reviewSummary', {
+                  total: String(counts.total ?? 0),
+                  due: String(counts.due ?? 0),
+                  duplicate: String(counts.duplicate ?? 0),
+                  missing: String(counts.missing ?? 0),
+                }),
+              ),
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } },
+              h('span', { style: styles.note }, t('reviewMode')),
+              select(
+                filterInput,
+                [
+                  ['manual', t('reviewManual')],
+                  ['agent', t('reviewAgent')],
+                ],
+                reviewMode,
+                setReviewMode,
+              ),
+              reviewMode === 'agent'
+                ? h(
+                    'button',
+                    { type: 'button', style: { ...styles.button, ...styles.buttonPrimary }, disabled: reviewBusy, onClick: runAgentReview },
+                    reviewBusy ? t('reviewRunning') : t('reviewRun'),
+                  )
+                : null,
+              h('button', { type: 'button', style: styles.button, onClick: () => setReviewOpen(false) }, t('reviewClose')),
+            ),
+          ),
+          h('p', { style: styles.note }, t(reviewMode === 'agent' ? 'reviewAgentHint' : 'reviewManualHint')),
+          reviewMode === 'agent' ? h('p', { style: styles.note }, t('reviewCost', { count: String(maxPerRun) })) : null,
+          reviewError ? h('div', { style: { ...styles.error, marginBottom: 8 } }, reviewError) : null,
+          reviewMessage ? h('div', { style: { ...styles.banner, marginBottom: 8 } }, reviewMessage) : null,
+          reviewRun
+            ? h(
+                'div',
+                { style: { ...styles.detail, marginBottom: 10 } },
+                h('strong', null, t('reviewAgentResult')),
+                reviewRun.note ? h('div', { style: styles.note }, reviewRun.note) : null,
+                (reviewRun.results ?? []).map((result) =>
+                  h(
+                    'div',
+                    { key: result.id, style: { ...styles.note, ...styles.mono } },
+                    `${result.id}: ${result.decision ?? 'error'} ${result.confidence !== undefined ? result.confidence.toFixed(2) : ''} ${
+                      result.applied ? '✓' : t('reviewStaged')
+                    } ${result.reason ?? result.problem ?? ''}`,
+                  ),
+                ),
+              )
+            : null,
+          items.length === 0 ? h('p', { style: styles.note }, t('reviewEmpty')) : items.map((item) => reviewItem(item)),
+        );
+      }
+
       return h(
         'div',
-        { style: styles.page, 'data-self-improvement-panel': true },
+        { style: { ...styles.page, ...(narrow ? { padding: '14px 14px 32px' } : {}) }, 'data-self-improvement-panel': true },
         h(
           'div',
-          { style: styles.head },
+          { style: { ...styles.head, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
           h(
             'div',
             null,
@@ -965,10 +1459,21 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
-            { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+            { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
             loading ? h('span', { style: styles.pill }, t('indexing')) : null,
             modeControl(t, currentMode, applyMode, modeSaved),
             languageControl(t, summary, language, applyLanguage, languageSaved),
+            h(
+              'button',
+              {
+                type: 'button',
+                style: styles.button,
+                onClick: () => {
+                  if (typeof openSettings !== 'function' || openSettings() !== true) setError(t('settingsUnavailable'));
+                },
+              },
+              t('pluginSettings'),
+            ),
             h('button', { type: 'button', style: styles.button, onClick: load }, t('refresh')),
           ),
         ),
@@ -1003,23 +1508,23 @@ window.__ModuleLoader__.load({
           'div',
           { style: styles.filters },
           h('input', {
-            style: styles.input,
+            style: filterInput,
             placeholder: t('searchPlaceholder'),
             value: filter.q,
             onChange: (event) => setFilter({ ...filter, q: event.target.value }),
             'aria-label': t('search'),
           }),
-          select(styles.input, [
+          select(filterInput, [
             ['', t('allTypes')],
-            ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, TYPE_LABEL[value] ?? value]),
+            ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, typeLabel(value)]),
           ], filter.type, (value) => setFilter({ ...filter, type: value })),
-          select(styles.input, [
+          select(filterInput, [
             ['', t('allStatuses')],
-            ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, value]),
+            ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, statusLabel(value)]),
           ], filter.status, (value) => setFilter({ ...filter, status: value })),
-          select(styles.input, [
+          select(filterInput, [
             ['', t('judgeAllVerdicts')],
-            ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, value]),
+            ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, judgementLabel(value)]),
           ], filter.judgement, (value) => setFilter({ ...filter, judgement: value })),
         ),
 
@@ -1027,20 +1532,20 @@ window.__ModuleLoader__.load({
           ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.status.length > 0 || filter.judgement.length > 0 ? t('emptyFiltered') : t('empty'))
           : h(
               'table',
-              { style: styles.table },
+              { style: { ...styles.table, ...(narrow ? { tableLayout: 'fixed' } : {}) } },
               h(
                 'thead',
                 null,
                 h(
                   'tr',
                   null,
-                  h('th', { style: styles.th }, t('type')),
+                  h('th', { style: { ...styles.th, ...(narrow ? { width: 78 } : {}) } }, t('type')),
                   h('th', { style: styles.th }, t('summary')),
-                  h('th', { style: styles.th }, t('pattern')),
-                  h('th', { style: styles.th }, t('seen')),
-                  h('th', { style: styles.th }, t('last')),
-                  h('th', { style: styles.th }, t('judgeVerdict')),
-                  h('th', { style: styles.th }, t('status')),
+                  h('th', { style: { ...styles.th, ...(narrow ? { width: 104 } : {}) } }, t('pattern')),
+                  narrow ? null : h('th', { style: styles.th }, t('seen')),
+                  narrow ? null : h('th', { style: styles.th }, t('last')),
+                  narrow ? null : h('th', { style: styles.th }, t('judgeVerdict')),
+                  narrow ? null : h('th', { style: styles.th }, t('status')),
                 ),
               ),
               h(
@@ -1053,30 +1558,52 @@ window.__ModuleLoader__.load({
                     h(
                       'tr',
                       { style: styles.row, onClick: () => openRow(row) },
-                      h('td', { style: styles.td }, h('span', { style: styles.pill }, TYPE_LABEL[row.type] ?? row.type)),
+                      h(
+                        'td',
+                        { style: { ...styles.td, ...(narrow ? { width: 78 } : {}) } },
+                        h('span', { style: styles.pill }, typeLabel(row.type)),
+                      ),
                       h(
                         'td',
                         { style: styles.td },
                         h('div', null, row.summary),
-                        h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, `${row.id} · ${row.area}`),
+                        h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-word' } }, `${row.id} · ${row.area}`),
+                        narrow
+                          ? h(
+                              'div',
+                              { style: { ...styles.note, margin: '4px 0 0' } },
+                              `${row.count}x · ${row.last}`,
+                              row.judgement ? ` · ${judgementLabel(row.judgement)}` : '',
+                              ' ',
+                              h('span', { style: styles.pill }, statusLabel(row.status)),
+                            )
+                          : null,
                       ),
-                      h('td', { style: { ...styles.td, ...styles.mono } }, row.pattern || '—'),
-                      h('td', { style: styles.td }, String(row.count)),
-                      h('td', { style: { ...styles.td, ...styles.mono } }, row.last),
                       h(
                         'td',
-                        { style: styles.td },
-                        row.judgement
-                          ? h('span', { style: styles.pill }, `${row.judgement} ${row.confidence ?? ''}`.trim())
-                          : h('span', { style: { ...styles.note } }, '—'),
-                        row.decidedBy ? h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.decidedBy) : null,
+                        { style: { ...styles.td, ...styles.mono, ...(narrow ? { width: 104, wordBreak: 'break-word' } : {}) } },
+                        row.pattern || '—',
                       ),
-                      h(
-                        'td',
-                        { style: styles.td },
-                        h('span', { style: styles.pill }, row.status),
-                        saved === row.id ? h('span', { style: { ...styles.pill, marginLeft: 6 } }, t('saved')) : null,
-                      ),
+                      narrow ? null : h('td', { style: styles.td }, String(row.count)),
+                      narrow ? null : h('td', { style: { ...styles.td, ...styles.mono } }, row.last),
+                      narrow
+                        ? null
+                        : h(
+                            'td',
+                            { style: styles.td },
+                            row.judgement
+                              ? h('span', { style: styles.pill }, `${judgementLabel(row.judgement)} ${row.confidence ?? ''}`.trim())
+                              : h('span', { style: { ...styles.note } }, '—'),
+                            row.decidedBy ? h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.decidedBy) : null,
+                          ),
+                      narrow
+                        ? null
+                        : h(
+                            'td',
+                            { style: styles.td },
+                            h('span', { style: styles.pill }, statusLabel(row.status)),
+                            saved === row.id ? h('span', { style: { ...styles.pill, marginLeft: 6 } }, t('saved')) : null,
+                          ),
                     ),
                     open === row.id && draft !== undefined
                       ? h(
@@ -1084,7 +1611,7 @@ window.__ModuleLoader__.load({
                           { key: `${row.id}-detail` },
                           h(
                             'td',
-                            { colSpan: 7, style: styles.td },
+                            { colSpan: narrow ? 3 : 7, style: styles.td },
                             h(
                               'div',
                               { style: styles.detail },
@@ -1167,13 +1694,21 @@ window.__ModuleLoader__.load({
               ),
             ),
 
-        h('h2', { style: styles.sectionTitle }, t('promotions')),
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
+          h('h2', { style: styles.sectionTitle }, t('promotions')),
+          stats?.promotions?.total > 0
+            ? h('button', { type: 'button', style: { ...styles.button, ...(narrow ? { width: '100%' } : {}) }, onClick: openReview }, t('reviewAccepted'))
+            : null,
+        ),
+        reviewOpen ? reviewSection() : null,
         agentMode ? h('p', { style: styles.note }, t('promotionsHint')) : null,
         promotions.length === 0
           ? h('p', { style: styles.note }, t(agentMode ? 'noPromotionsAgent' : 'noPromotions'))
           : h(
               'table',
-              { style: styles.table },
+              { style: { ...styles.table, ...(narrow ? { tableLayout: 'fixed' } : {}) } },
               h(
                 'thead',
                 null,
@@ -1181,10 +1716,10 @@ window.__ModuleLoader__.load({
                   'tr',
                   null,
                   h('th', { style: styles.th }, t('state')),
-                  h('th', { style: styles.th }, t('pattern')),
-                  h('th', { style: styles.th }, t('target')),
+                  narrow ? null : h('th', { style: styles.th }, t('pattern')),
+                  narrow ? null : h('th', { style: styles.th }, t('target')),
                   h('th', { style: styles.th }, t('action')),
-                  h('th', { style: styles.th }, t('verdict')),
+                  narrow ? null : h('th', { style: styles.th }, t('verdict')),
                 ),
               ),
               h(
@@ -1194,24 +1729,38 @@ window.__ModuleLoader__.load({
                   h(
                     'tr',
                     { key: row.id },
-                    h('td', { style: styles.td }, h('span', { style: styles.pill }, row.state || 'pending')),
                     h(
                       'td',
-                      { style: styles.td },
-                      h('div', { style: styles.mono }, row.pattern || '—'),
-                      h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.id),
+                      { style: { ...styles.td, ...(narrow ? { width: 82 } : {}) } },
+                      h('span', { style: styles.pill }, statusLabel(row.state || 'pending')),
                     ),
-                    h('td', { style: { ...styles.td, ...styles.mono } }, row.target || '—'),
-                    h('td', { style: styles.td }, row.summary || row.action || '—'),
+                    narrow
+                      ? null
+                      : h(
+                          'td',
+                          { style: styles.td },
+                          h('div', { style: styles.mono }, row.pattern || '—'),
+                          h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.id),
+                        ),
+                    narrow ? null : h('td', { style: { ...styles.td, ...styles.mono } }, row.target || '—'),
                     h(
                       'td',
-                      { style: styles.td },
-                      row.verdict ? h('span', { style: styles.pill }, row.verdict) : null,
-                      agentMode
-                        ? null
-                        : h(
+                      { style: { ...styles.td, ...(narrow ? { wordBreak: 'break-word' } : {}) } },
+                      row.summary || row.action || '—',
+                      narrow
+                        ? h(
                             'div',
-                            { style: styles.actions },
+                            { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)', marginTop: 4, wordBreak: 'break-word' } },
+                            `${row.pattern || '—'} · ${row.target || '—'} · ${row.id}`,
+                          )
+                        : null,
+                      narrow && row.verdict
+                        ? h('div', { style: { marginTop: 4 } }, h('span', { style: styles.pill }, verdictLabel(row.verdict)))
+                        : null,
+                      narrow && !agentMode
+                        ? h(
+                            'div',
+                            { style: { ...styles.actions, flexWrap: 'wrap', marginTop: 6 } },
                             row.state === 'pending' || row.state === 'proposed'
                               ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
                               : null,
@@ -1221,8 +1770,31 @@ window.__ModuleLoader__.load({
                             row.state === 'applied'
                               ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
                               : null,
-                          ),
+                          )
+                        : null,
                     ),
+                    narrow
+                      ? null
+                      : h(
+                          'td',
+                          { style: styles.td },
+                          row.verdict ? h('span', { style: styles.pill }, verdictLabel(row.verdict)) : null,
+                          agentMode
+                            ? null
+                            : h(
+                                'div',
+                                { style: { ...styles.actions, flexWrap: 'wrap' } },
+                                row.state === 'pending' || row.state === 'proposed'
+                                  ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
+                                  : null,
+                                row.state === 'pending' || row.state === 'proposed'
+                                  ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'reject') }, t('reject'))
+                                  : null,
+                                row.state === 'applied'
+                                  ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
+                                  : null,
+                              ),
+                        ),
                   ),
                 ),
               ),
@@ -1306,8 +1878,225 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /**
+     * The plugin settings page in the Plugins panel.
+     *
+     * It reads the resolved configuration from `/summary` and writes a partial
+     * patch to `/settings`; the host merges it into the profile patch and the
+     * schema validates it. The markdown store is never touched here.
+     */
+    function PluginSettings() {
+      const [summary, setSummary] = React.useState(undefined);
+      const [draft, setDraft] = React.useState(undefined);
+      const [loading, setLoading] = React.useState(true);
+      const [saved, setSaved] = React.useState(false);
+      const [error, setError] = React.useState(undefined);
+
+      const language = draft?.language ?? summary?.config?.language ?? 'en';
+      const portuguese = /^pt(-|$)/i.test(String(language));
+      const t = (key, vars) => translate(portuguese ? ptBR : en, key, vars);
+
+      const load = React.useCallback(async () => {
+        setError(undefined);
+        try {
+          const response = await fetch(`${BASE}/summary`, { headers: { accept: 'application/json' } });
+          if (!response.ok) throw new Error(`http ${response.status}`);
+          const data = await response.json();
+          setSummary(data);
+          setDraft(data.config);
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        } finally {
+          setLoading(false);
+        }
+      }, []);
+
+      React.useEffect(() => {
+        load();
+      }, [load]);
+
+      async function persist(patch) {
+        setSaved(false);
+        setError(undefined);
+        try {
+          const response = await fetch(`${BASE}/settings`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ config: patch }),
+          });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok) throw new Error(payload?.error?.message ?? `http ${response.status}`);
+          if (payload?.config) setDraft((current) => ({ ...current, ...payload.config }));
+          setSaved(true);
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
+      function setTop(key, value) {
+        setDraft((current) => ({ ...current, [key]: value }));
+        persist({ [key]: value });
+      }
+
+      function setSection(key, value) {
+        setDraft((current) => ({ ...current, [key]: value }));
+        persist({ [key]: value });
+      }
+
+      function section(key) {
+        return draft?.[key] !== null && typeof draft?.[key] === 'object' ? draft[key] : {};
+      }
+
+      function toggle(key, field, value) {
+        setSection(key, { ...section(key), [field]: value });
+      }
+
+      function number(key, field, value, commit = false) {
+        const next = { ...section(key), [field]: value };
+        setDraft((current) => ({ ...current, [key]: next }));
+        if (commit) persist({ [key]: next });
+      }
+
+      if (loading || draft === undefined) {
+        return h('p', { style: styles.note }, t('settingsLoading'));
+      }
+
+      const languages = Array.isArray(summary?.config?.languages) && summary.config.languages.length > 0
+        ? summary.config.languages
+        : ['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'zh-CN'];
+      const recall = section('recall');
+      const review = section('review');
+      const capture = section('capture');
+      const promotion = section('promotion');
+      const autoResolve = section('autoResolve');
+      const judge = section('judge');
+
+      const card = (title, children) =>
+        h(
+          'div',
+          { style: { ...styles.detail, marginBottom: 12 } },
+          h('h3', { style: { ...styles.judgeSubtitle, margin: '0 0 6px' } }, title),
+          ...children,
+        );
+
+      const toggleRow = (label, checked, onChange) =>
+        h(
+          'label',
+          { style: { display: 'flex', alignItems: 'center', gap: 8, margin: '7px 0', fontSize: 12.5 } },
+          h('input', { type: 'checkbox', checked, onChange: (event) => onChange(event.target.checked) }),
+          h('span', null, label),
+        );
+
+      const numberRow = (label, value, min, max, onChange, onCommit) =>
+        h(
+          'label',
+          { style: styles.field },
+          h('span', { style: styles.label }, label),
+          h('input', {
+            type: 'number',
+            min,
+            max,
+            style: { ...styles.input, minWidth: 120, width: 150 },
+            value: value ?? '',
+            onChange: (event) => onChange(Number(event.target.value)),
+            onBlur: (event) => onCommit(Number(event.target.value)),
+          }),
+        );
+
+      return h(
+        'div',
+        { style: { padding: '4px 0 24px', maxWidth: 760 }, 'data-self-improvement-settings': true },
+        h('h2', { style: { ...styles.sectionTitle, margin: '0 0 4px' } }, t('settingsTitle')),
+        h('p', { style: { ...styles.note, marginTop: 0 } }, t('settingsIntro')),
+        error ? h('div', { style: { ...styles.error, marginBottom: 10 } }, error) : null,
+        saved ? h('div', { style: { ...styles.banner, marginBottom: 10 } }, t('settingsSaved')) : null,
+
+        card(t('settingsAssistant'), [
+          h(
+            'label',
+            { style: styles.field },
+            h('span', { style: styles.label }, t('language')),
+            select(styles.input, languages.map((code) => [code, code]), language, (value) => setTop('language', value)),
+          ),
+          h(
+            'label',
+            { style: styles.field },
+            h('span', { style: styles.label }, t('mode')),
+            select(
+              styles.input,
+              [
+                ['agent', t('modeAgent')],
+                ['manual', t('modeManual')],
+              ],
+              promotion.mode ?? 'manual',
+              (value) => setSection('promotion', { ...promotion, mode: value }),
+            ),
+          ),
+        ]),
+
+        card(t('settingsMemory'), [
+          toggleRow(t('settingsRecall'), recall.enabled !== false, (value) => toggle('recall', 'enabled', value)),
+          numberRow(t('settingsRecallItems'), recall.maxItems ?? 2, 1, 5, (value) => number('recall', 'maxItems', value), (value) => number('recall', 'maxItems', value, true)),
+          toggleRow(t('settingsReview'), review.enabled !== false, (value) => toggle('review', 'enabled', value)),
+          toggleRow(t('settingsReviewAuto'), review.autoApply !== false, (value) => toggle('review', 'autoApply', value)),
+          toggleRow(t('settingsReviewDue'), review.notifyDue !== false, (value) => toggle('review', 'notifyDue', value)),
+          numberRow(t('settingsReviewBatch'), review.maxPerRun ?? 5, 1, 20, (value) => number('review', 'maxPerRun', value), (value) => number('review', 'maxPerRun', value, true)),
+        ]),
+
+        card(t('settingsCapture'), [
+          toggleRow(t('settingsCaptureEnabled'), capture.enabled !== false, (value) => toggle('capture', 'enabled', value)),
+          toggleRow(t('settingsCaptureNudge'), capture.nudge !== false, (value) => toggle('capture', 'nudge', value)),
+          toggleRow(t('settingsSkipInstructions'), capture.skipAgentInstructions !== false, (value) => toggle('capture', 'skipAgentInstructions', value)),
+          numberRow(t('settingsRepeat'), capture.repeatThreshold ?? 2, 2, 10, (value) => number('capture', 'repeatThreshold', value), (value) => number('capture', 'repeatThreshold', value, true)),
+        ]),
+
+        card(t('settingsPromotion'), [
+          toggleRow(t('settingsAutoApply'), promotion.autoApply === true, (value) => toggle('promotion', 'autoApply', value)),
+          toggleRow(t('settingsAutoResolve'), autoResolve.enabled === true, (value) => toggle('autoResolve', 'enabled', value)),
+        ]),
+
+        card(t('settingsJudge'), [
+          toggleRow(t('settingsJudgeEnabled'), judge.enabled !== false, (value) => toggle('judge', 'enabled', value)),
+          numberRow(t('settingsJudgeBatch'), judge.maxEntriesPerRun ?? 5, 1, 20, (value) => number('judge', 'maxEntriesPerRun', value), (value) => number('judge', 'maxEntriesPerRun', value, true)),
+        ]),
+
+        card(t('settingsInfo'), [
+          h('p', { style: { ...styles.note, marginTop: 0 } }, `${t('settingsStore')}: ${summary?.stats?.dir ?? summary?.config?.dataDir ?? '—'}`),
+          h('p', { style: styles.note }, `${t('settingsVersion')}: ${summary?.version ?? '—'}`),
+          h('p', { style: { ...styles.note, marginTop: 0 } }, t('settingsProfile')),
+        ]),
+      );
+    }
+
+    function openBundleSettings(ctx) {
+      try {
+        const navigation = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
+        if (navigation && typeof navigation.openBundle === 'function') {
+          navigation.openBundle(PACKAGE_NAME);
+          // The bundle page renders its README before the config slot. Land on
+          // the settings section instead of making the person scroll past it.
+          let tries = 0;
+          const find = () => {
+            const element = document.querySelector('[data-self-improvement-settings]');
+            if (element !== null) {
+              element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              return;
+            }
+            tries += 1;
+            if (tries < 20) setTimeout(find, 150);
+          };
+          setTimeout(find, 350);
+          return true;
+        }
+      } catch {
+        // The service may be absent in a bare composition.
+      }
+      return false;
+    }
+
     function apply(ctx, config) {
       const t = ctx.locale.bind(NS);
+      if (/^pt(-|$)/i.test(String(config?.language ?? 'en'))) sidebarLabel = ptBR.panel;
       ctx.effect(() => ctx.locale.register(NS, { en, 'pt-BR': ptBR }), 'self-improvement: dictionaries');
       ctx.slots.inject('sidebar.panellist', () =>
         ctx.slots.register(
@@ -1316,9 +2105,21 @@ window.__ModuleLoader__.load({
             id: PANEL_ID,
             order: 26,
             locale: NS,
-            label: () => t('panel'),
+            label: () => sidebarLabel,
           },
           Icon,
+        ),
+      );
+      // The bundle page in the Plugins panel gets a settings section. The key is
+      // the package name, which is what the page uses to attach the section.
+      ctx.slots.inject('plugins.bundle.config', () =>
+        ctx.slots.register(
+          {
+            name: 'plugins.bundle.config',
+            key: PACKAGE_NAME,
+            locale: NS,
+          },
+          (props) => h(PluginSettings, { ...(props ?? {}), ctx }),
         ),
       );
       ctx.slots.inject('main', () =>
@@ -1330,6 +2131,7 @@ window.__ModuleLoader__.load({
             inject: () => ({
               t,
               refreshSeconds: Number(config?.panel?.refreshSeconds) || 30,
+              openSettings: () => openBundleSettings(ctx),
             }),
           },
           Panel,
