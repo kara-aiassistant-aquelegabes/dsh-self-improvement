@@ -47,11 +47,13 @@ test('a check becomes a ruleset bind; a rule without one stays unbound', () => {
   store.update(record.id, { state: 'applied' });
   const policy = buildRulesetPolicy(store);
   assert.equal(policy.version, 1);
-  assert.equal(policy.rules.length, 2);
+  assert.equal(policy.rules.length, 1);
+  const all = buildRulesetPolicy(store, { onlyChecked: false });
+  assert.equal(all.rules.length, 2);
   const checked = policy.rules.find((rule) => rule.id.includes('verify-exit-code'));
   assert.equal(checked.observe.bind.type, 'regex');
   assert.equal(checked.observe.bind.pattern, '^git push');
-  const semantic = policy.rules.find((rule) => rule.id.includes('second-rule'));
+  const semantic = all.rules.find((rule) => rule.id.includes('second-rule'));
   assert.equal(semantic.observe.bind, undefined);
   assert.ok(policy.rules.every((rule) => /^[a-z][a-z0-9-]*$/.test(rule.id)));
 });
@@ -148,4 +150,22 @@ test('applyPromotion calls the post-apply hook after settling the records', () =
   assert.equal(result.ok, true);
   assert.equal(called, 1);
   assert.equal(store.get(record.id).state, 'applied');
+});
+
+
+test('an old unbound managed rule is removed and a ruleset edit is preserved as a conflict', () => {
+  const { dshHome, store } = setup();
+  const { policy: policyPath } = rulesetPaths(dshHome);
+  exportRulesetPolicy(dshHome, store);
+  const policy = JSON.parse(fs.readFileSync(policyPath, 'utf8'));
+  const managed = policy.rules.find((rule) => rule.id.startsWith('si-'));
+  policy.rules.push({ id: 'si-old-unbound', kind: 'protocol', title: 'Old', text: 'Old.' });
+  managed.text = 'Edited in the ruleset panel.';
+  fs.writeFileSync(policyPath, JSON.stringify(policy, null, 2));
+  const result = exportRulesetPolicy(dshHome, store);
+  assert.equal(result.conflicts.length, 1);
+  assert.equal(result.removed.includes('si-old-unbound'), true);
+  const after = JSON.parse(fs.readFileSync(policyPath, 'utf8'));
+  assert.equal(after.rules.some((rule) => rule.id === 'si-old-unbound'), false);
+  assert.equal(after.rules.find((rule) => rule.id === managed.id).text, 'Edited in the ruleset panel.');
 });

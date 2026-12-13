@@ -237,3 +237,22 @@ test('an approved scoped rule is applied as a path-scoped file', () => {
   assert.equal(fs.existsSync(file), true);
   assert.match(fs.readFileSync(file, 'utf8'), /paths: \["\*\*\/\*\.go"\]/);
 });
+
+test('a project AGENTS.md outside a registered workspace is refused', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-root-'));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'review-outside-'));
+  const dshHome = path.join(root, 'dsh');
+  fs.mkdirSync(dshHome, { recursive: true });
+  assert.equal(
+    resolveReviewPath({ target: 'agents-project', scope: `workspace:${outside}`, pattern: 'x' }, { config: {}, dshHome, allowedRoots: [root] }).path,
+    undefined,
+  );
+  assert.equal(
+    resolveReviewPath({ target: 'agents-project', scope: `workspace:${root}`, pattern: 'x' }, { config: {}, dshHome, allowedRoots: [root] }).path,
+    path.join(root, 'AGENTS.md'),
+  );
+  assert.equal(
+    resolveReviewPath({ target: 'agents-project', scope: `workspace:${root}`, path: path.join(outside, 'AGENTS.md'), pattern: 'x' }, { config: {}, dshHome, allowedRoots: [root] }).path,
+    undefined,
+  );
+});

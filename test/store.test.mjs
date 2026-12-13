@@ -310,3 +310,16 @@ test('kind and verdict filters keep entries and promotions apart', () => {
   assert.equal(store.stats().promotions.byState.applied, 1);
   assert.equal(store.search({ kind: 'promotion', dueReview: true }).total, 1);
 });
+
+test('updateMany restores the first block when a later update fails', () => {
+  const dir = tempDir();
+  const store = openStore({ dir });
+  store.ensure();
+  const { entry } = store.log(base);
+  const before = store.get(entry.id).summary;
+  assert.throws(
+    () => store.updateMany([{ id: entry.id, patch: { summary: 'changed' } }, { id: 'LRN-99999999-999', patch: { status: 'resolved' } }]),
+    /no entry/,
+  );
+  assert.equal(store.get(entry.id).summary, before);
+});
