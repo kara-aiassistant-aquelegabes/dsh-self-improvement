@@ -347,6 +347,51 @@ window.__ModuleLoader__.load({
       promotion: 'promotion',
     };
 
+    const TYPE_LABEL_PT = {
+      correction: 'correção',
+      'knowledge-gap': 'lacuna de conhecimento',
+      'best-practice': 'boa prática',
+      'capability-gap': 'lacuna de capacidade',
+      environment: 'ambiente',
+      'tool-error': 'erro de ferramenta',
+      promotion: 'promoção',
+    };
+
+    const STATUS_LABELS = {
+      en: {
+        pending: 'pending',
+        approved: 'approved',
+        resolved: 'resolved',
+        promoted: 'promoted',
+        'wont-fix': 'wont fix',
+        proposed: 'proposed',
+        applied: 'applied',
+        rejected: 'rejected',
+        verified: 'verified',
+      },
+      pt: {
+        pending: 'pendente',
+        approved: 'aprovada',
+        resolved: 'resolvida',
+        promoted: 'promovida',
+        'wont-fix': 'não corrigir',
+        proposed: 'proposta',
+        applied: 'aplicada',
+        rejected: 'recusada',
+        verified: 'verificada',
+      },
+    };
+
+    const VERDICT_LABELS = {
+      en: { helped: 'helped', neutral: 'neutral', hurt: 'hurt' },
+      pt: { helped: 'ajudou', neutral: 'neutra', hurt: 'atrapalhou' },
+    };
+
+    const JUDGEMENT_LABELS = {
+      en: { promote: 'promote', keep: 'keep', deny: 'deny', 'needs-evidence': 'needs evidence' },
+      pt: { promote: 'promover', keep: 'manter', deny: 'recusar', 'needs-evidence': 'falta evidência' },
+    };
+
     const styles = {
       page: {
         boxSizing: 'border-box',
@@ -486,7 +531,7 @@ window.__ModuleLoader__.load({
      *
      * @param {object} props - `{t, refreshSeconds}` from the slot injection.
      */
-    function Panel({ t, refreshSeconds }) {
+    function Panel({ t: hostT, refreshSeconds }) {
       const [summary, setSummary] = React.useState(undefined);
       const [rows, setRows] = React.useState([]);
       const [error, setError] = React.useState(undefined);
@@ -515,6 +560,44 @@ window.__ModuleLoader__.load({
       const [reviewError, setReviewError] = React.useState(undefined);
       const [reviewEdits, setReviewEdits] = React.useState({});
       const [reviewVerdicts, setReviewVerdicts] = React.useState({});
+      const [narrow, setNarrow] = React.useState(() => {
+        try {
+          return window.matchMedia('(max-width: 760px)').matches;
+        } catch {
+          return false;
+        }
+      });
+
+      React.useEffect(() => {
+        let media;
+        try {
+          media = window.matchMedia('(max-width: 760px)');
+        } catch {
+          return undefined;
+        }
+        const update = () => setNarrow(media.matches);
+        update();
+        media.addEventListener?.('change', update);
+        return () => media.removeEventListener?.('change', update);
+      }, []);
+
+      // The panel follows the plugin's own language setting, not the host UI
+      // locale. The selector writes `language`; the same value is what the tool
+      // descriptions and the skill use, so the two cannot disagree.
+      const uiLanguage = language ?? summary?.config?.language ?? 'en';
+      const dictionary = uiLanguage === 'pt-BR' ? ptBR : en;
+      const t = (key, vars) => {
+        let text = dictionary[key] ?? en[key] ?? key;
+        if (vars !== undefined && vars !== null && typeof vars === 'object') {
+          text = text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] !== undefined ? String(vars[name]) : match));
+        }
+        return text;
+      };
+      const typeLabel = (value) => (uiLanguage === 'pt-BR' ? TYPE_LABEL_PT : TYPE_LABEL)[value] ?? value;
+      const statusLabel = (value) => (uiLanguage === 'pt-BR' ? STATUS_LABELS.pt : STATUS_LABELS.en)[value] ?? value;
+      const verdictLabel = (value) => (uiLanguage === 'pt-BR' ? VERDICT_LABELS.pt : VERDICT_LABELS.en)[value] ?? value;
+      const judgementLabel = (value) => (uiLanguage === 'pt-BR' ? JUDGEMENT_LABELS.pt : JUDGEMENT_LABELS.en)[value] ?? value;
+      void hostT;
 
       const load = React.useCallback(async () => {
         try {
@@ -813,6 +896,7 @@ window.__ModuleLoader__.load({
       const pendingCount = stats?.byStatus?.pending ?? 0;
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
       const usingDefault = judge?.resolved?.source === 'default';
+      const filterInput = narrow ? { ...styles.input, width: '100%', minWidth: 0 } : styles.input;
       const modelCount = Math.max(1, judgeForm?.models?.length ?? 0);
       const fastEnabled = judgeForm?.fast?.enabled === true;
 
@@ -843,7 +927,7 @@ window.__ModuleLoader__.load({
           { style: styles.judgeCard },
           h(
             'div',
-            { style: styles.head },
+            { style: { ...styles.head, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch', gap: 8 } : {}) } },
             h(
               'div',
               null,
@@ -863,7 +947,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+              { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
               h('button', { type: 'button', style: styles.button, onClick: () => setJudgeOpen(!judgeOpen) }, judgeOpen ? t('judgeClose') : t('judgeOpen')),
               h(
                 'button',
@@ -1106,23 +1190,23 @@ window.__ModuleLoader__.load({
           { key: item.id, style: { ...styles.detail, marginBottom: 10 } },
           h(
             'div',
-            { style: { display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' } },
+            { style: { display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', ...(narrow ? { flexDirection: 'column' } : {}) } },
             h(
               'div',
               null,
               h(
                 'div',
                 { style: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' } },
-                h('span', { style: styles.pill }, item.state || 'applied'),
+                h('span', { style: styles.pill }, statusLabel(item.state || 'applied')),
                 h('span', { style: styles.mono }, item.id),
                 h('span', { style: styles.mono }, item.pattern || ''),
                 item.due ? h('span', { style: styles.pill }, t('reviewDue')) : null,
                 item.private ? h('span', { style: styles.pill }, t('reviewPrivate')) : null,
               ),
-              h('div', { style: { marginTop: 4 } }, item.rule || '—'),
+              h('div', { style: { marginTop: 4, wordBreak: 'break-word' } }, item.rule || '—'),
               h(
                 'div',
-                { style: { ...styles.note, ...styles.mono } },
+                { style: { ...styles.note, ...styles.mono, wordBreak: 'break-word' } },
                 `${item.target || '—'} ${item.path || '—'}${item.pathInferred ? ' (inferred)' : ''}`,
               ),
             ),
@@ -1199,7 +1283,7 @@ window.__ModuleLoader__.load({
           { style: { ...styles.detail, marginBottom: 16 } },
           h(
             'div',
-            { style: { ...styles.head, marginBottom: 8 } },
+            { style: { ...styles.head, marginBottom: 8, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
             h(
               'div',
               null,
@@ -1220,7 +1304,7 @@ window.__ModuleLoader__.load({
               { style: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' } },
               h('span', { style: styles.note }, t('reviewMode')),
               select(
-                styles.input,
+                filterInput,
                 [
                   ['manual', t('reviewManual')],
                   ['agent', t('reviewAgent')],
@@ -1265,10 +1349,10 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { style: styles.page, 'data-self-improvement-panel': true },
+        { style: { ...styles.page, ...(narrow ? { padding: '14px 14px 32px' } : {}) }, 'data-self-improvement-panel': true },
         h(
           'div',
-          { style: styles.head },
+          { style: { ...styles.head, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
           h(
             'div',
             null,
@@ -1280,7 +1364,7 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
-            { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+            { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
             loading ? h('span', { style: styles.pill }, t('indexing')) : null,
             modeControl(t, currentMode, applyMode, modeSaved),
             languageControl(t, summary, language, applyLanguage, languageSaved),
@@ -1318,23 +1402,23 @@ window.__ModuleLoader__.load({
           'div',
           { style: styles.filters },
           h('input', {
-            style: styles.input,
+            style: filterInput,
             placeholder: t('searchPlaceholder'),
             value: filter.q,
             onChange: (event) => setFilter({ ...filter, q: event.target.value }),
             'aria-label': t('search'),
           }),
-          select(styles.input, [
+          select(filterInput, [
             ['', t('allTypes')],
-            ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, TYPE_LABEL[value] ?? value]),
+            ...['correction', 'knowledge-gap', 'best-practice', 'capability-gap', 'environment', 'tool-error'].map((value) => [value, typeLabel(value)]),
           ], filter.type, (value) => setFilter({ ...filter, type: value })),
-          select(styles.input, [
+          select(filterInput, [
             ['', t('allStatuses')],
-            ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, value]),
+            ...['pending', 'approved', 'resolved', 'promoted', 'wont-fix'].map((value) => [value, statusLabel(value)]),
           ], filter.status, (value) => setFilter({ ...filter, status: value })),
-          select(styles.input, [
+          select(filterInput, [
             ['', t('judgeAllVerdicts')],
-            ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, value]),
+            ...['promote', 'keep', 'deny', 'needs-evidence'].map((value) => [value, judgementLabel(value)]),
           ], filter.judgement, (value) => setFilter({ ...filter, judgement: value })),
         ),
 
@@ -1342,20 +1426,20 @@ window.__ModuleLoader__.load({
           ? h('p', { style: styles.note }, filter.q.length > 0 || filter.type.length > 0 || filter.status.length > 0 || filter.judgement.length > 0 ? t('emptyFiltered') : t('empty'))
           : h(
               'table',
-              { style: styles.table },
+              { style: { ...styles.table, ...(narrow ? { tableLayout: 'fixed' } : {}) } },
               h(
                 'thead',
                 null,
                 h(
                   'tr',
                   null,
-                  h('th', { style: styles.th }, t('type')),
+                  h('th', { style: { ...styles.th, ...(narrow ? { width: 78 } : {}) } }, t('type')),
                   h('th', { style: styles.th }, t('summary')),
-                  h('th', { style: styles.th }, t('pattern')),
-                  h('th', { style: styles.th }, t('seen')),
-                  h('th', { style: styles.th }, t('last')),
-                  h('th', { style: styles.th }, t('judgeVerdict')),
-                  h('th', { style: styles.th }, t('status')),
+                  h('th', { style: { ...styles.th, ...(narrow ? { width: 104 } : {}) } }, t('pattern')),
+                  narrow ? null : h('th', { style: styles.th }, t('seen')),
+                  narrow ? null : h('th', { style: styles.th }, t('last')),
+                  narrow ? null : h('th', { style: styles.th }, t('judgeVerdict')),
+                  narrow ? null : h('th', { style: styles.th }, t('status')),
                 ),
               ),
               h(
@@ -1368,30 +1452,52 @@ window.__ModuleLoader__.load({
                     h(
                       'tr',
                       { style: styles.row, onClick: () => openRow(row) },
-                      h('td', { style: styles.td }, h('span', { style: styles.pill }, TYPE_LABEL[row.type] ?? row.type)),
+                      h(
+                        'td',
+                        { style: { ...styles.td, ...(narrow ? { width: 78 } : {}) } },
+                        h('span', { style: styles.pill }, typeLabel(row.type)),
+                      ),
                       h(
                         'td',
                         { style: styles.td },
                         h('div', null, row.summary),
-                        h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, `${row.id} · ${row.area}`),
+                        h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-word' } }, `${row.id} · ${row.area}`),
+                        narrow
+                          ? h(
+                              'div',
+                              { style: { ...styles.note, margin: '4px 0 0' } },
+                              `${row.count}x · ${row.last}`,
+                              row.judgement ? ` · ${judgementLabel(row.judgement)}` : '',
+                              ' ',
+                              h('span', { style: styles.pill }, statusLabel(row.status)),
+                            )
+                          : null,
                       ),
-                      h('td', { style: { ...styles.td, ...styles.mono } }, row.pattern || '—'),
-                      h('td', { style: styles.td }, String(row.count)),
-                      h('td', { style: { ...styles.td, ...styles.mono } }, row.last),
                       h(
                         'td',
-                        { style: styles.td },
-                        row.judgement
-                          ? h('span', { style: styles.pill }, `${row.judgement} ${row.confidence ?? ''}`.trim())
-                          : h('span', { style: { ...styles.note } }, '—'),
-                        row.decidedBy ? h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.decidedBy) : null,
+                        { style: { ...styles.td, ...styles.mono, ...(narrow ? { width: 104, wordBreak: 'break-word' } : {}) } },
+                        row.pattern || '—',
                       ),
-                      h(
-                        'td',
-                        { style: styles.td },
-                        h('span', { style: styles.pill }, row.status),
-                        saved === row.id ? h('span', { style: { ...styles.pill, marginLeft: 6 } }, t('saved')) : null,
-                      ),
+                      narrow ? null : h('td', { style: styles.td }, String(row.count)),
+                      narrow ? null : h('td', { style: { ...styles.td, ...styles.mono } }, row.last),
+                      narrow
+                        ? null
+                        : h(
+                            'td',
+                            { style: styles.td },
+                            row.judgement
+                              ? h('span', { style: styles.pill }, `${judgementLabel(row.judgement)} ${row.confidence ?? ''}`.trim())
+                              : h('span', { style: { ...styles.note } }, '—'),
+                            row.decidedBy ? h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.decidedBy) : null,
+                          ),
+                      narrow
+                        ? null
+                        : h(
+                            'td',
+                            { style: styles.td },
+                            h('span', { style: styles.pill }, statusLabel(row.status)),
+                            saved === row.id ? h('span', { style: { ...styles.pill, marginLeft: 6 } }, t('saved')) : null,
+                          ),
                     ),
                     open === row.id && draft !== undefined
                       ? h(
@@ -1399,7 +1505,7 @@ window.__ModuleLoader__.load({
                           { key: `${row.id}-detail` },
                           h(
                             'td',
-                            { colSpan: 7, style: styles.td },
+                            { colSpan: narrow ? 3 : 7, style: styles.td },
                             h(
                               'div',
                               { style: styles.detail },
@@ -1484,10 +1590,10 @@ window.__ModuleLoader__.load({
 
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 } },
+          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
           h('h2', { style: styles.sectionTitle }, t('promotions')),
           stats?.promotions?.total > 0
-            ? h('button', { type: 'button', style: styles.button, onClick: openReview }, t('reviewAccepted'))
+            ? h('button', { type: 'button', style: { ...styles.button, ...(narrow ? { width: '100%' } : {}) }, onClick: openReview }, t('reviewAccepted'))
             : null,
         ),
         reviewOpen ? reviewSection() : null,
@@ -1496,7 +1602,7 @@ window.__ModuleLoader__.load({
           ? h('p', { style: styles.note }, t(agentMode ? 'noPromotionsAgent' : 'noPromotions'))
           : h(
               'table',
-              { style: styles.table },
+              { style: { ...styles.table, ...(narrow ? { tableLayout: 'fixed' } : {}) } },
               h(
                 'thead',
                 null,
@@ -1504,10 +1610,10 @@ window.__ModuleLoader__.load({
                   'tr',
                   null,
                   h('th', { style: styles.th }, t('state')),
-                  h('th', { style: styles.th }, t('pattern')),
-                  h('th', { style: styles.th }, t('target')),
+                  narrow ? null : h('th', { style: styles.th }, t('pattern')),
+                  narrow ? null : h('th', { style: styles.th }, t('target')),
                   h('th', { style: styles.th }, t('action')),
-                  h('th', { style: styles.th }, t('verdict')),
+                  narrow ? null : h('th', { style: styles.th }, t('verdict')),
                 ),
               ),
               h(
@@ -1517,24 +1623,38 @@ window.__ModuleLoader__.load({
                   h(
                     'tr',
                     { key: row.id },
-                    h('td', { style: styles.td }, h('span', { style: styles.pill }, row.state || 'pending')),
                     h(
                       'td',
-                      { style: styles.td },
-                      h('div', { style: styles.mono }, row.pattern || '—'),
-                      h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.id),
+                      { style: { ...styles.td, ...(narrow ? { width: 82 } : {}) } },
+                      h('span', { style: styles.pill }, statusLabel(row.state || 'pending')),
                     ),
-                    h('td', { style: { ...styles.td, ...styles.mono } }, row.target || '—'),
-                    h('td', { style: styles.td }, row.summary || row.action || '—'),
+                    narrow
+                      ? null
+                      : h(
+                          'td',
+                          { style: styles.td },
+                          h('div', { style: styles.mono }, row.pattern || '—'),
+                          h('div', { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)' } }, row.id),
+                        ),
+                    narrow ? null : h('td', { style: { ...styles.td, ...styles.mono } }, row.target || '—'),
                     h(
                       'td',
-                      { style: styles.td },
-                      row.verdict ? h('span', { style: styles.pill }, row.verdict) : null,
-                      agentMode
-                        ? null
-                        : h(
+                      { style: { ...styles.td, ...(narrow ? { wordBreak: 'break-word' } : {}) } },
+                      row.summary || row.action || '—',
+                      narrow
+                        ? h(
                             'div',
-                            { style: styles.actions },
+                            { style: { ...styles.mono, color: 'var(--dsw-alias-label-secondary)', marginTop: 4, wordBreak: 'break-word' } },
+                            `${row.pattern || '—'} · ${row.target || '—'} · ${row.id}`,
+                          )
+                        : null,
+                      narrow && row.verdict
+                        ? h('div', { style: { marginTop: 4 } }, h('span', { style: styles.pill }, verdictLabel(row.verdict)))
+                        : null,
+                      narrow && !agentMode
+                        ? h(
+                            'div',
+                            { style: { ...styles.actions, flexWrap: 'wrap', marginTop: 6 } },
                             row.state === 'pending' || row.state === 'proposed'
                               ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
                               : null,
@@ -1544,8 +1664,31 @@ window.__ModuleLoader__.load({
                             row.state === 'applied'
                               ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
                               : null,
-                          ),
+                          )
+                        : null,
                     ),
+                    narrow
+                      ? null
+                      : h(
+                          'td',
+                          { style: styles.td },
+                          row.verdict ? h('span', { style: styles.pill }, verdictLabel(row.verdict)) : null,
+                          agentMode
+                            ? null
+                            : h(
+                                'div',
+                                { style: { ...styles.actions, flexWrap: 'wrap' } },
+                                row.state === 'pending' || row.state === 'proposed'
+                                  ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'approve') }, t('approve'))
+                                  : null,
+                                row.state === 'pending' || row.state === 'proposed'
+                                  ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'reject') }, t('reject'))
+                                  : null,
+                                row.state === 'applied'
+                                  ? h('button', { type: 'button', style: { ...styles.button, ...styles.buttonSmall }, onClick: () => decide(row.id, 'verify', 'helped') }, t('verify'))
+                                  : null,
+                              ),
+                        ),
                   ),
                 ),
               ),
@@ -1639,7 +1782,7 @@ window.__ModuleLoader__.load({
             id: PANEL_ID,
             order: 26,
             locale: NS,
-            label: () => t('panel'),
+            label: () => ((config?.language ?? 'en') === 'pt-BR' ? ptBR.panel : en.panel),
           },
           Icon,
         ),

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.1 — 2026-12-13
+
+- The panel now follows the plugin's own `language` setting instead of the host
+  UI locale. With `pt-BR` selected, the panel strings, type labels, status,
+  verdict and the judge/review controls are Portuguese; the tool descriptions and
+  the skill keep using the same setting for the next turn.
+- The panel is usable at phone widths. The header and the judge card stack, the
+  filters take the full width, the entries table keeps Type, Summary and Pattern
+  with seen/last/status inline, the promotions table keeps State and the
+  prevention rule with the verdict and manual buttons inline, and the review
+  mode selector takes the full width.
+- No horizontal overflow at 412 or 360 CSS pixels. Verified in a headless
+  Chromium with the panel rendered at both widths.
+- Tests: 184, unchanged.
+
 ## 0.6.0 — 2026-12-13
 
 Adds automatic recall and a review of the rules that were already accepted. The
