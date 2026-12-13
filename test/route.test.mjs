@@ -366,3 +366,18 @@ test('the ruleset route exports applied rules and reads the last report', async 
   assert.equal(typeof read.stale, 'boolean');
   assert.equal(typeof read.policyMtime, 'string');
 });
+
+test('the entries route accepts kind and returns the split counters', async () => {
+  const { base, store, entry } = await start();
+  const record = store.proposePromotion(entry.id, { target: 'agents-global', rule: 'Do the thing.', snippet: '- Do the thing.' });
+  store.update(record.id, { state: 'applied', verdict: 'hurt' });
+  const entries = await (await fetch(`${base}/entries?kind=entry`)).json();
+  assert.equal(entries.total, 1);
+  assert.equal(entries.entries[0].type !== 'promotion', true);
+  const promos = await (await fetch(`${base}/entries?kind=promotion&verdict=hurt`)).json();
+  assert.equal(promos.total, 1);
+  assert.equal(promos.entries[0].type, 'promotion');
+  const summary = await (await fetch(`${base}/summary`)).json();
+  assert.equal(summary.stats.entriesTotal, 1);
+  assert.equal(summary.stats.promotions.byState.applied, 1);
+});

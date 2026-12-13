@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.12.0 — 2026-12-13
+
+- **Clickable counters.** Entries, accepted, pending, promotions, due review and
+  rule health now set the matching tab and filter. The active card is highlighted
+  and clicking it again clears the filter.
+- **Tabs.** Entries and promotions are separate lists; in manual mode a **Needs
+  you** tab lists pending entries and promotions waiting for a decision.
+- **Pagination.** Server-side pages of 25, 50 or 100 entries; filters, cards and
+  tabs reset to page 1; an empty page falls back one page.
+- **Correct Entries count.** The card counts entries without promotions (76 in
+  the current store, not 96). `stats.entriesTotal` is new; `stats.total` keeps its
+  old meaning.
+- **Promotion filters.** State, rule verdict and due review, and the due filter
+  now matches `applied` and `verified`, the same rule the counter uses.
+- Tests: 223, including the split counters, kind/verdict filters and the due
+  rule.
+
 ## 0.11.0 — 2026-12-13
 
 - **Auto-export.** Applying or reviewing a rule exports the dsh-ruleset policy,
