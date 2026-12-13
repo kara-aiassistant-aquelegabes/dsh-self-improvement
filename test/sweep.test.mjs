@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { openStore } from '../lib/store.js';
-import { AGENTS_BACKUPS_KEPT, agentsTargetOf, sweep } from '../lib/sweep.js';
+import { AGENTS_BACKUPS_KEPT, agentsTargetOf, applyPromotion, sweep } from '../lib/sweep.js';
 import { agentsSnippet, ruleLine, rulePresent, ruleProblem } from '../lib/rules.js';
 
 /** @returns {string} */
@@ -182,7 +182,75 @@ test('a skill promotion is never applied automatically', () => {
   const report = run(store, config);
   assert.equal(report.applied, 0);
   assert.equal(fs.readFileSync(agents, 'utf8'), before);
-  assert.equal(store.get(promoId).state, 'pending', 'a skill promotion stays for a person');
+  assert.equal(store.get(promoId).state, 'pending', 'a skill promotion stays for the tool or judge');
+});
+
+test('the shared writer inserts a rule under the learned-rules heading', () => {
+  const { store, dir, entryId, promoId, config } = storeWithPromotion();
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, '# Sobre o usuário\n\n## Regras aprendidas\n\n- Uma regra antiga.\n\n## Ambiente técnico\n\n- Um fato.\n', 'utf8');
+  const result = applyPromotion(store, store.get(promoId), {
+    kind: 'agents',
+    path: agents,
+    snippet: '- Read the exit code before claiming anything passed.',
+    rule: 'Read the exit code before claiming anything passed.',
+    entryId,
+    section: 'heading',
+    config,
+    decidedBy: 'agent',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.created, true);
+  const text = fs.readFileSync(agents, 'utf8');
+  const learned = text.slice(text.indexOf('## Regras aprendidas'), text.indexOf('## Ambiente técnico'));
+  assert.match(learned, /Read the exit code/);
+  assert.doesNotMatch(text.slice(text.indexOf('## Ambiente técnico')), /Read the exit code/);
+  assert.equal(store.get(promoId).state, 'applied');
+  assert.equal(store.get(entryId).status, 'promoted');
+});
+
+test('the shared writer creates a skill and refuses to overwrite an existing one', () => {
+  const { store, dir, entryId, promoId, config } = storeWithPromotion();
+  const skillPath = path.join(dir, 'skills', 'verify-exit-code', 'SKILL.md');
+  const rule = 'Read the exit code before claiming anything passed.';
+  const written = applyPromotion(store, store.get(promoId), {
+    kind: 'skill',
+    path: skillPath,
+    snippet: `---\nname: verify-exit-code\n---\n\n${rule}\n`,
+    rule,
+    entryId,
+    config,
+    decidedBy: 'agent',
+  });
+  assert.equal(written.ok, true);
+  assert.equal(written.created, true);
+  assert.match(fs.readFileSync(skillPath, 'utf8'), /Read the exit code/);
+  const again = applyPromotion(store, store.get(promoId), {
+    kind: 'skill',
+    path: skillPath,
+    snippet: 'ignored\n',
+    rule,
+    entryId,
+    config,
+    decidedBy: 'agent',
+  });
+  assert.equal(again.created, false);
+
+  const other = store.log({ ...lesson, pattern: 'other-skill' }).entry;
+  const otherPromo = store.createPromotion(other.id);
+  fs.writeFileSync(skillPath, '---\nname: other\n---\n\nUse a different rule.\n', 'utf8');
+  const refused = applyPromotion(store, store.get(otherPromo.id), {
+    kind: 'skill',
+    path: skillPath,
+    snippet: 'ignored\n',
+    rule: 'A different rule that is not there.',
+    entryId: other.id,
+    config,
+    decidedBy: 'agent',
+  });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.writeFailed, true);
+  assert.match(refused.problem, /already exists/);
 });
 
 test('maxPerRun bounds how much one sweep applies', () => {

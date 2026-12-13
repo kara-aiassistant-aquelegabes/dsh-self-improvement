@@ -55,13 +55,19 @@ function mount(options = {}) {
   });
   const fake = fakeContext(options.verdict ?? { verdict: 'keep', confidence: 0.9, reason: 'Real lesson.' });
   resetLiveConfig();
+  // `apply` resolves the DSH home at mount, and agent mode writes an applied
+  // promotion. Point both at the temporary directory so this suite can never
+  // touch the developer's real AGENTS.md.
+  process.env.DSH_HOME = dir;
+  const agentsFile = path.join(dir, 'AGENTS.md');
   apply(fake.ctx, {
     dataDir: dir,
     exposeSkill: false,
+    promotion: { agentsFile, ...(options.mode ? { mode: options.mode } : {}) },
     judge: { enabled: true, maxEntriesPerRun: 5, minConfidenceToApply: 0.7, maxOutputTokens: 400, timeoutMs: 5000, maxAgentsChars: 200 },
   });
   const store = openStore({ dir });
-  return { dir, store, ...fake };
+  return { dir, store, agentsFile, ...fake };
 }
 
 async function waitFor(predicate, timeoutMs = 3000) {
@@ -126,6 +132,41 @@ test('a verdict that needs a person is announced in the chat', async () => {
   assert.match(text, /needs the user/);
   assert.equal(message.source.kind, 'self-improvement');
   assert.equal(message.source.form, 'notice');
+});
+
+test('agent mode applies a promote and leaves nothing for the user', async () => {
+  const { tools, store, agentsFile, emit } = mount({
+    mode: 'agent',
+    verdict: { verdict: 'promote', confidence: 0.9, reason: 'Real rule.', rule: 'Read the exit code before claiming a pass.', target: 'agents-global' },
+  });
+  const steered = [];
+  const agent = { session: { id: 's5' }, steer: (text) => steered.push(text) };
+  const result = await tools.get('learning_log').execute(logArgs, { agent });
+  const judged = await waitFor(() => (store.get(result.id).judgement ?? '').length > 0);
+  assert.equal(judged, true);
+  assert.equal(store.get(result.id).status, 'promoted');
+  assert.equal(store.search({ type: 'promotion' }).entries[0].state, 'applied');
+  assert.match(fs.readFileSync(agentsFile, 'utf8'), /Read the exit code/);
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 0);
+});
+
+test('agent mode hands a case it cannot settle to the agent', async () => {
+  const { tools, store, emit } = mount({
+    mode: 'agent',
+    verdict: { verdict: 'needs-evidence', confidence: 0.4, reason: 'The action is vague.' },
+  });
+  const steered = [];
+  const agent = { session: { id: 's6' }, steer: (text) => steered.push(text) };
+  const result = await tools.get('learning_log').execute(logArgs, { agent });
+  const judged = await waitFor(() => (store.get(result.id).judgement ?? '').length > 0);
+  assert.equal(judged, true);
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  const text = steered[0].content.map((block) => block.text).join('');
+  assert.match(text, /Decide it yourself/);
+  assert.doesNotMatch(text, /needs the user/i);
+  assert.match(steered[0].source.summary, /from the agent/);
 });
 
 test('automatic judgment off leaves the entry pending and silent', async () => {
