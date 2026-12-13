@@ -60,6 +60,7 @@ function setup(options = {}) {
   const judge = createJudge({
     store,
     configOf: () => ({
+      promotion: options.autoApply === false ? { autoApply: false } : {},
       judge: {
         enabled: options.enabled !== false,
         maxEntriesPerRun: 5,
@@ -117,8 +118,8 @@ test('a confident fast keep marks the entry approved', async () => {
   assert.equal(store.get(entry.id).status, 'approved');
 });
 
-test('a promote escalates, and the text judge writes the proposal', async () => {
-  const { store, judge, calls, entry } = setup({
+test('a promote escalates, writes the rule and settles the records', async () => {
+  const { store, judge, calls, entry, dir } = setup({
     fastAnswers: screen({ promotion: 'agora', confidence: 0.9 }),
     defaultModel: { provider: 'p', model: 'm' },
     llmText: PROMOTE_JSON,
@@ -126,13 +127,30 @@ test('a promote escalates, and the text judge writes the proposal', async () => 
   const result = await judge.judge();
   assert.equal(calls.llm, 1);
   assert.equal(result.judged[0].decidedBy, 'p/m');
+  assert.equal(result.judged[0].promotionState, 'applied');
   const row = store.get(entry.id);
-  assert.equal(row.status, 'approved');
+  assert.equal(row.status, 'promoted');
   assert.equal(row.judgement, 'promote');
   const promotions = store.search({ type: 'promotion' }).entries;
   assert.equal(promotions.length, 1);
-  assert.equal(promotions[0].state, 'proposed');
+  assert.equal(promotions[0].state, 'applied');
   assert.match(promotions[0].summary, /Read the exit code/);
+  assert.match(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), /Read the exit code/);
+});
+
+test('a promote is staged when automatic application is off', async () => {
+  const { store, judge, entry } = setup({
+    autoApply: false,
+    fastAnswers: screen({ promotion: 'agora', confidence: 0.9 }),
+    defaultModel: { provider: 'p', model: 'm' },
+    llmText: PROMOTE_JSON,
+  });
+  const result = await judge.judge();
+  assert.equal(result.judged[0].promotionState, null);
+  assert.equal(result.judged[0].awaiting, true);
+  assert.equal(store.get(entry.id).status, 'approved');
+  const promotions = store.search({ type: 'promotion' }).entries;
+  assert.equal(promotions[0].state, 'proposed');
 });
 
 test('a fast failure falls through to the text judge', async () => {

@@ -14,7 +14,10 @@ fail in ways worth naming:
   you cannot review a diff, and the agent cannot hand you the three rules it
   thinks it knows.
 - **Automatic self-editing.** The failure mode is invisible: plausible rules
-  written by a model that has no evidence they help, injected forever.
+  written by a model that has no evidence they help, injected forever. The default
+  is still agent-owned activation, so this is the risk the design accepts.
+  `lib/rules.js` and the provenance suffix are the mitigations, and
+  `promotion.autoApply: false` is the escape hatch.
 
 ## The three approaches considered
 
@@ -36,6 +39,11 @@ another entry. The trailer marker (`<!-- end of entries -->`) exists because a
 note at the end of the file would otherwise be indistinguishable from the last
 entry's prose, and deleting that entry would take the note with it.
 
+**A rule lands in the section that names it.** The writer inserts under an
+existing `## Regras aprendidas` or `## Learned rules` heading, not at the end of
+the file, so a learned rule is not read as part of whatever section the file
+happens to end with. A file without the heading gets one.
+
 **Pattern is the unit of recurrence, not the entry.** One entry per pattern with a
 counter beats three near-identical entries. It also gives the promotion threshold
 something stable to count.
@@ -45,39 +53,53 @@ time, and inventing one from the session would count a single long debugging
 session as many tasks. Days are a conservative proxy: they under-count, which
 biases towards not promoting, which is the safer error.
 
-**Promotion is human.** The threshold nominates; a person decides. Applying the
-edit is the agent's job with ordinary file tools, so the diff is visible in the
-session and reviewable like any other change. The panel writes only to the store.
+**Promotion is the agent's decision.** The threshold nominates; the agent decides,
+and `learning_promote` writes the rule through one validated writer. The diff is
+still visible: the bullet carries the entry id and its evidence count, the target
+file is backed up before every write, and the panel shows the record. The guard
+moved from a person to `lib/rules.js`, which refuses an empty rule, a paragraph,
+more than two lines, or a hedge. This reverses the original rule on purpose: the
+deployment this fork serves asked for agent-owned decisions, so the human gate is
+gone and the code gate has to carry the whole argument.
 
-**Automatic application trades the diff for the bar, and it is off.** A person who
-turns on `promotion.autoApply` gives up reading the diff; that is the whole point
-of the switch, and leaving it off keeps the paragraph above exactly true. What
-replaces the reader is code: `rules.js` refuses an empty rule, a paragraph, more
-than two lines, or a hedge, and closes the promotion as rejected rather than
-leaving it pending. The write is idempotent (a rule already in the file is not
-written twice), auditable (the previous file is kept beside it), and traceable
-(the bullet carries the entry id and its evidence count). Only `agents-global`
-qualifies; a `skill` target means a second file this module cannot validate, so it
-stays manual. The switch exists because a threshold that nominates and then waits
-forever is the failure mode the `pending` list actually suffers from, not because
-the original argument stopped holding.
+**Automatic application is on, and the bar replaces the reader.**
+`promotion.autoApply` defaults on, so a sweep applies an eligible promotion to
+`agents-global`, and the judge applies the one it proposed. Setting it to `false`
+stages the proposal and keeps the old flow for a deployment that wants a session
+to look at every rule. What replaces the reader is code: `lib/rules.js` refuses an
+empty rule, a paragraph, more than two lines, or a hedge, and closes the promotion
+as `rejected` rather than leaving it pending. The write is idempotent, auditable
+(the previous file is kept beside it, capped at 20 copies) and traceable (the
+bullet carries the entry id and its evidence count). Only `agents-global`
+qualifies for the unattended sweep; a skill is applied by the tool or the judge
+that proposed it, and an existing skill is never overwritten. The switch exists
+because a threshold that nominates and then waits forever is the failure this
+store actually suffers from.
 
 **Closing is not deciding.** `autoResolve` retires an entry that aged without
-repeating, which is a statement about time, not a verdict about the lesson. It is
-also off by default, and it never touches an entry a live promotion covers.
+repeating, which is a statement about time. It defaults on, can be turned off, and
+the entry closes as `resolved` with `decided-by: auto-resolve`, so nothing claims
+it was judged wrong. A live promotion protects it from the clock.
 
-**Approval and application are separate states.** `approved` means a person said
-yes; `applied` means the file changed. Collapsing them would let the panel claim a
-rule exists when it does not. The gap is visible in the panel and the skill closes
-it at the start of the next session.
+**Application is the settled state.** `applied` means the file changed; `proposed`
+means the rule was staged with `apply: false` or because automatic application is
+off. There is no `approved` step for new records: `approved` is legacy from the
+version that asked a person first. The store still accepts it so an old file
+opens, and the writer never produces it.
 
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
 configurable, the nudge is capped, and a missed signal costs one lesson.
 
-**No automatic activation, no telemetry, no network.** Three separate rules, all
-of them about keeping the loop auditable and local.
+**No telemetry, no network.** Two rules, both about keeping the loop auditable
+and local.
+
+**Activation is the default; turning it off is the switch.** The agent activates
+its own rules, and the two switches (`promotion.autoApply` and
+`autoResolve.enabled`) exist to opt out, not to opt in. Every write still arrives
+with the same conditions: a documented trade, a bar in code that refuses the rule
+when it fails, and a backup before the file changes.
 
 ## What the skill had to fix
 
@@ -109,10 +131,13 @@ wrong.
 - Detection misses corrections phrased as a question ("is that really what the
   exit code says?").
 - `AGENTS.md` has a context budget; promotions to `agents-global` are the most
-  expensive thing this plugin can do, which is why they need approval. With
-  `autoApply` on, nothing bounds the file's growth except `maxPerRun` per sweep
-  and the fact that a duplicate is never written, so the switch is worth turning on
-  only for a store that is already curated.
+  expensive thing this plugin can do. Activation is the agent's call now, and the
+  only things bounding the file's growth are `maxPerRun` per sweep and the fact
+  that a duplicate is never written. The bar, the provenance and the backup
+  replace a human reader, and a bad rule reaches every session until it is
+  removed, so the review date matters.
+- Closing by time can retire a lesson that would have repeated later. The entry
+  keeps its history, and a later sighting brings it back with the count it had.
 
 ## What would come next
 
