@@ -267,7 +267,7 @@ validated writer and the same quality bar.
 
 | | `manual` (default) | `agent` |
 |---|---|---|
-| `learning_promote` | returns the proposal, writes nothing, `requiresApproval: true` | writes `agents-global`, `agents-project`, `agents-scoped` or `skill`, settles both records, `requiresApproval: false`; `apply: false` stages |
+| `learning_promote` | returns the proposal, writes nothing, `requiresApproval: true` | writes `agents-global`, `agents-project`, `agents-scoped` or `skill`, settles both records, `requiresApproval: false`; `apply: false` stages. A `check` JSON adds a dsh-ruleset predicate |
 | Judge `promote` | creates the proposal and waits | applies the rule and marks the entry `promoted` |
 | Panel | counters, filters, `Needs you` and the Approve, Reject and Mark reviewed buttons | counters, filters and the record of what was applied; no approval buttons |
 | `/summary` and `/promotion` | `awaiting` and `approved` are used by the panel; the route decides | the same routes and fields still exist; the panel simply does not use them |
@@ -435,6 +435,39 @@ The rule arrives on the step after the file was touched. That is the same
 compromise the market's scoped-rules plugin makes: the event arrives after the
 read, so the rule guides the continuation, not the first call.
 
+## Audit with dsh-ruleset
+
+The audit is not built here. The `dsh-ruleset` plugin owns the policy and the
+verdicts; this plugin reads its last report and can export the applied rules as a
+policy it understands.
+
+The report lives at `$DSH_HOME/workspace/.ruleset/report.json`. When it exists,
+the panel shows **Audit (dsh-ruleset)** with the last audit time and the counts of
+pass, violation, warn, stat and unknown. A missing report is shown as missing, not
+as a clean result.
+
+**Export rules** writes a policy from the promotions in `applied` or `verified`:
+
+- no `policy.yaml`: creates one as JSON, which is valid YAML;
+- a JSON policy: merges the `si-` rules, backs the old file up and keeps every
+  other rule;
+- a YAML policy: leaves the user's file untouched and writes
+  `policy.yaml.self-improvement.yaml` as a sidecar, with instructions.
+
+A rule can carry an optional `check`, a dsh-ruleset bind. For example:
+
+```json
+{"type":"regex","sources":"commands","pattern":"^git push","target":"cmd"}
+```
+
+`learning_promote` and `learning_update` accept `check` as JSON. A rule without a
+check is exported without a bind, and dsh-ruleset reports it as `unknown`, never
+`pass`. That is the correct result for a semantic rule.
+
+The panel does not run the ruleset. Install `dsh-ruleset` (for example with
+`dsh plugin --profile web add dsh-ruleset`), run an audit there, then refresh the
+panel. The self-improvement store is not modified by the audit.
+
 ## Review accepted rules
 
 The **Review accepted** button lists every promotion in `approved`, `applied` or
@@ -535,7 +568,7 @@ own panel, and the panel has a **Settings** button that opens the bundle page in
 the Plugins panel. That page registers a `plugins.bundle.config` section, keyed by
 the package name, with the live options: language, decision mode, recall, review
 and automatic adoption, capture, promotion application, auto-resolve, judge
-batch, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
+batch, the dsh-ruleset audit, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
 patch into the profile value and lets the schema validate it. The same settings
 service is what the language and decision selectors use, so there is one source
 of truth.
@@ -583,6 +616,7 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `review.autoApply` | `true` | in agent mode, apply the judge decisions |
 | `review.staleDays` | `90` | days before a source entry counts as stale |
 | `review.notifyDue` | `true` | announce rules whose review date passed |
+| `ruleset.enabled` | `true` | show the dsh-ruleset audit and allow exporting rules |
 | `scoped.enabled` | `true` | inject a path rule after a matching read, write or edit |
 | `scoped.maxRules` | `3` | rules injected at once |
 | `scoped.maxChars` | `1200` | character budget for the path rules section |
@@ -649,6 +683,10 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   broad can inject the rule where it does not belong; the review and the file
   make it visible. A rule that needs the file content, not the path, stays a
   normal rule.
+- The dsh-ruleset integration is a bridge, not an auditor. It reads the report
+  and exports a policy; it never runs the audit and never fakes a verdict. A
+  rule without a check stays `unknown`. A YAML policy is never rewritten; the
+  export writes a sidecar instead.
 - In manual mode, approving in the panel marks the promotion `approved`; the
   snippet is applied by the agent on the next session. The panel does not edit
   `AGENTS.md` itself, unless `promotion.autoApply` is on, and then it is the sweep

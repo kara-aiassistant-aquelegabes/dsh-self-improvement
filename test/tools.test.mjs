@@ -221,3 +221,18 @@ test('a scoped promotion needs paths and writes a path-scoped rule file', async 
   assert.equal(store.get(result.promotionId).paths, '**/*.go, cmd/**/*.go');
   assert.equal(store.get(entry.id).status, 'promoted');
 });
+
+test('a promotion can carry a ruleset check and update it', async () => {
+  const { tools, store } = setup({ mode: 'agent' });
+  const entry = await tools.get('learning_log').execute(base, {});
+  const check = JSON.stringify({ type: 'regex', sources: 'commands', pattern: '^git push', target: 'cmd' });
+  const result = await tools.get('learning_promote').execute(
+    { id: entry.id, target: 'agents-global', rule: 'Read the exit code first.', check },
+    {},
+  );
+  assert.equal(result.check, check);
+  assert.equal(store.get(result.promotionId).check, check);
+  const next = JSON.stringify({ type: 'path-boundary', pattern: '^\\.\\./' });
+  const updated = await tools.get('learning_update').execute({ promotionId: result.promotionId, check: next }, {});
+  assert.equal(store.get(updated.id).check, next);
+});
