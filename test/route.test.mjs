@@ -258,3 +258,27 @@ test('POST review/agent applies a revise in agent mode', async () => {
   assert.match(fs.readFileSync(agents, 'utf8'), /Read the exit code before any claim\./);
   assert.equal(store.get(record.id).summary, 'Read the exit code before any claim.');
 });
+
+test('POST judge starts a background run and GET exposes the status', async () => {
+  let runs = 0;
+  const judgeStub = {
+    config: () => ({ config: { fast: { enabled: false }, models: [] }, source: 'defaults' }),
+    resolveModels: () => ({ models: [], source: 'none' }),
+    start: async () => {
+      runs += 1;
+      return { ok: true, started: true, running: true, startedAt: 1, max: 5 };
+    },
+    status: () => ({ running: true, startedAt: 1, finishedAt: null, lastResult: null }),
+  };
+  const { base } = await start({ judge: judgeStub });
+  const res = await fetch(`${base}/judge`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ op: 'run' }),
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).started, true);
+  assert.equal(runs, 1);
+  const status = await (await fetch(`${base}/judge`)).json();
+  assert.equal(status.running, true);
+});

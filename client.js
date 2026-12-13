@@ -810,10 +810,31 @@ window.__ModuleLoader__.load({
         setJudgeResult(undefined);
         try {
           const payload = await send('/judge', { op: 'run', ids });
-          setJudgeResult(payload);
-          await load();
+          if (payload.started !== true) {
+            setJudgeResult(payload);
+            await load();
+            return;
+          }
+          setJudgeResult({ ...payload, judging: true });
+          const deadline = Date.now() + 15 * 60 * 1000;
+          while (Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const next = await get('/judge');
+            setJudge(next);
+            if (next.running !== true) {
+              setJudgeResult(next.lastResult ?? { ok: true, judged: [], skipped: [], errors: [] });
+              await load();
+              return;
+            }
+          }
+          setJudgeResult({ ok: false, problem: 'the judgment is still running; refresh to see the result' });
         } catch (failure) {
           setJudgeResult({ ok: false, problem: String(failure?.message ?? failure) });
+          try {
+            await load();
+          } catch {
+            // The page can still show the error without the refreshed status.
+          }
         } finally {
           setJudgeBusy(false);
         }
@@ -901,6 +922,9 @@ window.__ModuleLoader__.load({
       const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
       const usingDefault = judge?.resolved?.source === 'default';
       const filterInput = narrow ? { ...styles.input, width: '100%', minWidth: 0 } : styles.input;
+      const maxBatch = Math.max(1, Number(judge?.limits?.maxEntriesPerRun ?? summary?.config?.judge?.maxEntriesPerRun ?? 5));
+      const batchCount = Math.min(pendingCount, maxBatch);
+      const judgeRunning = judgeBusy || judge?.running === true;
       const modelCount = Math.max(1, judgeForm?.models?.length ?? 0);
       const fastEnabled = judgeForm?.fast?.enabled === true;
 
@@ -958,10 +982,10 @@ window.__ModuleLoader__.load({
                 {
                   type: 'button',
                   style: { ...styles.button, ...styles.buttonPrimary },
-                  disabled: judgeBusy || pendingCount === 0,
+                  disabled: judgeRunning || pendingCount === 0,
                   onClick: () => runJudge(),
                 },
-                judgeBusy ? t('judgeRunning') : t('judgePending', { count: String(pendingCount) }),
+                judgeRunning ? t('judgeRunning') : t('judgePending', { count: String(batchCount) }),
               ),
             ),
           ),
@@ -970,9 +994,9 @@ window.__ModuleLoader__.load({
             'p',
             { style: styles.note },
             t('judgeCost', {
-              entries: String(pendingCount),
-              fast: fastEnabled ? String(pendingCount) : '0',
-              generations: String(pendingCount * modelCount),
+              entries: String(batchCount),
+              fast: fastEnabled ? String(batchCount) : '0',
+              generations: String(batchCount * modelCount),
             }),
           ),
 
@@ -981,12 +1005,15 @@ window.__ModuleLoader__.load({
             : h(
                 'div',
                 { style: judgeResult.ok === false ? styles.error : styles.banner },
-                judgeResult.ok === false
-                  ? judgeResult.problem
-                  : (judgeResult.judged ?? [])
-                      .map((item) => `${item.id}: ${item.verdict} ${item.applied ? '✓' : '(not applied)'}`)
-                      .concat((judgeResult.skipped ?? []).map((item) => `${item.id}: skipped`))
-                      .join(' · ') || '—',
+                judgeResult.judging === true
+                  ? t('judgeRunning')
+                  : judgeResult.ok === false
+                    ? judgeResult.problem
+                    : (judgeResult.judged ?? [])
+                        .map((item) => `${item.id}: ${item.verdict} ${item.applied ? '✓' : '(not applied)'}`)
+                        .concat((judgeResult.skipped ?? []).map((item) => `${item.id}: skipped`))
+                        .concat((judgeResult.errors ?? []).map((item) => `${item.id}: error (${item.problem})`))
+                        .join(' · ') || '—',
               ),
 
           judgeOpen
