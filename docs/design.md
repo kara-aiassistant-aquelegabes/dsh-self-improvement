@@ -161,6 +161,14 @@ reads the launch token: both would couple two plugins or an environment detail.
 A YAML policy is still a sidecar case; automation says so instead of pretending
 the new rules were audited.
 
+**The panel is a workspace, not one long table.** Entries and promotions are
+different objects with different columns and different actions, so they get
+different tabs. The counters are the navigation: a card sets the tab and the
+filter that explains its number, instead of leaving the person to reconstruct the
+query by hand. Pagination is server-side because the store can grow past the 100
+rows the old panel fetched in one request. The **Entries** count excludes
+promotions; the old total mixed the two and made the label lie.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
@@ -255,6 +263,10 @@ wrong.
 - Consolidation clusters by token overlap. A paraphrase with different words can
   miss; a wrong canonical choice is reversible only by the history in the
   resolved entries. Entries with a live promotion are excluded.
+- The panel's cards are shortcuts, not saved views. A filter set by hand can be
+  cleared with the select; the card highlight only reflects the exact filter it
+  set. The manual **Needs you** tab is a cross-cut: it lists two separate queries,
+  not a new store filter.
 - A path rule is matched lexically against the file path. A glob that is too
   broad can inject the rule where it does not belong; the review and the file
   make it visible. A rule that needs the file content, not the path, stays a

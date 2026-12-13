@@ -294,3 +294,19 @@ test('update can change the memory role and the quote', () => {
   store.update(entry.id, { memory: 'lesson' });
   assert.equal(store.get(entry.id).memory, 'lesson');
 });
+
+test('kind and verdict filters keep entries and promotions apart', () => {
+  const dir = tempDir();
+  const store = openStore({ dir });
+  store.ensure();
+  const entry = store.log({ ...base, pattern: 'kind-entry' }).entry;
+  const record = store.proposePromotion(entry.id, { target: 'agents-global', rule: 'Do the thing.', snippet: '- Do the thing.' });
+  store.update(record.id, { state: 'applied', verdict: 'hurt', review: '2026-01-01' });
+  assert.equal(store.search({ kind: 'entry' }).entries.every((row) => row.type !== 'promotion'), true);
+  assert.equal(store.search({ kind: 'promotion' }).entries.every((row) => row.type === 'promotion'), true);
+  assert.equal(store.search({ kind: 'promotion', verdict: 'hurt' }).total, 1);
+  assert.equal(store.search({ kind: 'promotion', verdict: 'helped' }).total, 0);
+  assert.equal(store.stats().entriesTotal, 1);
+  assert.equal(store.stats().promotions.byState.applied, 1);
+  assert.equal(store.search({ kind: 'promotion', dueReview: true }).total, 1);
+});
