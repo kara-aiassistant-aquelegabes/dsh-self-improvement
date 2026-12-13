@@ -32,6 +32,7 @@ top.
 | A promotion was approved and not applied, in manual mode | write the snippet to the path, then `learning_update` with `state: applied` |
 | A promotion is `proposed` in agent mode (apply:false or a failed write) | call `learning_promote` again to apply it, or record `rejected` with the reason |
 | A promotion is due for review | `learning_search` with `dueReview`, judge it, record `helped`, `neutral` or `hurt` |
+| The store has active entries that say nearly the same thing | `learning_consolidate` to see the groups, then `learning_merge` on a checked group |
 
 Two calls cover most of it. Do not narrate the logging; one line in the reply at
 most, and only when the entry matters to the user.
@@ -54,6 +55,20 @@ plain lesson; a `[fact]` is context, not a rule.
 
 If the block is empty, that is the normal case for an unrelated task. It costs
 nothing and means no lesson cleared the match bar.
+
+## Consolidating
+
+`learning_consolidate` returns groups of active entries with high token overlap,
+a suggested canonical entry and possible conflicts. It writes nothing. Do not
+merge a group the person has not seen in manual mode; in agent mode, merge only a
+group you have checked yourself.
+
+`learning_merge` with `canonical` and `ids` keeps the canonical, marks the others
+`resolved` with a pointer, sums counts, keeps the earliest and latest sightings,
+unites tags and files and records the ids in `Supersedes`. Every write has a
+backup. An entry with a live promotion is refused; review or retire the rule
+first. A merged entry can be reopened later with `learning_update` if the merge
+was wrong.
 
 ## Review accepted rules
 
@@ -135,6 +150,8 @@ refused log means the lesson is lost, so use the documented ones:
   role after the fact.
 - `evidence`: a short literal quote that supports the entry, when one exists. The
   host records the session id automatically. Do not paste secrets.
+- `supersedes`: ids this entry absorbed in a consolidation. Written by
+  `learning_merge`, not by hand.
 - Entry updates take `status`, `priority`, `area`, `tags`, `summary`, `details`,
   `action`, `resolution`. There is no `note` on an entry: the reason a change was
   made goes in `resolution`.

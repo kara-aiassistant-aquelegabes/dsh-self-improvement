@@ -318,3 +318,27 @@ test('POST settings rejects a non-object patch and reports a missing setter', as
   });
   assert.equal(missing.status, 501);
 });
+
+test('GET and POST consolidate work through the route', async () => {
+  const { base, store, entry } = await start();
+  const second = store.log({
+    type: 'correction',
+    summary: 'Claimed a pass without reading the exit code',
+    details: 'exit 1',
+    action: 'Read the exit code first',
+    pattern: 'read-exit-code-before-pass',
+  }).entry;
+  const groups = await (await fetch(`${base}/consolidate`)).json();
+  assert.ok(groups.total >= 1);
+  const cluster = groups.clusters.find((item) => item.items.some((row) => row.id === entry.id));
+  assert.ok(cluster);
+  const res = await fetch(`${base}/consolidate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ canonical: cluster.canonical.id, ids: [second.id] }),
+  });
+  assert.equal(res.status, 200);
+  const merged = await res.json();
+  assert.equal(merged.canonical, cluster.canonical.id);
+  assert.equal(store.get(second.id).status, 'resolved');
+});

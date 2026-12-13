@@ -58,6 +58,7 @@ Read the exit code of the test command before saying anything passed.
 | `Tasks` | distinct days seen | maintained by the store |
 | `First`, `Last` | first and last sighting | `YYYY-MM-DD` |
 | `See also` | related ids | comma separated, or empty |
+| `Supersedes` | ids absorbed by a consolidation | comma separated; written by `learning_merge` |
 | `Source` | where it came from | `user_feedback`, `tool_error`, `self_observation`, `threshold` |
 | `Quote` | short literal evidence | one line, optional |
 | `Session` | session that produced it | the host fills it; optional |
