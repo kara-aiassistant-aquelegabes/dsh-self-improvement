@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setPromotionMode } from '../lib/index.js';
+import { setConfig, setPromotionMode } from '../lib/index.js';
 
 function contextWith(settings) {
   return { get: (key) => (key === 'settings' ? settings : undefined) };
@@ -32,4 +32,36 @@ test('setPromotionMode writes the mode and keeps the rest of promotion', async (
 test('setPromotionMode validates the value and reports missing settings', async () => {
   await assert.rejects(() => setPromotionMode(contextWith(undefined), 'whatever'), /agent or manual/);
   await assert.rejects(() => setPromotionMode(contextWith(undefined), 'agent'), /settings service/);
+});
+
+
+test('setConfig merges a nested patch and preserves the other fields', async () => {
+  const calls = [];
+  const settings = {
+    describe: () => [
+      {
+        ns: 'self-improvement',
+        value: {
+          language: 'pt-BR',
+          promotion: { mode: 'agent', autoApply: true },
+          recall: { enabled: true, maxItems: 2 },
+          review: { enabled: true, maxPerRun: 5 },
+        },
+        revision: 3,
+      },
+    ],
+    update: async (ns, value, revision) => calls.push({ ns, value, revision }),
+  };
+  await setConfig(contextWith(settings), { recall: { enabled: false }, promotion: { autoApply: false } });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], {
+    ns: 'self-improvement',
+    value: {
+      language: 'pt-BR',
+      promotion: { mode: 'agent', autoApply: false },
+      recall: { enabled: false, maxItems: 2 },
+      review: { enabled: true, maxPerRun: 5 },
+    },
+    revision: 3,
+  });
 });

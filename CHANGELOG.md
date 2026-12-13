@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.3 — 2026-12-13
+
+- **Plugin settings button.** The panel header has a Settings button, like the
+  dsh-flashcards panel. It opens this bundle's page in the Plugins panel through
+  `pluginNavigation.openBundle`.
+- **Settings section.** The bundle page registers `plugins.bundle.config` keyed by
+  `dsh-self-improvement` and shows the live options: language, decision mode,
+  recall, review and its automatic adoption, capture, promotion application,
+  auto-resolve and judge batch. Each change is saved in the profile patch.
+- **`POST /settings`.** A partial configuration is merged into the current
+  settings value, schema-validated and written; `GET /summary` now also exposes
+  `autoResolve`.
+- Tests: 189, including the settings route, the nested merge and the previous
+  judge/review suite.
+
 ## 0.6.2 — 2026-12-13
 
 - **Judge runs in the background.** The Judge button now gets an immediate

@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'self-improvement';
     const PANEL_ID = 'self-improvement';
+    const PACKAGE_NAME = 'dsh-self-improvement';
     const BASE = '/self-improvement';
 
     const en = {
@@ -120,6 +121,36 @@ window.__ModuleLoader__.load({
       reviewStaged: 'staged',
       reviewNoModel: 'No model available. The checks are still shown; review manually.',
       reviewAgentResult: 'Agent review',
+      pluginSettings: 'Settings',
+      settingsTitle: 'Plugin settings',
+      settingsIntro: 'Saved in your profile. Changes apply on the next turn; the markdown store is not touched.',
+      settingsLoading: 'Reading the settings…',
+      settingsSaved: 'Saved.',
+      settingsFailed: 'Could not save. Try again.',
+      settingsUnavailable: 'This build cannot open the plugin page from here. Open Plugins in the sidebar.',
+      settingsAssistant: 'Assistant',
+      settingsMemory: 'Memory',
+      settingsCapture: 'Capture',
+      settingsPromotion: 'Promotion',
+      settingsJudge: 'Judge',
+      settingsInfo: 'About',
+      settingsRecall: 'Recall lessons in the prompt',
+      settingsRecallItems: 'Lessons per prompt',
+      settingsReview: 'Review accepted rules',
+      settingsReviewAuto: 'Apply agent review decisions',
+      settingsReviewDue: 'Announce due reviews',
+      settingsReviewBatch: 'Rules per agent review',
+      settingsCaptureEnabled: 'Capture signals',
+      settingsCaptureNudge: 'Nudge when a lesson is unlogged',
+      settingsSkipInstructions: 'Ignore AGENTS.md updates',
+      settingsRepeat: 'Repeated failure threshold',
+      settingsAutoApply: 'Apply promotions in the background',
+      settingsAutoResolve: 'Close aged pending entries',
+      settingsJudgeEnabled: 'Judge new entries',
+      settingsJudgeBatch: 'Entries per judge run',
+      settingsStore: 'Store',
+      settingsVersion: 'Version',
+      settingsProfile: 'The data directory and agents file are edited in the profile patch.',
       errorTitle: 'Could not read the store',
       retry: 'Try again',
       unreachable: 'The host did not answer.',
@@ -277,6 +308,36 @@ window.__ModuleLoader__.load({
       reviewStaged: 'estagiada',
       reviewNoModel: 'Nenhum modelo disponível. As checagens continuam na tela; revise manualmente.',
       reviewAgentResult: 'Revisão do agente',
+      pluginSettings: 'Configurações',
+      settingsTitle: 'Configurações do plugin',
+      settingsIntro: 'Ficam salvas no seu perfil. Valem no próximo turno; o store em Markdown não é tocado.',
+      settingsLoading: 'Lendo as configurações…',
+      settingsSaved: 'Salvo.',
+      settingsFailed: 'Não foi possível salvar. Tente de novo.',
+      settingsUnavailable: 'Esta versão não consegue abrir a página do plugin por aqui. Abra Plugins na barra.',
+      settingsAssistant: 'Assistente',
+      settingsMemory: 'Memória',
+      settingsCapture: 'Captura',
+      settingsPromotion: 'Promoções',
+      settingsJudge: 'Juiz',
+      settingsInfo: 'Sobre',
+      settingsRecall: 'Lembrar lições no prompt',
+      settingsRecallItems: 'Lições por prompt',
+      settingsReview: 'Revisar regras aceitas',
+      settingsReviewAuto: 'Aplicar decisões da revisão do agente',
+      settingsReviewDue: 'Avisar revisões vencidas',
+      settingsReviewBatch: 'Regras por revisão do agente',
+      settingsCaptureEnabled: 'Capturar sinais',
+      settingsCaptureNudge: 'Avisar quando uma lição não foi registrada',
+      settingsSkipInstructions: 'Ignorar atualizações do AGENTS.md',
+      settingsRepeat: 'Limiar de falhas repetidas',
+      settingsAutoApply: 'Aplicar promoções em segundo plano',
+      settingsAutoResolve: 'Fechar entradas antigas pendentes',
+      settingsJudgeEnabled: 'Julgar entradas novas',
+      settingsJudgeBatch: 'Entradas por rodada do juiz',
+      settingsStore: 'Store',
+      settingsVersion: 'Versão',
+      settingsProfile: 'O dataDir e o agents file são editados no patch do perfil.',
       errorTitle: 'Não foi possível ler o store',
       retry: 'Tentar de novo',
       unreachable: 'O host não respondeu.',
@@ -393,6 +454,15 @@ window.__ModuleLoader__.load({
       en: { promote: 'promote', keep: 'keep', deny: 'deny', 'needs-evidence': 'needs evidence' },
       pt: { promote: 'promover', keep: 'manter', deny: 'recusar', 'needs-evidence': 'falta evidência' },
     };
+
+    /** One dictionary lookup with `{name}` interpolation. */
+    function translate(dictionary, key, vars) {
+      let text = dictionary[key] ?? en[key] ?? key;
+      if (vars !== undefined && vars !== null && typeof vars === 'object') {
+        text = text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] !== undefined ? String(vars[name]) : match));
+      }
+      return text;
+    }
 
     const styles = {
       page: {
@@ -533,7 +603,7 @@ window.__ModuleLoader__.load({
      *
      * @param {object} props - `{t, refreshSeconds}` from the slot injection.
      */
-    function Panel({ t: hostT, refreshSeconds }) {
+    function Panel({ t: hostT, refreshSeconds, openSettings }) {
       const [summary, setSummary] = React.useState(undefined);
       const [rows, setRows] = React.useState([]);
       const [error, setError] = React.useState(undefined);
@@ -589,13 +659,7 @@ window.__ModuleLoader__.load({
       const uiLanguage = language ?? summary?.config?.language ?? 'en';
       const portuguese = /^pt(-|$)/i.test(String(uiLanguage));
       const dictionary = portuguese ? ptBR : en;
-      const t = (key, vars) => {
-        let text = dictionary[key] ?? en[key] ?? key;
-        if (vars !== undefined && vars !== null && typeof vars === 'object') {
-          text = text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] !== undefined ? String(vars[name]) : match));
-        }
-        return text;
-      };
+      const t = (key, vars) => translate(dictionary, key, vars);
       const typeLabel = (value) => (portuguese ? TYPE_LABEL_PT : TYPE_LABEL)[value] ?? value;
       const statusLabel = (value) => (portuguese ? STATUS_LABELS.pt : STATUS_LABELS.en)[value] ?? value;
       const verdictLabel = (value) => (portuguese ? VERDICT_LABELS.pt : VERDICT_LABELS.en)[value] ?? value;
@@ -1399,6 +1463,17 @@ window.__ModuleLoader__.load({
             loading ? h('span', { style: styles.pill }, t('indexing')) : null,
             modeControl(t, currentMode, applyMode, modeSaved),
             languageControl(t, summary, language, applyLanguage, languageSaved),
+            h(
+              'button',
+              {
+                type: 'button',
+                style: styles.button,
+                onClick: () => {
+                  if (typeof openSettings !== 'function' || openSettings() !== true) setError(t('settingsUnavailable'));
+                },
+              },
+              t('pluginSettings'),
+            ),
             h('button', { type: 'button', style: styles.button, onClick: load }, t('refresh')),
           ),
         ),
@@ -1803,6 +1878,209 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /**
+     * The plugin settings page in the Plugins panel.
+     *
+     * It reads the resolved configuration from `/summary` and writes a partial
+     * patch to `/settings`; the host merges it into the profile patch and the
+     * schema validates it. The markdown store is never touched here.
+     */
+    function PluginSettings() {
+      const [summary, setSummary] = React.useState(undefined);
+      const [draft, setDraft] = React.useState(undefined);
+      const [loading, setLoading] = React.useState(true);
+      const [saved, setSaved] = React.useState(false);
+      const [error, setError] = React.useState(undefined);
+
+      const language = draft?.language ?? summary?.config?.language ?? 'en';
+      const portuguese = /^pt(-|$)/i.test(String(language));
+      const t = (key, vars) => translate(portuguese ? ptBR : en, key, vars);
+
+      const load = React.useCallback(async () => {
+        setError(undefined);
+        try {
+          const response = await fetch(`${BASE}/summary`, { headers: { accept: 'application/json' } });
+          if (!response.ok) throw new Error(`http ${response.status}`);
+          const data = await response.json();
+          setSummary(data);
+          setDraft(data.config);
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        } finally {
+          setLoading(false);
+        }
+      }, []);
+
+      React.useEffect(() => {
+        load();
+      }, [load]);
+
+      async function persist(patch) {
+        setSaved(false);
+        setError(undefined);
+        try {
+          const response = await fetch(`${BASE}/settings`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ config: patch }),
+          });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok) throw new Error(payload?.error?.message ?? `http ${response.status}`);
+          if (payload?.config) setDraft((current) => ({ ...current, ...payload.config }));
+          setSaved(true);
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      }
+
+      function setTop(key, value) {
+        setDraft((current) => ({ ...current, [key]: value }));
+        persist({ [key]: value });
+      }
+
+      function setSection(key, value) {
+        setDraft((current) => ({ ...current, [key]: value }));
+        persist({ [key]: value });
+      }
+
+      function section(key) {
+        return draft?.[key] !== null && typeof draft?.[key] === 'object' ? draft[key] : {};
+      }
+
+      function toggle(key, field, value) {
+        setSection(key, { ...section(key), [field]: value });
+      }
+
+      function number(key, field, value, commit = false) {
+        const next = { ...section(key), [field]: value };
+        setDraft((current) => ({ ...current, [key]: next }));
+        if (commit) persist({ [key]: next });
+      }
+
+      if (loading || draft === undefined) {
+        return h('p', { style: styles.note }, t('settingsLoading'));
+      }
+
+      const languages = Array.isArray(summary?.config?.languages) && summary.config.languages.length > 0
+        ? summary.config.languages
+        : ['en', 'pt-BR', 'es', 'fr', 'de', 'it', 'ja', 'zh-CN'];
+      const recall = section('recall');
+      const review = section('review');
+      const capture = section('capture');
+      const promotion = section('promotion');
+      const autoResolve = section('autoResolve');
+      const judge = section('judge');
+
+      const card = (title, children) =>
+        h(
+          'div',
+          { style: { ...styles.detail, marginBottom: 12 } },
+          h('h3', { style: { ...styles.judgeSubtitle, margin: '0 0 6px' } }, title),
+          ...children,
+        );
+
+      const toggleRow = (label, checked, onChange) =>
+        h(
+          'label',
+          { style: { display: 'flex', alignItems: 'center', gap: 8, margin: '7px 0', fontSize: 12.5 } },
+          h('input', { type: 'checkbox', checked, onChange: (event) => onChange(event.target.checked) }),
+          h('span', null, label),
+        );
+
+      const numberRow = (label, value, min, max, onChange, onCommit) =>
+        h(
+          'label',
+          { style: styles.field },
+          h('span', { style: styles.label }, label),
+          h('input', {
+            type: 'number',
+            min,
+            max,
+            style: { ...styles.input, minWidth: 120, width: 150 },
+            value: value ?? '',
+            onChange: (event) => onChange(Number(event.target.value)),
+            onBlur: (event) => onCommit(Number(event.target.value)),
+          }),
+        );
+
+      return h(
+        'div',
+        { style: { padding: '4px 0 24px', maxWidth: 760 } },
+        h('h2', { style: { ...styles.sectionTitle, margin: '0 0 4px' } }, t('settingsTitle')),
+        h('p', { style: { ...styles.note, marginTop: 0 } }, t('settingsIntro')),
+        error ? h('div', { style: { ...styles.error, marginBottom: 10 } }, error) : null,
+        saved ? h('div', { style: { ...styles.banner, marginBottom: 10 } }, t('settingsSaved')) : null,
+
+        card(t('settingsAssistant'), [
+          h(
+            'label',
+            { style: styles.field },
+            h('span', { style: styles.label }, t('language')),
+            select(styles.input, languages.map((code) => [code, code]), language, (value) => setTop('language', value)),
+          ),
+          h(
+            'label',
+            { style: styles.field },
+            h('span', { style: styles.label }, t('mode')),
+            select(
+              styles.input,
+              [
+                ['agent', t('modeAgent')],
+                ['manual', t('modeManual')],
+              ],
+              promotion.mode ?? 'manual',
+              (value) => setSection('promotion', { ...promotion, mode: value }),
+            ),
+          ),
+        ]),
+
+        card(t('settingsMemory'), [
+          toggleRow(t('settingsRecall'), recall.enabled !== false, (value) => toggle('recall', 'enabled', value)),
+          numberRow(t('settingsRecallItems'), recall.maxItems ?? 2, 1, 5, (value) => number('recall', 'maxItems', value), (value) => number('recall', 'maxItems', value, true)),
+          toggleRow(t('settingsReview'), review.enabled !== false, (value) => toggle('review', 'enabled', value)),
+          toggleRow(t('settingsReviewAuto'), review.autoApply !== false, (value) => toggle('review', 'autoApply', value)),
+          toggleRow(t('settingsReviewDue'), review.notifyDue !== false, (value) => toggle('review', 'notifyDue', value)),
+          numberRow(t('settingsReviewBatch'), review.maxPerRun ?? 5, 1, 20, (value) => number('review', 'maxPerRun', value), (value) => number('review', 'maxPerRun', value, true)),
+        ]),
+
+        card(t('settingsCapture'), [
+          toggleRow(t('settingsCaptureEnabled'), capture.enabled !== false, (value) => toggle('capture', 'enabled', value)),
+          toggleRow(t('settingsCaptureNudge'), capture.nudge !== false, (value) => toggle('capture', 'nudge', value)),
+          toggleRow(t('settingsSkipInstructions'), capture.skipAgentInstructions !== false, (value) => toggle('capture', 'skipAgentInstructions', value)),
+          numberRow(t('settingsRepeat'), capture.repeatThreshold ?? 2, 2, 10, (value) => number('capture', 'repeatThreshold', value), (value) => number('capture', 'repeatThreshold', value, true)),
+        ]),
+
+        card(t('settingsPromotion'), [
+          toggleRow(t('settingsAutoApply'), promotion.autoApply === true, (value) => toggle('promotion', 'autoApply', value)),
+          toggleRow(t('settingsAutoResolve'), autoResolve.enabled === true, (value) => toggle('autoResolve', 'enabled', value)),
+        ]),
+
+        card(t('settingsJudge'), [
+          toggleRow(t('settingsJudgeEnabled'), judge.enabled !== false, (value) => toggle('judge', 'enabled', value)),
+          numberRow(t('settingsJudgeBatch'), judge.maxEntriesPerRun ?? 5, 1, 20, (value) => number('judge', 'maxEntriesPerRun', value), (value) => number('judge', 'maxEntriesPerRun', value, true)),
+        ]),
+
+        card(t('settingsInfo'), [
+          h('p', { style: { ...styles.note, marginTop: 0 } }, `${t('settingsStore')}: ${summary?.stats?.dir ?? summary?.config?.dataDir ?? '—'}`),
+          h('p', { style: styles.note }, `${t('settingsVersion')}: ${summary?.version ?? '—'}`),
+          h('p', { style: { ...styles.note, marginTop: 0 } }, t('settingsProfile')),
+        ]),
+      );
+    }
+
+    function openBundleSettings(ctx) {
+      try {
+        const navigation = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
+        if (navigation && typeof navigation.openBundle === 'function') {
+          navigation.openBundle(PACKAGE_NAME);
+          return true;
+        }
+      } catch {
+        // The service may be absent in a bare composition.
+      }
+      return false;
+    }
+
     function apply(ctx, config) {
       const t = ctx.locale.bind(NS);
       if (/^pt(-|$)/i.test(String(config?.language ?? 'en'))) sidebarLabel = ptBR.panel;
@@ -1819,6 +2097,18 @@ window.__ModuleLoader__.load({
           Icon,
         ),
       );
+      // The bundle page in the Plugins panel gets a settings section. The key is
+      // the package name, which is what the page uses to attach the section.
+      ctx.slots.inject('plugins.bundle.config', () =>
+        ctx.slots.register(
+          {
+            name: 'plugins.bundle.config',
+            key: PACKAGE_NAME,
+            locale: NS,
+          },
+          (props) => h(PluginSettings, { ...(props ?? {}), ctx }),
+        ),
+      );
       ctx.slots.inject('main', () =>
         ctx.slots.register(
           {
@@ -1828,6 +2118,7 @@ window.__ModuleLoader__.load({
             inject: () => ({
               t,
               refreshSeconds: Number(config?.panel?.refreshSeconds) || 30,
+              openSettings: () => openBundleSettings(ctx),
             }),
           },
           Panel,
