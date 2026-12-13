@@ -192,7 +192,8 @@ by itself. The sequence is fixed:
 
 1. `learning_promote` with the entry id and a target: `agents-global`,
    `agents-project`, `agents-scoped` or `skill`. For `agents-scoped`, pass
-   `paths`, the globs the rule applies to.
+   `paths`, the globs the rule applies to. When the rule needs an audit, pass
+   `check` as a dsh-ruleset bind; without a check the audit reads `unknown`.
 2. Show the user the rule, the path and the snippet. One short block, not a
    lecture.
 3. On yes, write the snippet with your ordinary file tools, then

@@ -46,6 +46,12 @@ rule earns its place there only if it is short and it prevents a real mistake.
 a matching file. It still has to pass the one-line bar; the file carries the
 frontmatter and the rule.
 
+A promotion can carry an optional `check`, a dsh-ruleset bind. It is what makes
+the rule mechanically judgeable by that plugin; without it the rule stays
+semantic and the audit reports `unknown`, never `pass`. The self-improvement
+exports the applied rules to a policy only when asked, and never rewrites a YAML
+policy it cannot parse.
+
 ## The proposal
 
 In manual mode, `learning_promote` returns:
