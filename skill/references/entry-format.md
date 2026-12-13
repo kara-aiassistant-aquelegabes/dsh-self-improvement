@@ -12,6 +12,7 @@ missing block heading or a field folded onto two lines.
 
 - Logged: 2026-12-04T13:20:00-03:00
 - Type: correction
+- Memory: directive
 - Status: pending
 - Priority: high
 - Area: tests
@@ -23,6 +24,8 @@ missing block heading or a field folded onto two lines.
 - Last: 2026-12-04
 - See also: LRN-20261128-002
 - Source: user_feedback
+- Quote: the runner printed FAILED and exited 1
+- Session: 4f8c2a
 - Related: tests/runner.test.mjs
 - Tags: exit-code, ci
 
@@ -45,6 +48,7 @@ Read the exit code of the test command before saying anything passed.
 |---|---|---|
 | `Logged` | when the entry was written | ISO 8601 with offset |
 | `Type` | what kind of lesson | `correction`, `knowledge-gap`, `best-practice`, `capability-gap`, `environment`, `tool-error` |
+| `Memory` | how to use it | `lesson` (default), `directive`, `failure`, `profile`; `profile` is context and never becomes a rule |
 | `Status` | where it stands | `pending`, `approved`, `resolved`, `promoted`, `wont-fix` |
 | `Priority` | how much it hurt | `low`, `medium`, `high`, `critical` |
 | `Area` | where it applies | free slug: `tests`, `build`, `docs`, `cli`, `deploy`, `general` |
@@ -55,12 +59,16 @@ Read the exit code of the test command before saying anything passed.
 | `First`, `Last` | first and last sighting | `YYYY-MM-DD` |
 | `See also` | related ids | comma separated, or empty |
 | `Source` | where it came from | `user_feedback`, `tool_error`, `self_observation`, `threshold` |
+| `Quote` | short literal evidence | one line, optional |
+| `Session` | session that produced it | the host fills it; optional |
 | `Related` | files | comma separated |
 | `Tags` | free labels | comma separated |
 
 Promotion blocks in `PROMOTIONS.md` carry the entry fields plus `State`,
 `Target`, `Decided`, `Review` and `Verdict`. `State` runs `pending` → `proposed`
 → `approved` → `applied` → `verified`, or `rejected` at any point.
+
+Transient `<file>.lock` files may appear beside a file while it is being written. They are removed automatically; do not edit a file while its lock is present.
 
 `Decided by` records who moved the record: the fast classifier, a model name, or
 `auto-resolve` when a maintenance pass closed it by elapsed time. A closure with
