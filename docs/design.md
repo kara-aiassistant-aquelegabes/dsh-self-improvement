@@ -147,8 +147,11 @@ ruleset's last `report.json` and, when asked, exports the applied rules as a
 policy it understands. The export is conservative: it creates a policy when there
 is none, merges only a JSON policy with a backup, and writes a sidecar when the
 user's policy is YAML, because a parser that loses comments is worse than an
-extra file. A rule without a `check` is exported without a bind; the ruleset marks
-it `unknown`, never `pass`, which is the only honest verdict for a semantic rule.
+extra file. By default only rules with a `check` are exported; the semantic rules
+stay in the store, where the panel and the prompt use them. A managed rule edited
+in the ruleset panel is preserved and reported as a conflict. The promotion is the
+source of truth for `si-*` rules; the export never silently overwrites a local
+edit.
 
 **Automation runs the auditor; it does not replace it.** The cycle has three
 safe moves. The policy is exported when a rule is applied, so the ruleset is not

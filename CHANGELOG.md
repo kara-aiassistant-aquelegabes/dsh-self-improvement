@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.13.0 — 2026-12-13
+
+- **Ruleset source of truth.** Only checked rules are exported by default, a
+  managed rule edited in the ruleset is preserved as a conflict, old unbound
+  `si-*` rules are removed, and policy backups keep the last 20 files.
+- **Panel cancellation.** The 30-second load aborts the previous request and
+  discards stale generations; Re-audit has a 60-second timeout.
+- **Scoped review paths.** Stored and inferred targets are validated against the
+  registered workspace roots and the expected DSH roots.
+- **Shorter lock and atomic apply.** The lock waits 250 ms, and a ledger failure
+  restores the target file and the two store blocks.
+- **Judge guard.** An entry asking the judge to ignore earlier instructions is
+  not promoted.
+- **Quality and UI.** Syntax check, coverage report and Node 20/22 matrix; the
+  language picker no longer promises missing dictionaries; tab/filter
+  accessibility and the seven-tool documentation are fixed.
+- **Audit document.** `docs/audit-2026-12-13.md` records the findings, the fixes
+  and the client refactor left for the next PR.
+- Tests: 228, including the ruleset conflict/removal, updateMany rollback,
+  workspace scope, judge injection and atomic compensation.
+
 ## 0.12.0 — 2026-12-13
 
 - **Clickable counters.** Entries, accepted, pending, promotions, due review and
