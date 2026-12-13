@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'self-improvement';
     const PANEL_ID = 'self-improvement';
+    let sidebarLabel = en.panel;
     const BASE = '/self-improvement';
 
     const en = {
@@ -614,6 +615,7 @@ window.__ModuleLoader__.load({
               .then((r) => (r.ok ? r.json() : undefined))
               .catch(() => undefined),
           ]);
+          sidebarLabel = /^pt(-|$)/i.test(String(nextSummary?.config?.language ?? 'en')) ? ptBR.panel : en.panel;
           setSummary(nextSummary);
           setRows(Array.isArray(nextRows.entries) ? nextRows.entries : []);
           if (nextJudge !== undefined) {
@@ -1775,6 +1777,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx, config) {
       const t = ctx.locale.bind(NS);
+      if (/^pt(-|$)/i.test(String(config?.language ?? 'en'))) sidebarLabel = ptBR.panel;
       ctx.effect(() => ctx.locale.register(NS, { en, 'pt-BR': ptBR }), 'self-improvement: dictionaries');
       ctx.slots.inject('sidebar.panellist', () =>
         ctx.slots.register(
@@ -1783,7 +1786,7 @@ window.__ModuleLoader__.load({
             id: PANEL_ID,
             order: 26,
             locale: NS,
-            label: () => (/^pt(-|$)/i.test(String(config?.language ?? 'en')) ? ptBR.panel : en.panel),
+            label: () => sidebarLabel,
           },
           Icon,
         ),
