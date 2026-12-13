@@ -129,6 +129,11 @@ window.__ModuleLoader__.load({
       rulesetIntro: 'Last audit from the dsh-ruleset plugin. A rule without a check is unknown, never pass.',
       rulesetMissing: 'dsh-ruleset has no audit yet. Install it, run an audit, and export the rules here.',
       rulesetExport: 'Export rules',
+      rulesetAuditNow: 'Re-audit',
+      rulesetAudited: 'Audit finished.',
+      rulesetStale: 'stale',
+      rulesetFresh: 'up to date',
+      rulesetSidecar: 'The policy is YAML; new rules are in the sidecar and were not audited.',
       rulesetRefresh: 'Refresh',
       rulesetDetails: 'Show rules',
       rulesetHide: 'Hide rules',
@@ -170,6 +175,8 @@ window.__ModuleLoader__.load({
       settingsJudgeBatch: 'Entries per judge run',
       settingsRuleset: 'Audit (dsh-ruleset)',
       settingsRulesetEnabled: 'Show the ruleset audit and export rules',
+      settingsRulesetAutoExport: 'Export the policy after a rule is applied',
+      settingsRulesetRemind: 'Ask the agent to audit when the report is stale',
       settingsScoped: 'Path rules',
       settingsScopedEnabled: 'Inject a rule when a matching file is touched',
       settingsScopedRules: 'Rules per injection',
@@ -358,6 +365,11 @@ window.__ModuleLoader__.load({
       rulesetIntro: 'Última auditoria do plugin dsh-ruleset. Regra sem check fica desconhecida, nunca aprovada.',
       rulesetMissing: 'O dsh-ruleset ainda não tem auditoria. Instale, rode uma auditoria e exporte as regras aqui.',
       rulesetExport: 'Exportar regras',
+      rulesetAuditNow: 'Re-auditar',
+      rulesetAudited: 'Auditoria concluída.',
+      rulesetStale: 'desatualizada',
+      rulesetFresh: 'atualizada',
+      rulesetSidecar: 'A política é YAML; as regras novas estão no sidecar e não entraram na auditoria.',
       rulesetRefresh: 'Atualizar',
       rulesetDetails: 'Ver regras',
       rulesetHide: 'Ocultar regras',
@@ -399,6 +411,8 @@ window.__ModuleLoader__.load({
       settingsJudgeBatch: 'Entradas por rodada do juiz',
       settingsRuleset: 'Auditoria (dsh-ruleset)',
       settingsRulesetEnabled: 'Mostrar a auditoria e exportar as regras',
+      settingsRulesetAutoExport: 'Exportar a política ao aplicar uma regra',
+      settingsRulesetRemind: 'Pedir ao agente para auditar quando o relatório estiver velho',
       settingsScoped: 'Regras por caminho',
       settingsScopedEnabled: 'Injetar uma regra quando um arquivo compatível for tocado',
       settingsScopedRules: 'Regras por injeção',
@@ -880,6 +894,29 @@ window.__ModuleLoader__.load({
           setRuleset(await get('/ruleset'));
         } catch (failure) {
           setRulesetError(String(failure?.message ?? failure));
+        }
+      }
+
+      async function reAuditRuleset() {
+        setRulesetBusy(true);
+        setRulesetError(undefined);
+        setRulesetMessage(undefined);
+        try {
+          const response = await fetch('/api/dsh-ruleset/audit', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ window_hours: Number(ruleset?.report?.windowHours ?? 720) || 720 }),
+          });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok === false) {
+            throw new Error(payload?.error?.message ?? `HTTP ${response.status}`);
+          }
+          setRulesetMessage(t('rulesetAudited'));
+          await refreshRuleset();
+        } catch (failure) {
+          setRulesetError(String(failure?.message ?? failure));
+        } finally {
+          setRulesetBusy(false);
         }
       }
 
@@ -1638,6 +1675,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+              h('button', { type: 'button', style: styles.button, disabled: rulesetBusy, onClick: reAuditRuleset }, t('rulesetAuditNow')),
               h('button', { type: 'button', style: styles.button, onClick: refreshRuleset }, t('rulesetRefresh')),
               h(
                 'button',
@@ -1657,6 +1695,23 @@ window.__ModuleLoader__.load({
                     `${statusLabel(status)}: ${Number(summary[status] ?? 0)}`,
                   ),
                 ),
+              )
+            : null,
+          ruleset.available
+            ? h(
+                'div',
+                { style: { ...styles.note, marginTop: 6 } },
+                h(
+                  'span',
+                  {
+                    style: {
+                      ...styles.pill,
+                      color: ruleset.stale ? 'var(--dsw-alias-state-warning-primary)' : 'var(--dsw-alias-label-secondary)',
+                    },
+                  },
+                  ruleset.stale ? t('rulesetStale') : t('rulesetFresh'),
+                ),
+                ruleset.sidecar ? ` ${t('rulesetSidecar')}` : '',
               )
             : null,
           report?.at
@@ -2429,6 +2484,8 @@ window.__ModuleLoader__.load({
 
         card(t('settingsRuleset'), [
           toggleRow(t('settingsRulesetEnabled'), ruleset.enabled !== false, (value) => toggle('ruleset', 'enabled', value)),
+          toggleRow(t('settingsRulesetAutoExport'), ruleset.autoExport !== false, (value) => toggle('ruleset', 'autoExport', value)),
+          toggleRow(t('settingsRulesetRemind'), ruleset.remindAfterChange !== false, (value) => toggle('ruleset', 'remindAfterChange', value)),
         ]),
 
         card(t('settingsScoped'), [

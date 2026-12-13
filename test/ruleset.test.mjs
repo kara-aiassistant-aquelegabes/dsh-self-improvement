@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { openStore } from '../lib/store.js';
-import { buildRulesetPolicy, exportRulesetPolicy, readRulesetReport, reportSummary, rulesetPaths } from '../lib/ruleset.js';
+import { buildRulesetPolicy, exportRulesetPolicy, readRulesetReport, reportSummary, rulesetFreshness, rulesetPaths } from '../lib/ruleset.js';
+import { applyPromotion } from '../lib/sweep.js';
 
 const RULE = 'Read the exit code before claiming a test passed.';
 const CHECK = { type: 'regex', sources: 'commands', pattern: '^git push', target: 'cmd' };
@@ -99,4 +100,52 @@ test('the report reader is explicit about missing and invalid files', () => {
   const summary = reportSummary(read.report);
   assert.equal(summary.summary.violation, 1);
   assert.equal(summary.rows[0].status, 'violation');
+});
+
+
+test('freshness is stale without a report and after the policy changes', () => {
+  const { dshHome, store } = setup();
+  const { policy } = rulesetPaths(dshHome);
+  const before = rulesetFreshness(dshHome);
+  assert.equal(before.policyExists, false);
+  exportRulesetPolicy(dshHome, store);
+  const noReport = rulesetFreshness(dshHome);
+  assert.equal(noReport.policyExists, true);
+  assert.equal(noReport.stale, true);
+  const reportPath = path.join(dshHome, 'workspace', '.ruleset', 'report.json');
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.writeFileSync(reportPath, JSON.stringify({ at: new Date(Date.now() + 60_000).toISOString(), summary: {}, rows: [] }));
+  const fresh = rulesetFreshness(dshHome);
+  assert.equal(fresh.stale, false);
+  const later = new Date(Date.now() + 120_000);
+  fs.utimesSync(policy, later, later);
+  assert.equal(rulesetFreshness(dshHome).stale, true);
+});
+
+test('applyPromotion calls the post-apply hook after settling the records', () => {
+  const { dshHome, store } = setup();
+  const entry = store.log({
+    type: 'correction',
+    pattern: 'hook-rule',
+    summary: 'A rule for the hook.',
+    details: 'A detail.',
+    action: 'Do the thing.',
+  }).entry;
+  const record = store.proposePromotion(entry.id, { target: 'agents-global', rule: 'Do the thing.', snippet: '- Do the thing.' });
+  let called = 0;
+  const target = path.join(dshHome, 'AGENTS.md');
+  const result = applyPromotion(store, store.get(record.id), {
+    kind: 'agents',
+    path: target,
+    snippet: `- Do the thing. (${entry.id})`,
+    rule: 'Do the thing.',
+    entryId: entry.id,
+    config: {},
+    onApplied: () => {
+      called += 1;
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(called, 1);
+  assert.equal(store.get(record.id).state, 'applied');
 });
