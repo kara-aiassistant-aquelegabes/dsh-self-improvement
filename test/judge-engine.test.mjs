@@ -258,3 +258,19 @@ test('start returns before a slow run and status carries the result', async () =
   assert.equal(status.lastResult.judged.length, 1);
   assert.equal(status.lastResult.judged[0].id, entry.id);
 });
+
+test('a profile fact is never promoted, even when the model says promote', async () => {
+  const { judge, store } = setup({ fast: false, models: [{ provider: 'p', id: 'm' }], llmText: PROMOTE_JSON });
+  const profile = store.log({
+    type: 'environment',
+    pattern: 'user-prefers-short-answers',
+    summary: 'The user prefers short answers.',
+    details: 'A durable fact about the person.',
+    action: 'Keep answers short.',
+    memory: 'profile',
+  }).entry;
+  const result = await judge.judge({ ids: [profile.id] });
+  assert.equal(result.judged[0].verdict, 'keep');
+  assert.equal(store.get(profile.id).status, 'approved');
+  assert.equal(store.search({ type: 'promotion' }).total, 0);
+});

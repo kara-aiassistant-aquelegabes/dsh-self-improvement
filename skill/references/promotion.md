@@ -5,6 +5,15 @@ before it acts. It is the only step in this loop that changes behaviour, which i
 why in manual mode it needs a person, and in agent mode it goes through the same
 validated writer with the quality bar, the backup and the provenance.
 
+## Memory roles
+
+`lesson` can become a rule when the evidence carries it. `directive` is already a
+required method and `failure` is a path to avoid, so both can be promoted when
+the wording is concrete. `profile` is a durable fact about the user or the
+environment: it is context, never a rule. `learning_promote` refuses it, and the
+judge records `keep` even when the model says `promote`. Correct the role with
+`learning_update` if a fact should become a lesson or a directive.
+
 ## The threshold
 
 A pattern becomes a candidate when all three hold:
@@ -101,6 +110,10 @@ and in the panel. Judge it on evidence, not on how tidy it looks:
 `learning_update` with `state: verified` and the verdict. A rule that hurt gets
 removed from the file and the entry goes back to `pending` with a note, so the
 next sighting starts the argument again.
+
+The skill document generated from a promotion has `When to use`, `Rule`, `Why`,
+`How to check`, `Example` and `Evidence` sections, including the quote and the
+session when the source entry carries them.
 
 The panel's **Review accepted** button is the batch version: it lists every rule
 in `approved`, `applied` or `verified`, not only the due ones, and re-runs the

@@ -259,3 +259,38 @@ test('stats counts review verdicts and due dates', () => {
   assert.deepEqual(stats.promotions.byVerdict, { helped: 1, neutral: 0, hurt: 0 });
   assert.equal(stats.promotions.due, 1);
 });
+
+test('memory roles default to lesson and survive the round trip', () => {
+  const dir = tempDir();
+  const store = openStore({ dir });
+  store.ensure();
+  const { entry } = store.log({ ...base, memory: 'directive', quote: 'the exact command line', session: 's-1' });
+  assert.equal(entry.fields.memory, 'directive');
+  assert.equal(entry.fields.quote, 'the exact command line');
+  assert.equal(entry.fields.session, 's-1');
+  const row = store.get(entry.id);
+  assert.equal(row.memory, 'directive');
+  assert.equal(row.quote, 'the exact command line');
+  assert.equal(row.session, 's-1');
+  const plain = store.log({ ...base, pattern: 'plain-lesson' }).entry;
+  assert.equal(store.get(plain.id).memory, 'lesson');
+  assert.equal(store.stats().byMemory.directive, 1);
+  assert.equal(store.stats().byMemory.lesson, 1);
+  const filtered = store.search({ memory: 'directive' });
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.entries[0].id, entry.id);
+});
+
+test('update can change the memory role and the quote', () => {
+  const dir = tempDir();
+  const store = openStore({ dir });
+  store.ensure();
+  const { entry } = store.log(base);
+  store.update(entry.id, { memory: 'profile', quote: 'A durable fact.' });
+  const row = store.get(entry.id);
+  assert.equal(row.memory, 'profile');
+  assert.equal(row.quote, 'A durable fact.');
+  assert.throws(() => store.update(entry.id, { memory: 'nonsense' }), /memory must be one of/);
+  store.update(entry.id, { memory: 'lesson' });
+  assert.equal(store.get(entry.id).memory, 'lesson');
+});

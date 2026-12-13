@@ -101,3 +101,21 @@ test('recallText uses the session workspace and the latest message', () => {
   const off = recallText({ store, config: { recall: { enabled: false } }, context, stateOf });
   assert.equal(off, '');
 });
+
+test('a directive outranks a lesson and a profile is labelled as fact', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recall-roles-'));
+  const store = openStore({ dir });
+  store.ensure();
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'recall-roles-project-'));
+  const text = 'Read the exit code before claiming a test passed.';
+  store.log({ type: 'correction', pattern: 'verify-exit-code', summary: text, action: text, area: 'tests', memory: 'lesson' });
+  store.log({ type: 'correction', pattern: 'always-verify-exit-code', summary: text, action: text, area: 'tests', memory: 'directive' });
+  store.log({ type: 'environment', pattern: 'user-prefers-short-answers', summary: 'The user prefers short answers.', action: 'Keep the answer short.', area: 'profile', memory: 'profile' });
+  const config = { recall: { enabled: true, maxItems: 2, maxChars: 700, minScore: 0.2, skipPromoted: true } };
+  const ranked = selectLessons({ store, config, cwd: project, query: 'read the exit code before claiming a test passed' });
+  assert.equal(ranked.items[0].memory, 'directive');
+  assert.equal(ranked.text.includes('[directive]'), true);
+  const fact = selectLessons({ store, config, cwd: project, query: 'the user prefers short answers' });
+  assert.equal(fact.items.some((item) => item.memory === 'profile'), true);
+  assert.equal(fact.text.includes('[fact]'), true);
+});
