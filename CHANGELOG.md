@@ -1,44 +1,31 @@
 # Changelog
 
-## 0.5.0 — 2026-12-12
+## 0.5.0 — 2026-12-13
 
-The decision is the agent's now. This removes the human approval gate instead of
-leaving it off by default: the tools, the judge, the panel, the skill and the
-design notes change together.
+Adds an opt-in agent decision mode and leaves the manual flow untouched.
 
-- `learning_promote` applies the rule in the same call. It builds the snippet,
-  writes `agents-global`, `agents-project` or `skill`, backs the file up,
-  deduplicates and records the promotion as `applied` and the entry as
-  `promoted`. The output no longer carries `requiresApproval`, and the new
-  `apply: false` stages without writing.
-- A skill target is written by `learning_promote`, and by the judge for the
-  promotion it proposed. The plugin never overwrites an existing skill: an
-  existing file with another rule is refused and the promotion stays staged.
-- `promotion.autoApply` defaults to `true`, and `autoResolve.enabled` defaults to
-  `true`. An explicit `false` keeps the old staged flow. The unattended sweep
-  still writes only `agents-global`.
-- The judge applies its own `promote` verdict through the same writer. A verdict
-  it cannot settle (below the threshold, a refused rule, application off) comes
-  back to the agent in one line, never to the user.
-- The panel loses the `Needs you` meter, the approved banner and the
-  approve/reject/verify buttons. `GET /summary` drops `awaiting` and `approved`,
-  and `POST /promotion` is gone, because nothing in the browser decides a
-  promotion anymore.
-- Documentation and the bundled skill match the new flow: "Promotion is your
-  decision", `skill/references/promotion.md` describes the applied result instead
-  of a proposal to show the user, and `docs/design.md` records the reversal and
-  the trade it makes.
-- A rule that lands in `AGENTS.md` is inserted under the file's learned-rules
-  heading (`## Regras aprendidas` or `## Learned rules`) instead of the very end
-  of the file, so it does not end up under whatever section happens to be last. A
-  file without that heading gets one created.
-- A skill description is the rule itself, without an English "Use when" prefix
-  that reads wrong in a Portuguese rule, and double quotes in the rule are
-  escaped so the frontmatter stays valid.
-- A truncated slug no longer ends in a hyphen, which produced skill directory
-  names like `verify-dsh-client-plugin-change-in-live-`.
-- Tests: 163, including the shared writer for a skill, the learned-rules
-  insertion, the default-on paths and the staged path when a switch is off.
+- New `promotion.mode` (`manual` by default, `agent` opt-in). The panel gained a
+  **Decision** selector and `POST /self-improvement/mode`; the choice is written
+  through the settings service and survives a reload.
+- In agent mode `learning_promote` writes the rule for `agents-global`,
+  `agents-project` or `skill`, backs the target up, deduplicates, and records the
+  promotion as `applied` and the entry as `promoted`. `apply: false` stages. The
+  judge applies its own `promote` verdict; a rule it cannot write comes back to the
+  agent.
+- In manual mode every existing path stays: the tool returns
+  `requiresApproval: true`, the judge waits, the panel shows `Needs you`, the
+  approve/reject/verify buttons and `POST /promotion`, and `/summary` still
+  returns `awaiting` and `approved`. No option, route, string or button was
+  removed.
+- `autoApply` and `autoResolve` keep their meanings and defaults; they are the
+  background pass, separate from the mode.
+- Rules written by the agent go under the learned-rules heading instead of the
+  end of the file. Supporting fixes: one shared writer for the tool, the judge and
+  the sweep; a skill that is never overwritten; a slug that does not end in a
+  hyphen; and a skill description that no longer gets an English "Use when" prefix
+  in a Portuguese rule.
+- Tests: 167, including the agent tool, the agent judge, the manual defaults, the
+  mode setter, the mode route, the shared skill writer and the heading insertion.
 
 ## 0.4.1 — 2026-12-12
 

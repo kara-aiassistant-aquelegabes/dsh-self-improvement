@@ -60,12 +60,11 @@ Read the exit code of the test command before saying anything passed.
 
 Promotion blocks in `PROMOTIONS.md` carry the entry fields plus `State`,
 `Target`, `Decided`, `Review` and `Verdict`. `State` runs `pending` → `proposed`
-→ `applied` → `verified`, or `rejected` at any point. `approved` is legacy: it
-meant a person accepted a proposal before the agent wrote it.
+→ `approved` → `applied` → `verified`, or `rejected` at any point.
 
-`Decided by` records what moved the record: `agent`, `auto-apply`, the judge
-label, or `auto-resolve` when a maintenance pass closed it by elapsed time. A
-closure with `decided-by: auto-resolve` is not a judgement on the lesson.
+`Decided by` records who moved the record: the fast classifier, a model name, or
+`auto-resolve` when a maintenance pass closed it by elapsed time. A closure with
+`decided-by: auto-resolve` is not a judgement on the lesson.
 
 ## Identifiers
 

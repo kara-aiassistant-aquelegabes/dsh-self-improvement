@@ -12,7 +12,7 @@ after(() => {
   for (const server of servers) server.close();
 });
 
-async function start() {
+async function start(options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'route-'));
   const store = openStore({ dir });
   store.ensure();
@@ -23,16 +23,25 @@ async function start() {
     action: 'Read the exit code first.',
     pattern: 'verify-exit-code',
   }).entry;
+  const modes = [];
+  const setMode =
+    options.noModeSetter === true
+      ? undefined
+      : async (mode) => {
+          modes.push(mode);
+          return mode;
+        };
   const handler = createRouteHandler({
     store,
-    config: () => ({ dataDir: dir, promotion: { reviewAfterDays: 30 }, capture: {}, limits: {}, panel: { refreshSeconds: 30 } }),
+    config: () => ({ dataDir: dir, promotion: { reviewAfterDays: 30, mode: options.mode ?? 'manual' }, capture: {}, limits: {}, panel: { refreshSeconds: 30 } }),
     version: '0.1.0-test',
+    setMode,
   });
   const server = http.createServer(handler);
   servers.push(server);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
-  return { base: `http://127.0.0.1:${port}/self-improvement`, store, entry, dir };
+  return { base: `http://127.0.0.1:${port}/self-improvement`, store, entry, dir, modes };
 }
 
 test('GET summary returns counters and configuration', async () => {
@@ -43,8 +52,41 @@ test('GET summary returns counters and configuration', async () => {
   assert.equal(body.version, '0.1.0-test');
   assert.equal(body.stats.total, 1);
   assert.equal(body.config.promotion.reviewAfterDays, 30);
-  assert.equal('awaiting' in body, false, 'the panel no longer shows a queue of approvals');
-  assert.equal('approved' in body, false, 'the panel no longer lists approved proposals');
+  assert.equal(body.config.promotion.mode, 'manual');
+  assert.equal('awaiting' in body, true, 'manual mode still exposes the approval queue');
+  assert.equal('approved' in body, true, 'manual mode still exposes approved proposals');
+});
+
+test('POST mode changes the decision path', async () => {
+  const { base, modes } = await start();
+  const res = await fetch(`${base}/mode`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'agent' }),
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { mode: 'agent' });
+  assert.deepEqual(modes, ['agent']);
+});
+
+test('POST mode rejects an unknown value', async () => {
+  const { base } = await start();
+  const res = await fetch(`${base}/mode`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'whatever' }),
+  });
+  assert.equal(res.status, 400);
+});
+
+test('POST mode reports when the deployment cannot write settings', async () => {
+  const { base } = await start({ noModeSetter: true });
+  const res = await fetch(`${base}/mode`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'agent' }),
+  });
+  assert.equal(res.status, 501);
 });
 
 test('GET entries filters and pages', async () => {
@@ -89,7 +131,7 @@ test('POST entry rejects an invalid status with a 400', async () => {
   assert.equal((await res.json()).error.code, 'invalid');
 });
 
-test('POST promotion is gone, because the agent applies the rule itself', async () => {
+test('POST promotion approves a proposal', async () => {
   const { base, entry, store } = await start();
   const promotion = store.createPromotion(entry.id);
   const res = await fetch(`${base}/promotion`, {
@@ -97,7 +139,9 @@ test('POST promotion is gone, because the agent applies the rule itself', async 
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ id: promotion.id, decision: 'approve', note: 'go ahead' }),
   });
-  assert.equal(res.status, 404);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.state, 'approved');
 });
 
 test('a cross-site caller is refused', async () => {

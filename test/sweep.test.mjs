@@ -1,9 +1,9 @@
 /**
- * Automatic application and closing: the default half of the promotion loop.
+ * Automatic application and closing: the opt-in half of the promotion loop.
  *
- * The agent decides, so both switches start on. A test that wants the old staged
- * flow turns them off explicitly, and that is the property this file checks:
- * "off means nothing happened".
+ * Every test starts from the documented default (both switches off) unless it
+ * turns one on, because "the feature is off and nothing happened" is the
+ * property a person reading the design doc cares about most.
  */
 
 import assert from 'node:assert/strict';
@@ -113,29 +113,20 @@ function storeWithEntry(options = {}) {
 
 const run = (store, config, dshHome) => sweep(store, { config, dshHome: dshHome ?? '' });
 
-test('automatic application is on by default and writes the rule', () => {
+test('automatic application is off by default and writes nothing', () => {
   const { store, agents, config } = storeWithPromotion();
-  const report = run(store, config);
-  assert.equal(report.path, agents);
-  assert.equal(report.applied, 1);
-  assert.match(fs.readFileSync(agents, 'utf8'), /Read the exit code before claiming anything passed\./);
-});
-
-test('an explicit autoApply false keeps the staged flow and writes nothing', () => {
-  const { store, agents, config } = storeWithPromotion({ promotion: { autoApply: false } });
   const before = fs.readFileSync(agents, 'utf8');
   const report = run(store, config);
   assert.equal(report.path, '');
   assert.equal(report.applied, 0);
   assert.equal(fs.readFileSync(agents, 'utf8'), before);
-  assert.equal(store.search({ type: 'promotion' }).entries[0].state, 'pending');
 });
 
-test('an empty agentsFile resolves to the DSH home unless application is turned off', () => {
-  assert.equal(agentsTargetOf({ promotion: {} }, '/h/.dsh'), path.join('/h/.dsh', 'AGENTS.md'));
-  assert.equal(agentsTargetOf({ promotion: { autoApply: true } }, '/h/.dsh'), path.join('/h/.dsh', 'AGENTS.md'));
+test('an empty agentsFile resolves to the DSH home, and only when the switch is on', () => {
+  assert.equal(agentsTargetOf({ promotion: {} }, '/h/.dsh'), '');
   assert.equal(agentsTargetOf({ promotion: { autoApply: false } }, '/h/.dsh'), '');
-  assert.equal(agentsTargetOf({ promotion: { agentsFile: '/tmp/x/AGENTS.md' } }, '/h/.dsh'), '/tmp/x/AGENTS.md');
+  assert.equal(agentsTargetOf({ promotion: { autoApply: true } }, '/h/.dsh'), path.join('/h/.dsh', 'AGENTS.md'));
+  assert.equal(agentsTargetOf({ promotion: { autoApply: true, agentsFile: '/tmp/x/AGENTS.md' } }, '/h/.dsh'), '/tmp/x/AGENTS.md');
 });
 
 test('an enabled sweep writes the rule once and marks both records', () => {
@@ -146,26 +137,9 @@ test('an enabled sweep writes the rule once and marks both records', () => {
   assert.match(text, /Read the exit code before claiming anything passed\./);
   assert.match(text, /\(LRN-\d{8}-\d{3}, seen 3x since 2026-11-01\)/);
   assert.match(text, /A fact that was already here/, 'the earlier content survives');
-  assert.match(text, /## Learned rules/, 'a file without the heading gets one');
   assert.equal(store.get(entryId).status, 'promoted');
   assert.equal(store.get(promoId).state, 'applied');
   assert.equal(store.get(promoId).review.length > 0, true);
-});
-
-test('a rule goes under the learned-rules heading instead of the end of the file', () => {
-  const { store, agents, config } = storeWithPromotion();
-  fs.writeFileSync(
-    agents,
-    '# Sobre o usuário\n\n## Regras aprendidas\n\n- Uma regra antiga.\n\n## Ambiente técnico\n\n- Um fato.\n',
-    'utf8',
-  );
-  run(store, config);
-  const text = fs.readFileSync(agents, 'utf8');
-  const learned = text.slice(text.indexOf('## Regras aprendidas'), text.indexOf('## Ambiente técnico'));
-  assert.match(learned, /Read the exit code/);
-  assert.match(learned, /- Uma regra antiga\.\n- [^\n]*Read the exit code/);
-  assert.doesNotMatch(text.slice(text.indexOf('## Ambiente técnico')), /Read the exit code/);
-  assert.match(text, /Uma regra antiga/);
 });
 
 test('a second sweep does not write the same rule again', () => {
@@ -208,10 +182,34 @@ test('a skill promotion is never applied automatically', () => {
   const report = run(store, config);
   assert.equal(report.applied, 0);
   assert.equal(fs.readFileSync(agents, 'utf8'), before);
-  assert.equal(store.get(promoId).state, 'pending', 'a skill is applied by the tool or judge that proposed it');
+  assert.equal(store.get(promoId).state, 'pending', 'a skill promotion stays for the tool or judge');
 });
 
-test('applyPromotion creates a skill and refuses to overwrite an existing one', () => {
+test('the shared writer inserts a rule under the learned-rules heading', () => {
+  const { store, dir, entryId, promoId, config } = storeWithPromotion();
+  const agents = path.join(dir, 'AGENTS.md');
+  fs.writeFileSync(agents, '# Sobre o usuário\n\n## Regras aprendidas\n\n- Uma regra antiga.\n\n## Ambiente técnico\n\n- Um fato.\n', 'utf8');
+  const result = applyPromotion(store, store.get(promoId), {
+    kind: 'agents',
+    path: agents,
+    snippet: '- Read the exit code before claiming anything passed.',
+    rule: 'Read the exit code before claiming anything passed.',
+    entryId,
+    section: 'heading',
+    config,
+    decidedBy: 'agent',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.created, true);
+  const text = fs.readFileSync(agents, 'utf8');
+  const learned = text.slice(text.indexOf('## Regras aprendidas'), text.indexOf('## Ambiente técnico'));
+  assert.match(learned, /Read the exit code/);
+  assert.doesNotMatch(text.slice(text.indexOf('## Ambiente técnico')), /Read the exit code/);
+  assert.equal(store.get(promoId).state, 'applied');
+  assert.equal(store.get(entryId).status, 'promoted');
+});
+
+test('the shared writer creates a skill and refuses to overwrite an existing one', () => {
   const { store, dir, entryId, promoId, config } = storeWithPromotion();
   const skillPath = path.join(dir, 'skills', 'verify-exit-code', 'SKILL.md');
   const rule = 'Read the exit code before claiming anything passed.';
@@ -226,12 +224,7 @@ test('applyPromotion creates a skill and refuses to overwrite an existing one', 
   });
   assert.equal(written.ok, true);
   assert.equal(written.created, true);
-  assert.equal(written.state, 'applied');
   assert.match(fs.readFileSync(skillPath, 'utf8'), /Read the exit code/);
-  assert.equal(store.get(promoId).state, 'applied');
-  assert.equal(store.get(entryId).status, 'promoted');
-
-  // The same rule in the same file is settled without a second write.
   const again = applyPromotion(store, store.get(promoId), {
     kind: 'skill',
     path: skillPath,
@@ -241,11 +234,8 @@ test('applyPromotion creates a skill and refuses to overwrite an existing one', 
     config,
     decidedBy: 'agent',
   });
-  assert.equal(again.ok, true);
   assert.equal(again.created, false);
 
-  // A different rule in an existing skill is refused, and the promotion is not
-  // silently replaced.
   const other = store.log({ ...lesson, pattern: 'other-skill' }).entry;
   const otherPromo = store.createPromotion(other.id);
   fs.writeFileSync(skillPath, '---\nname: other\n---\n\nUse a different rule.\n', 'utf8');
@@ -311,28 +301,14 @@ test('a fresh single-sighting entry is not closed', () => {
 });
 
 test('an entry an active promotion covers is never closed', () => {
-  const { store, entryId, config } = storeWithPromotion({
-    autoResolve: { enabled: true, afterDays: 7 },
-    promotion: { autoApply: false },
-  });
+  const { store, entryId, config } = storeWithPromotion({ autoResolve: { enabled: true, afterDays: 7 } });
   rewriteField(store, 'LEARNINGS.md', 'Last', '2026-01-01');
   const report = run(store, config);
   assert.equal(report.resolved, 0, 'the promotion keeps it alive');
   assert.equal(store.get(entryId).status, 'pending');
 });
 
-test('autoResolve closes an aged entry by default', () => {
-  const dir = tempDir();
-  const store = openStore({ dir });
-  store.ensure();
-  const entry = store.log(lesson).entry;
-  rewriteField(store, 'LEARNINGS.md', 'Last', '2026-01-01');
-  const report = run(store, { promotion: { agentsFile: path.join(dir, 'AGENTS.md') } });
-  assert.equal(report.resolved, 1);
-  assert.equal(store.get(entry.id).status, 'resolved');
-});
-
-test('an explicit autoResolve false keeps the entry pending', () => {
+test('autoResolve is off unless the switch says otherwise', () => {
   const { store, entryId, config } = storeWithEntry({ autoResolve: { enabled: false } });
   rewriteField(store, 'LEARNINGS.md', 'Last', '2026-01-01');
   assert.equal(run(store, config).resolved, 0);

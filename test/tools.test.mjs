@@ -7,20 +7,19 @@ import { openStore } from '../lib/store.js';
 import { registerTools } from '../lib/tools.js';
 import { dateAfter } from '../lib/ids.js';
 
-function setup() {
+function setup(options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tools-'));
-  const agentsFile = path.join(dir, 'AGENTS.md');
   const store = openStore({ dir });
   store.ensure();
   const tools = new Map();
   const ctx = { tools: { register: (tool) => tools.set(tool.name, tool) } };
   registerTools(ctx, {
-    configOf: () => ({ promotion: { reviewAfterDays: 30, agentsFile } }),
+    configOf: () => ({ promotion: { reviewAfterDays: 30, ...(options.mode ? { mode: options.mode } : {}) } }),
     store,
     dshHome: dir,
     note: () => {},
   });
-  return { dir, agentsFile, store, tools };
+  return { dir, store, tools };
 }
 
 const base = {
@@ -77,39 +76,50 @@ test('learning_update changes status and rejects an invalid one', async () => {
   assert.equal(updated.status, 'resolved');
 });
 
-test('learning_promote writes the target and settles both records', async () => {
-  const { tools, store, dir, agentsFile } = setup();
+test('learning_promote proposes without writing the target', async () => {
+  const { tools, dir } = setup();
   const { id } = await tools.get('learning_log').execute(base, {});
   const proposal = await tools.get('learning_promote').execute(
     { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.' },
     { agent: { session: { cwd: dir } } },
   );
   assert.match(proposal.promotionId, /^PMO-\d{8}-001$/);
-  assert.equal(proposal.ok, true);
-  assert.equal(proposal.applied, true);
-  assert.equal(proposal.state, 'applied');
-  assert.equal(proposal.path, agentsFile);
-  assert.match(fs.readFileSync(agentsFile, 'utf8'), /Read the exit code/);
-  assert.equal(store.get(id).status, 'promoted');
-  assert.equal(store.get(proposal.promotionId).state, 'applied');
-  assert.match(proposal.note, /No approval step/);
+  assert.equal(proposal.requiresApproval, true);
+  assert.equal(proposal.path, path.join(dir, 'AGENTS.md'));
+  assert.equal(fs.existsSync(proposal.path), false, 'the proposal must not create the target');
+  assert.match(proposal.snippet, /Read the exit code/);
 });
 
-test('learning_promote with apply false stages without writing', async () => {
-  const { tools, dir, agentsFile } = setup();
+test('agent mode writes the rule and settles both records', async () => {
+  const { tools, dir, store } = setup({ mode: 'agent' });
+  const { id } = await tools.get('learning_log').execute(base, {});
+  const proposal = await tools.get('learning_promote').execute(
+    { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.' },
+    { agent: { session: { cwd: dir } } },
+  );
+  assert.equal(proposal.requiresApproval, false);
+  assert.equal(proposal.applied, true);
+  assert.equal(proposal.state, 'applied');
+  assert.match(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), /Read the exit code/);
+  assert.equal(store.get(id).status, 'promoted');
+  assert.equal(store.get(proposal.promotionId).state, 'applied');
+});
+
+test('agent mode with apply false stages without writing', async () => {
+  const { tools, dir } = setup({ mode: 'agent' });
   const { id } = await tools.get('learning_log').execute(base, {});
   const proposal = await tools.get('learning_promote').execute(
     { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.', apply: false },
     { agent: { session: { cwd: dir } } },
   );
-  assert.equal(proposal.ok, true);
   assert.equal(proposal.applied, false);
   assert.equal(proposal.state, 'proposed');
-  assert.equal(fs.existsSync(agentsFile), false, 'staging must not create the target');
+  assert.equal(proposal.requiresApproval, false);
+  assert.equal(fs.existsSync(path.join(dir, 'AGENTS.md')), false, 'staging must not create the target');
 });
 
-test('learning_promote creates a skill and refuses an existing one', async () => {
-  const { tools, dir } = setup();
+test('agent mode creates a skill and refuses to overwrite an existing one', async () => {
+  const { tools, dir } = setup({ mode: 'agent' });
   const { id } = await tools.get('learning_log').execute(base, {});
   const skill = await tools.get('learning_promote').execute(
     { id, target: 'skill', rule: 'Read the exit code before claiming a pass.' },
