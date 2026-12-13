@@ -43,6 +43,8 @@ test('GET summary returns counters and configuration', async () => {
   assert.equal(body.version, '0.1.0-test');
   assert.equal(body.stats.total, 1);
   assert.equal(body.config.promotion.reviewAfterDays, 30);
+  assert.equal('awaiting' in body, false, 'the panel no longer shows a queue of approvals');
+  assert.equal('approved' in body, false, 'the panel no longer lists approved proposals');
 });
 
 test('GET entries filters and pages', async () => {
@@ -87,7 +89,7 @@ test('POST entry rejects an invalid status with a 400', async () => {
   assert.equal((await res.json()).error.code, 'invalid');
 });
 
-test('POST promotion approves a proposal', async () => {
+test('POST promotion is gone, because the agent applies the rule itself', async () => {
   const { base, entry, store } = await start();
   const promotion = store.createPromotion(entry.id);
   const res = await fetch(`${base}/promotion`, {
@@ -95,9 +97,7 @@ test('POST promotion approves a proposal', async () => {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ id: promotion.id, decision: 'approve', note: 'go ahead' }),
   });
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.state, 'approved');
+  assert.equal(res.status, 404);
 });
 
 test('a cross-site caller is refused', async () => {

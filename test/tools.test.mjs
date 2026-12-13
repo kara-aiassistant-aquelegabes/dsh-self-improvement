@@ -9,17 +9,18 @@ import { dateAfter } from '../lib/ids.js';
 
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tools-'));
+  const agentsFile = path.join(dir, 'AGENTS.md');
   const store = openStore({ dir });
   store.ensure();
   const tools = new Map();
   const ctx = { tools: { register: (tool) => tools.set(tool.name, tool) } };
   registerTools(ctx, {
-    configOf: () => ({ promotion: { reviewAfterDays: 30 } }),
+    configOf: () => ({ promotion: { reviewAfterDays: 30, agentsFile } }),
     store,
     dshHome: dir,
     note: () => {},
   });
-  return { dir, store, tools };
+  return { dir, agentsFile, store, tools };
 }
 
 const base = {
@@ -76,18 +77,55 @@ test('learning_update changes status and rejects an invalid one', async () => {
   assert.equal(updated.status, 'resolved');
 });
 
-test('learning_promote proposes without writing the target', async () => {
-  const { tools, dir } = setup();
+test('learning_promote writes the target and settles both records', async () => {
+  const { tools, store, dir, agentsFile } = setup();
   const { id } = await tools.get('learning_log').execute(base, {});
   const proposal = await tools.get('learning_promote').execute(
     { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.' },
     { agent: { session: { cwd: dir } } },
   );
   assert.match(proposal.promotionId, /^PMO-\d{8}-001$/);
-  assert.equal(proposal.requiresApproval, true);
-  assert.equal(proposal.path, path.join(dir, 'AGENTS.md'));
-  assert.equal(fs.existsSync(proposal.path), false, 'the proposal must not create the target');
-  assert.match(proposal.snippet, /Read the exit code/);
+  assert.equal(proposal.ok, true);
+  assert.equal(proposal.applied, true);
+  assert.equal(proposal.state, 'applied');
+  assert.equal(proposal.path, agentsFile);
+  assert.match(fs.readFileSync(agentsFile, 'utf8'), /Read the exit code/);
+  assert.equal(store.get(id).status, 'promoted');
+  assert.equal(store.get(proposal.promotionId).state, 'applied');
+  assert.match(proposal.note, /No approval step/);
+});
+
+test('learning_promote with apply false stages without writing', async () => {
+  const { tools, dir, agentsFile } = setup();
+  const { id } = await tools.get('learning_log').execute(base, {});
+  const proposal = await tools.get('learning_promote').execute(
+    { id, target: 'agents-global', rule: 'Read the exit code before claiming a pass.', apply: false },
+    { agent: { session: { cwd: dir } } },
+  );
+  assert.equal(proposal.ok, true);
+  assert.equal(proposal.applied, false);
+  assert.equal(proposal.state, 'proposed');
+  assert.equal(fs.existsSync(agentsFile), false, 'staging must not create the target');
+});
+
+test('learning_promote creates a skill and refuses an existing one', async () => {
+  const { tools, dir } = setup();
+  const { id } = await tools.get('learning_log').execute(base, {});
+  const skill = await tools.get('learning_promote').execute(
+    { id, target: 'skill', rule: 'Read the exit code before claiming a pass.' },
+    { agent: { session: { cwd: dir } } },
+  );
+  assert.equal(skill.applied, true);
+  assert.equal(skill.path, path.join(dir, 'skills', 'verify-exit-code', 'SKILL.md'));
+  assert.match(fs.readFileSync(skill.path, 'utf8'), /Read the exit code/);
+  await assert.rejects(
+    () =>
+      tools.get('learning_promote').execute(
+        { id, target: 'skill', rule: 'A different rule for the same skill.' },
+        { agent: { session: { cwd: dir } } },
+      ),
+    /already exists/,
+  );
 });
 
 test('recording an applied promotion sets a review date', async () => {
