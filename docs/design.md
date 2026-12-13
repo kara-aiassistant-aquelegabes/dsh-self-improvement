@@ -150,6 +150,17 @@ user's policy is YAML, because a parser that loses comments is worse than an
 extra file. A rule without a `check` is exported without a bind; the ruleset marks
 it `unknown`, never `pass`, which is the only honest verdict for a semantic rule.
 
+**Automation runs the auditor; it does not replace it.** The cycle has three
+safe moves. The policy is exported when a rule is applied, so the ruleset is not
+stale by construction. The panel compares the policy mtime with the report time
+and offers **Re-audit**, which calls the ruleset's own authenticated route from
+the browser. At the end of a turn, a stale report produces one notice telling the
+agent to call `ruleset_audit`; the audit is local, the notice costs one turn and
+is bounded per session. The host never imports the ruleset's `runAudit` and never
+reads the launch token: both would couple two plugins or an environment detail.
+A YAML policy is still a sidecar case; automation says so instead of pretending
+the new rules were audited.
+
 **Detection is lexical and local.** A model call to decide whether the user was
 annoyed would cost more than the lesson is worth, twice: in money and in latency
 at the exact moment the user is already frustrated. The phrase lists are
@@ -251,7 +262,10 @@ wrong.
 - Path rules arrive on the step after the file was touched. A tool that is not
   read, write or edit does not activate one in this version.
 - The dsh-ruleset report is a snapshot. If the ruleset has not run since the last
-  policy change, the panel shows the older audit; the timestamp is visible.
+  policy change, the panel shows **stale** and the timestamp; Re-audit is the
+  one-click fix. The turn-end notice is best effort and bounded per session.
+- The scheduled daily task is not in this version. It would need the DSH schedule
+  service and a target session; the plan keeps it for a second change.
 - The export only covers applied or verified promotions. A proposed rule has no
   verdict to audit yet. A rule without a check stays unknown by design.
 - The lock is per file. A writer that holds the store lock and then waits for a

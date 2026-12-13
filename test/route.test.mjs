@@ -363,4 +363,6 @@ test('the ruleset route exports applied rules and reads the last report', async 
   const read = await (await fetch(`${base}/ruleset`)).json();
   assert.equal(read.available, true);
   assert.equal(read.report.summary.pass, 1);
+  assert.equal(typeof read.stale, 'boolean');
+  assert.equal(typeof read.policyMtime, 'string');
 });
