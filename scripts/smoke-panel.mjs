@@ -68,6 +68,17 @@ try {
   text = await panel.innerText();
   check(text.includes('Página 1 de'), 'pagination is missing on the entries tab');
 
+  // A deselected card must go back to the same border as a card that was never
+  // selected. This catches the border shorthand/longhand reset regression.
+  const acceptedCard = page.getByRole('button', { name: /^Aceitas/ }).first();
+  const dueCard = page.getByRole('button', { name: /^Revisão vencida/ }).first();
+  await acceptedCard.click();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: /^Entradas/ }).first().click();
+  await page.waitForTimeout(700);
+  const border = (locator) => locator.evaluate((node) => getComputedStyle(node).borderColor);
+  check((await border(acceptedCard)) === (await border(dueCard)), 'a deselected card kept its old border');
+
   await page.getByRole('button', { name: 'Configurações' }).first().click();
   await page.waitForTimeout(1500);
   const settingsText = await page.locator('body').innerText();
