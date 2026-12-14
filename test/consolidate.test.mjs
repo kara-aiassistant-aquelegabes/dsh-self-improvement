@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { openStore } from '../lib/store.js';
 import { clusterEntries, similarity } from '../lib/consolidate.js';
 import { registerTools } from '../lib/tools.js';
+import { dateStamp } from '../lib/ids.js';
 
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consolidate-'));
@@ -58,6 +59,7 @@ test('clusterEntries groups the near-duplicates and leaves the live promotion ou
 });
 
 test('mergeEntries combines counters, dates, tags and supersedes, and resolves the others', () => {
+  const today = dateStamp();
   const { store, first, second } = setup();
   const before = fs.readdirSync(path.join(store.dir, 'backups')).length;
   const result = store.mergeEntries(first.id, [second.id]);
@@ -65,8 +67,8 @@ test('mergeEntries combines counters, dates, tags and supersedes, and resolves t
   assert.deepEqual(result.ids, [second.id]);
   assert.equal(result.count, 4);
   assert.equal(result.tasks, 1);
-  assert.equal(result.first, '2026-12-13');
-  assert.equal(result.last, '2026-12-13');
+  assert.equal(result.first, today);
+  assert.equal(result.last, today);
   assert.ok(result.tags.includes('tests'));
   assert.ok(result.tags.includes('ci'));
   const canonical = store.get(first.id);

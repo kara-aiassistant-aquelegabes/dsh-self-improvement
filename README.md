@@ -12,8 +12,11 @@ Two artifacts in one package:
 - **Plugin `dsh-self-improvement`**: the store, seven tools, a local signal
   detector, a promotion ledger and a panel in the Web UI.
 
-Nothing leaves the machine. There is no telemetry, no network call and no second
-model: the only cost is the tool call the agent makes to log something.
+Nothing leaves the machine that the harness was not already sending. There is no
+telemetry and no network call of this plugin's own, and no second model: the cost
+of the loop is the tool call the agent makes to log something. The one optional
+exception is the failure investigation, which is off by default and spends one
+child agent plus one judge call per repeated failure when it is on.
 
 ## Why this shape
 
@@ -218,6 +221,61 @@ the durable inbox log, and the log reader refuses anything in a splice that is
 not a message object. A string there does not fail loudly, it makes the session
 unreadable on its next load. Version 0.1.2 shipped that mistake; 0.1.3 fixes it
 and `scripts/repair-session-log.mjs` repairs the sessions it already wrote.
+
+### Failure investigation
+
+A repeated tool failure is the one signal where a second pair of eyes pays: the
+agent is stuck, and the reason is usually in a file it did not read. With
+`investigate.enabled` on, the plugin starts one child agent when the same
+signature reaches `investigate.threshold` (default 3), the child reads the
+workspace and answers a structured finding, and the text judge classifies that
+finding into a verdict that decides who moves next.
+
+The child is a real delegation through the harness `subagents` service
+(`provider: "spawn"`, `delivery: "caller"`), so it runs under the same
+permission policy as the parent, on the parent's model unless
+`investigate.provider` and `investigate.model` name another route. It is told to work
+read-only: no file writes, no destructive command, no network. It answers one
+JSON object, `{cause, evidence, fix, needs_user, question}`; a report without
+evidence is not a finding.
+
+Nothing runs inside the session event handler: the case is started and left in
+the background with its own deadline (`investigate.timeoutMs`, default 120 s).
+The verdict reaches the chat through the same notice queue the judge uses, so it
+arrives at the end of a turn, and at the next one if the turn closed before the
+case finished:
+
+| Verdict | What the agent is told |
+|---|---|
+| `fix_now` | fix it now, with the cause and the suggested fix, and do not ask for permission |
+| `needs_user` | put this one question to the user before changing anything |
+| `ignore` | nothing; the case is recorded and the chat stays quiet |
+
+`ignore` is a common answer on purpose, and the prompt says so: a cause the
+report cannot evidence, or a fix that costs more than the failure, is not worth
+a message. A case that times out, or whose judge call fails or answers outside
+the contract, falls back to the repeated-failure nudge the plugin already sent,
+once.
+
+**What it costs.** One child agent, a full agent turn with its own tool calls,
+plus one judge call per case, with `investigate.maxPerSession` (default 2) as
+the ceiling per session. That is why the block ships off: a failing command
+retried three times is a bill, not an investigation, until you decide the agent
+getting stuck on the same wall is the more expensive of the two.
+
+**Guards.** One case per signature per session, never more than
+`investigate.maxPerSession`, never when `capture.enabled` is false, never for a
+tool on `capture.ignoreTools`, and never when the judge is turned off, because
+the classification is the judge's. The child's session id is remembered as soon
+as the activation is published, so the detector skips the child: an
+investigation that investigated itself would be a loop. If the `subagents` or
+`agents` service is not mounted, the case is skipped silently and the nudge
+stays exactly as it was.
+
+Every case that starts is appended to `investigations.ndjson` in the store with
+its id, time, session, tool, signature, count, finding, verdict, confidence and
+reason, scrubbed like any other store file. The file keeps the last 200 records.
+A write that fails is logged and dropped, never raised.
 
 ### Repairing a session written by 0.1.2
 
@@ -545,6 +603,7 @@ $DSH_HOME/self-improvement/
 ├── LEARNINGS.md      # LRN- entries: corrections, gaps, conventions, capabilities
 ├── ERRORS.md         # ERR- entries: tool and command failures
 ├── PROMOTIONS.md     # PMO- ledger: what was promoted, where, and how it went
+├── investigations.ndjson  # one line per failure investigation, last 200
 ├── index.json        # plugin cache, safe to delete
 └── backups/          # previous file versions, last 20 per file
 ```
@@ -589,7 +648,7 @@ own panel, and the panel has a **Settings** button that opens the bundle page in
 the Plugins panel. That page registers a `plugins.bundle.config` section, keyed by
 the package name, with the live options: language, decision mode, recall, review
 and automatic adoption, capture, promotion application, auto-resolve, judge
-batch, the dsh-ruleset audit and its automation, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
+batch, the failure investigation, the dsh-ruleset audit and its automation, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
 patch into the profile value and lets the schema validate it. The same settings
 service is what the language and decision selectors use, so there is one source
 of truth.
@@ -613,6 +672,12 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `capture.skipAgentInstructions` | `true` | never treat a reloaded `AGENTS.md` or skill as a user correction |
 | `capture.repeatThreshold` | `2` | repeats of the same failure before one nudge with the evidence |
 | `capture.patterns` | PT/EN phrase lists | what counts as a correction or a capability request |
+| `investigate.enabled` | `false` | start one child agent when a tool failure repeats, and classify its finding |
+| `investigate.threshold` | `3` | failures of the same signature before one case starts |
+| `investigate.maxPerSession` | `2` | cases one session may start; `0` keeps the nudge and starts nothing |
+| `investigate.timeoutMs` | `120000` | deadline for one case, from spawn to verdict |
+| `investigate.provider` | *(empty)* | route for the investigation, child agent and verdict call; empty keeps the parent for the child and the judge's for the verdict |
+| `investigate.model` | *(empty)* | model id for both; empty keeps the parent for the child and the judge's for the verdict |
 | `redact.enabled` | `true` | scrub secrets before writing |
 | `redact.patterns` | key/token/Bearer/`sk-`/`ghp_`/long hex | what gets replaced with `[redacted]` |
 | `limits.maxEntryChars` | `8000` | one entry, refused above this, never truncated |
@@ -679,6 +744,11 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 - The agent review sends the rule, its source entry and a target excerpt to the
   judge model, with the same privacy-marker filter as the entry judge. An entry
   marked private stays out of the agent pass and is reviewed by hand.
+- The failure investigation, when it is on, sends the failure text, the last user
+  message, the working directory and the last few tool calls to a child agent,
+  which runs on the model you already configured in DSH. The text is the same
+  session material the model already saw; it is not a new destination. Leave
+  `investigate.enabled` off and nothing on this path runs.
 - Obvious secrets are replaced with `[redacted]` before text reaches a file, but
   the scrubber is a net, not a guarantee: the agent is also told not to log
   secrets.
@@ -737,6 +807,18 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
   that is the intended answer.
 - With the `openai` fast-judge protocol the confidence is prompted, not
   calibrated. Use it to triage, not to measure.
+- A failure investigation is a delegation, not a sandbox of its own: the child
+  inherits the parent's permission policy, and "read only" is an instruction to
+  the model, not a hard restriction. Run it where that policy already suits
+  autonomous reads. If the `subagents` or `agents` service is absent, or the
+  session has no live agent, the case is skipped and only the nudge remains.
+- A verdict reaches the chat through the notice queue at an end of turn. A case
+  that settles after the turn closed is delivered at the next one; a session
+  that never takes another turn never shows it. `investigations.ndjson` still
+  has the record, which is what a person reads afterwards.
+- The record file is appended without the store lock, because it is one line of
+  audit and not a store write. A trim that lands at the same moment as another
+  process appends can drop that one line; the case still happened.
 - The default prompt is my text. If it skews one way on your store, edit it; the
   raw answers in the log tell you which way it skews.
 
@@ -767,6 +849,7 @@ Layout:
 
 ```
 lib/index.js      Config, apply, signal listener, nudge
+lib/investigate.js  child prompt, deadline, case runner, investigations.ndjson
 lib/store.js      parse/serialize, recurrence, atomic writes, backups, limits
 lib/parse.js      block grammar, surgical edits
 lib/promote.js    target resolution, rule validation, snippets
