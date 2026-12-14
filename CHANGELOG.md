@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.6.0 — 2026-12-14
+
+The same tool failure repeating is the one signal where reading the workspace
+pays off. This release adds one opt-in feature on top of the existing capture:
+a child agent investigates the failure, the text judge classifies the finding,
+and the main agent or the user gets the verdict at the end of the turn. Every
+existing behaviour is unchanged: the nudge keeps its own `repeatThreshold`, the
+judge keeps its prompt and its models, and the store format is untouched. The
+new block ships with `enabled: false`, so an upgrade behaves exactly like 0.5.0
+until someone turns it on. 233 tests before this release; 266 after, with 33 new.
+
+### Failure investigation
+
+- **New `investigate` config block.** `enabled` (off), `threshold` (3), `maxPerSession`
+  (2), `timeoutMs` (120000), `provider` and `model` (empty means the parent's route for
+  the child and the judge's own selection for the verdict). Every field carries the
+  description the Plugins form renders, and every field is volatile, so a change applies
+  without a remount.
+- **Trigger.** The existing failure signature counter is reused: when a signature
+  reaches `investigate.threshold`, one case starts per session and signature, in
+  the background, never awaiting and never throwing into the session event
+  handler.
+- **The child.** Started through the optional `subagents` service
+  (`provider: "spawn"`, `label: "failure-investigation"`, `delivery: "caller"`),
+  under the exact live parent from `agents`, with `agentOptions` carrying the configured
+  provider and model when the block names them. The prompt carries the tool, the
+  signature, the failure text, the last user message, the working directory, the
+  last tool calls and the store path, forbids writes, destructive commands and
+  the network, and asks for one JSON object
+  `{cause, evidence, fix, needs_user, question}`. The activation is disposed in
+  every path, including the timeout.
+- **The judge.** A new question kind, `failure_investigation`, on the existing
+  text judge and the existing model selection, answering
+  `{verdict: "fix_now" | "needs_user" | "ignore", confidence, reason, question}`.
+  `needs_user` requires the question. The investigation block wins over the
+  judge's provider and model when it names one. A failed or malformed answer is
+  not fatal.
+- **Delivery.** The verdict joins the notice queue that already drives
+  `agent.steer` at `agent/turn-stopping`: `fix_now` tells the agent to fix it
+  without asking for permission, `needs_user` hands it the question to put to the
+  user, `ignore` says nothing. A timeout or a judge failure falls back to the
+  existing repeated-failure nudge, once.
+- **Records.** `investigations.ndjson` in the store keeps one line per case (id,
+  time, session, tool, signature, count, finding, verdict, confidence, reason),
+  capped at the last 200, scrubbed with the store's redactor. A write failure is
+  logged and dropped.
+- **Guards.** The child's session id is marked as soon as the activation is
+  published, so the detector skips it and an investigation cannot investigate
+  itself. One case per signature per session, `maxPerSession` as the ceiling,
+  `capture.enabled: false` and `capture.ignoreTools` respected, and no case
+  started when the judge is off. The per-session maps (tool calls, investigated
+  signatures, child ids) are bounded.
+- **No new dependency, no new tool, no client change.** The panel is the same.
+
 ## 0.5.0 — 2026-12-13
 
 Twelve steps from one contributor land together. The manual flow, the store format
