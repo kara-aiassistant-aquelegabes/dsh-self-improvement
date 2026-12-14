@@ -610,7 +610,10 @@ export const styles = {
   buttonDanger: { color: 'var(--dsw-alias-state-error-primary)', borderColor: 'var(--dsw-alias-state-error-primary)' },
   meters: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 18 },
   meter: {
-    border: '1px solid var(--dsw-alias-border-l1)',
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: 'var(--dsw-alias-border-l1)',
+    boxShadow: 'none',
     borderRadius: 10,
     padding: '10px 12px',
     background: 'var(--dsw-alias-bg-layer-1)',
