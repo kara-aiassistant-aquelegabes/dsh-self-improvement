@@ -95,12 +95,14 @@ approve, reject and review. The counters are buttons: they switch to the matchin
 tab and filter. The list is paginated, and promotions have their own tab. The approval controls are shown in manual mode; in
 agent mode the same page is the record of what the agent wrote. A **Rule health**
 meter counts helped, neutral and hurt verdicts. **Review accepted** opens the
-review of every accepted rule, with a manual list and an agent pass. A
-**Settings** button opens this bundle's page in the Plugins panel, where the live
-options are edited. The page reads the store files on every refresh, so a hand
-edit shows up there too, and every write goes through the store, which keeps a
-backup of the previous file. A **Decision** selector in the header switches
-between the two modes.
+review of every accepted rule, with a manual list and an agent pass. The tabs,
+filters, selects, switches and the settings page use the native DSH controls.
+
+The gear button at the top right opens this bundle's page in the Plugins panel
+and scrolls to its settings section. The interface follows the DSH locale; the
+plugin ships `en`, `pt`, `es` and `zh` dictionaries. The page reads the store
+files on every refresh, so a hand edit shows up there too, and every write goes
+through the store, which keeps a backup of the previous file.
 
 ### The tools
 
@@ -309,6 +311,11 @@ every language.
 The panel does not translate entries; the language decides what the model writes
 from now on, not what is already in the files.
 
+The panel and the settings page follow the DSH interface locale. `language` is
+the content language, not a UI language: it is edited under **Content language**
+on the General tab of the plugin settings, and the shell owns the interface
+language, so there is no separate UI language picker.
+
 ### The skill
 
 `learning-loop` is published as a skill provider, reading `skill/SKILL.md` from
@@ -332,8 +339,9 @@ validated writer and the same quality bar.
 | `/summary` and `/promotion` | `awaiting` and `approved` are used by the panel; the route decides | the same routes and fields still exist; the panel simply does not use them |
 | Notice after a verdict | one line asking the user | one line asking the agent |
 
-The panel has a **Decision** selector in the header. It writes through the
-settings service, so the choice lands in the profile patch and survives a reload.
+The decision mode is set under **Decision** on the General tab of the plugin
+settings. It writes through the settings service, so the choice lands in the
+profile patch and survives a reload.
 Switching back to `manual` brings the approval controls, the `Needs you` count
 and the `POST /promotion` route back in full. Nothing is deleted in agent mode.
 
@@ -643,14 +651,16 @@ each file is preserved and ignored, which is the safe place for your own notes.
 
 ## Configuration
 
-All defaults are in `lib/config.js`. The language has a picker in this plugin's
-own panel, and the panel has a **Settings** button that opens the bundle page in
-the Plugins panel. That page registers a `plugins.bundle.config` section, keyed by
-the package name, with the live options: language, decision mode, recall, review
-and automatic adoption, capture, promotion application, auto-resolve, judge
-batch, the failure investigation, the dsh-ruleset audit and its automation, rules by path and the consolidation threshold. Each change is written through `POST /settings`, which merges a partial
-patch into the profile value and lets the schema validate it. The same settings
-service is what the language and decision selectors use, so there is one source
+All defaults are in `lib/config.js`. The gear button in the panel header opens
+this bundle's page in the Plugins panel. That page registers a
+`plugins.bundle.config` section, keyed by the package name, with four tabs:
+**General** (content language, decision mode, store directory and version),
+**Memory** (recall, capture, path rules, consolidation), **Review** (review of
+accepted rules, promotion, judge) and **Rules** (the dsh-ruleset audit). The
+page uses the native segmented tabs, searchable selects and switches. Each
+change is written through `POST /settings`, which merges a partial patch into
+the profile value and lets the schema validate it. The same settings service is
+what the content language and decision mode fields use, so there is one source
 of truth.
 
 Everything the plugin reads when it mounts belongs in the profile patch (`config:`
@@ -659,7 +669,7 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 
 | Field | Default | Meaning |
 |---|---|---|
-| `language` | `en` | language every entry is written in |
+| `language` | `en` | content language: the language every entry is written in |
 | `dataDir` | `$DSH_HOME/self-improvement` | where the Markdown lives |
 | `exposeSkill` | `true` | publish `skill/SKILL.md` as the `learning-loop` skill |
 | `capture.enabled` | `true` | watch the session for signals |
@@ -860,7 +870,7 @@ lib/tools.js      the seven model-callable tools
 lib/route.js      panel HTTP surface
 lib/provider.js   the skill, read from disk
 client.js         generated panel bundle (edit client/src)
-client/src/       panel source: data, shared controls, logic, panel, settings, entry
+client/src/       panel source: locales, data, shared controls, searchable selects, logic, panel, settings, entry
 skill/            the skill and its references
 scripts/          build-client.mjs, smoke-panel.mjs, check.mjs, repair-session-log.mjs
 ```

@@ -49,40 +49,43 @@ function check(condition, message) {
 try {
   await page.goto(url, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1500);
-  await page.getByText('Learnings', { exact: true }).first().click();
+  if ((await page.locator('[data-self-improvement-panel]').count()) === 0) {
+    const label = /Learnings|Aprendizados|Aprendizajes|学习记录/;
+    const sidebarRows = page.locator('[data-slot="sidebar.panellist"] [data-slot-item]').filter({ hasText: label });
+    if ((await sidebarRows.count()) > 0) await sidebarRows.first().click();
+    else await page.getByRole('button', { name: label }).first().click();
+  }
   await page.waitForSelector('[data-self-improvement-panel]', { timeout: 30000 });
   const panel = page.locator('[data-self-improvement-panel]');
   await page.waitForTimeout(3000);
-  let text = await panel.innerText();
-  check(text.includes('Entradas'), 'entries tab is missing');
-  check(text.includes('Promoções'), 'promotions tab is missing');
 
-  await page.getByRole('button', { name: /^Promoções/ }).first().click();
-  await page.waitForTimeout(1200);
-  text = await panel.innerText();
-  check(text.includes('Promoções'), 'promotions tab did not activate');
-  check(!text.includes('Página 2 de'), 'pagination leaked from the entries tab');
+  const tabs = panel.locator('[role="tablist"] [role="tab"]');
+  check((await tabs.count()) >= 2, 'panel tabs are missing');
+  check((await panel.locator('[role="tabpanel"]').count()) === 1, 'exactly one panel tabpanel must be mounted');
 
-  await page.getByRole('button', { name: /^Entradas/ }).first().click();
-  await page.waitForTimeout(1200);
-  text = await panel.innerText();
-  check(text.includes('Página 1 de'), 'pagination is missing on the entries tab');
+  await panel.locator('#self-improvement-tab-promotions').click();
+  await page.waitForTimeout(800);
+  check((await page.locator('#self-improvement-panel-promotions').count()) === 1, 'promotions tabpanel did not activate');
+  check((await page.locator('#self-improvement-panel-entries').count()) === 0, 'entries tabpanel leaked into promotions');
 
-  // A deselected card must go back to the same border as a card that was never
-  // selected. This catches the border shorthand/longhand reset regression.
-  const acceptedCard = page.getByRole('button', { name: /^Aceitas/ }).first();
-  const dueCard = page.getByRole('button', { name: /^Revisão vencida/ }).first();
-  await acceptedCard.click();
-  await page.waitForTimeout(700);
-  await page.getByRole('button', { name: /^Entradas/ }).first().click();
-  await page.waitForTimeout(700);
-  const border = (locator) => locator.evaluate((node) => getComputedStyle(node).borderColor);
-  check((await border(acceptedCard)) === (await border(dueCard)), 'a deselected card kept its old border');
+  await panel.locator('#self-improvement-tab-entries').click();
+  await page.waitForTimeout(800);
+  check((await page.locator('#self-improvement-panel-entries').count()) === 1, 'entries tabpanel did not activate');
+  check((await panel.locator('[data-searchable-select]').count()) >= 3, 'entries filters are not searchable selects');
 
-  await page.getByRole('button', { name: 'Configurações' }).first().click();
-  await page.waitForTimeout(1500);
-  const settingsText = await page.locator('body').innerText();
-  check(settingsText.includes('Exportar só regras com check'), 'the settings split did not render');
+  await panel.locator('[data-plugin-settings-shortcut]').click();
+  await page.waitForSelector('[data-plugin-settings]', { timeout: 30000 });
+  await page.waitForSelector('[data-plugin-settings] [data-searchable-select]', { timeout: 30000 });
+  const settings = page.locator('[data-plugin-settings]');
+  check((await settings.locator('[role="tablist"] [role="tab"]').count()) === 4, 'settings must have four tabs');
+  check((await settings.locator('[role="tabpanel"]').count()) === 1, 'settings tabpanel is missing');
+  check((await settings.locator('[data-searchable-select]').count()) >= 2, 'General tab must render searchable selects');
+  check((await settings.locator('input[type="checkbox"], select').count()) === 0, 'settings must not render raw selects or checkboxes');
+
+  await settings.locator('#self-improvement-settings-tab-memory').click();
+  await page.waitForTimeout(400);
+  check((await page.locator('#self-improvement-settings-panel-memory').count()) === 1, 'memory settings tab did not activate');
+  check((await page.locator('#self-improvement-settings-panel-general').count()) === 0, 'general settings panel leaked into memory');
 
   check(errors.length === 0, `page errors: ${errors.slice(0, 3).join(' | ')}`);
   if (process.env.DSH_SMOKE_SCREENSHOT) {

@@ -5,17 +5,25 @@
  * client.js, which is the file the DSH client loader registers. Edit the source,
  * not the generated bundle.
  */
-import { en, ptBR, sidebar, NS, PANEL_ID, PACKAGE_NAME } from './data.js';
+import { en, pt, es, zh, NS, PANEL_ID, PACKAGE_NAME } from './data.js';
 import { createPanel } from './panel.js';
 import { createSettings } from './settings.js';
+import { createSearchableSelect } from './searchable-select.js';
+import { createSearchableMultiSelect } from './searchable-multi-select.js';
+import { openPluginSettings } from './open-plugin-settings.js';
 
 window.__ModuleLoader__.load({
   id: 'dsh-self-improvement',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const Panel = createPanel({ React, h });
-    const PluginSettings = createSettings({ React, h });
+    const primitives = require('@deepseek-ai/dsh-client-ui-primitives/client');
+    const { Button, Tooltip, SegmentedTabs, Switch, Checkbox, Input, Menu, IconSettingsOutlineRegular } = primitives;
+    const ui = { React, h, Button, Tooltip, SegmentedTabs, Switch, Checkbox, Input, Menu, IconSettingsOutlineRegular };
+    const SearchableSelect = createSearchableSelect({ React, Menu, Button });
+    const SearchableMultiSelect = createSearchableMultiSelect({ React, Input, Checkbox, Button });
+    const Panel = createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelect });
+    const PluginSettings = createSettings({ React, h, ui, SearchableSelect });
 
     function Icon() {
       return h(
@@ -27,82 +35,48 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /**
-     * The page.
-     *
-     * @param {object} props - `{t, refreshSeconds}` from the slot injection.
-     */
-
-    function openBundleSettings(ctx) {
-      try {
-        const navigation = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
-        if (navigation && typeof navigation.openBundle === 'function') {
-          navigation.openBundle(PACKAGE_NAME);
-          // The bundle page renders its README before the config slot. Land on
-          // the settings section instead of making the person scroll past it.
-          let tries = 0;
-          const find = () => {
-            const element = document.querySelector('[data-self-improvement-settings]');
-            if (element !== null) {
-              element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              return;
-            }
-            tries += 1;
-            if (tries < 20) setTimeout(find, 150);
-          };
-          setTimeout(find, 350);
-          return true;
-        }
-      } catch {
-        // The service may be absent in a bare composition.
-      }
-      return false;
+    function apply(ctx, config) {
+      const t = ctx.locale.bind(NS);
+      ctx.effect(() => ctx.locale.register(NS, { en, pt, es, zh }), 'self-improvement: dictionaries');
+      ctx.slots.inject('sidebar.panellist', () =>
+        ctx.slots.register(
+          {
+            name: 'sidebar.panellist',
+            id: PANEL_ID,
+            order: 26,
+            locale: NS,
+            label: () => t('panel'),
+          },
+          Icon,
+        ),
+      );
+      // The bundle page in the Plugins panel gets a settings section. The key is
+      // the package name, which is what the page uses to attach the section.
+      ctx.slots.inject('plugins.bundle.config', () =>
+        ctx.slots.register(
+          {
+            name: 'plugins.bundle.config',
+            key: PACKAGE_NAME,
+            locale: NS,
+          },
+          (props) => h(PluginSettings, props ?? {}),
+        ),
+      );
+      ctx.slots.inject('main', () =>
+        ctx.slots.register(
+          {
+            name: 'main',
+            key: PANEL_ID,
+            locale: NS,
+            inject: () => ({
+              refreshSeconds: Number(config?.panel?.refreshSeconds) || 30,
+              openSettings: () => openPluginSettings(ctx, PACKAGE_NAME),
+            }),
+          },
+          Panel,
+        ),
+      );
     }
-
-        function apply(ctx, config) {
-          const t = ctx.locale.bind(NS);
-          if (/^pt(-|$)/i.test(String(config?.language ?? 'en'))) sidebar.label = ptBR.panel;
-          ctx.effect(() => ctx.locale.register(NS, { en, 'pt-BR': ptBR }), 'self-improvement: dictionaries');
-          ctx.slots.inject('sidebar.panellist', () =>
-            ctx.slots.register(
-              {
-                name: 'sidebar.panellist',
-                id: PANEL_ID,
-                order: 26,
-                locale: NS,
-                label: () => sidebar.label,
-              },
-              Icon,
-            ),
-          );
-          // The bundle page in the Plugins panel gets a settings section. The key is
-          // the package name, which is what the page uses to attach the section.
-          ctx.slots.inject('plugins.bundle.config', () =>
-            ctx.slots.register(
-              {
-                name: 'plugins.bundle.config',
-                key: PACKAGE_NAME,
-                locale: NS,
-              },
-              (props) => h(PluginSettings, { ...(props ?? {}), ctx }),
-            ),
-          );
-          ctx.slots.inject('main', () =>
-            ctx.slots.register(
-              {
-                name: 'main',
-                key: PANEL_ID,
-                locale: NS,
-                inject: () => ({
-                  t,
-                  refreshSeconds: Number(config?.panel?.refreshSeconds) || 30,
-                  openSettings: () => openBundleSettings(ctx),
-                }),
-              },
-              Panel,
-            ),
-          );
-        }
 
     return { inject: ['slots', 'locale'], apply };
   },

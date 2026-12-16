@@ -1,5 +1,80 @@
 # Changelog
 
+## 0.8.0 - 2026-12-16
+
+UI alignment with the DSH plugin standards. The panel, the settings page and
+the controls follow the host interface locale and the native atoms; the server
+routes, fetch payloads and store behaviour are unchanged. 271 tests before this
+release; 283 after, with 12 new.
+
+### Panel header and settings shortcut
+
+- **Gear button.** The text Settings button in the header is replaced by an
+  icon button as the last control in the action group: native `Button`,
+  `Tooltip`, `IconSettingsOutlineRegular`, a localized `aria-label` and
+  `data-plugin-settings-shortcut`. It calls the standard `openPluginSettings`
+  helper adapted in `client/src/open-plugin-settings.js`.
+- **Settings marker.** The settings page root carries `data-plugin-settings`;
+  the custom `openBundleSettings` helper and the old
+  `data-self-improvement-settings` marker are gone. When the navigation service
+  is missing the panel shows the localized `settingsUnavailable` message.
+
+### Host locale and content language
+
+- **All UI copy comes from the host `t`.** Panel and settings strings are read
+  from the plugin dictionaries registered under the exact DSH ids `en`, `pt`,
+  `es` and `zh`. The UI language picker and the localized panel override based
+  on `config.language` are removed; the sidebar label follows the host locale.
+- **Content language.** `config.language` remains the language entries are
+  written in, labelled **Content language** in the settings General tab and
+  persisted through the existing `/settings` route. The missing
+  `languageFallback` key was added to all four dictionaries.
+- **Complete dictionaries.** Spanish and Chinese UI dictionaries cover every
+  key with placeholder parity, and the package metadata ships `locale/en.json`,
+  `locale/pt.json`, `locale/es.json` and `locale/zh.json` (the old `pt-BR`
+  metadata file was renamed to `pt`).
+- **Localized results.** Hardcoded result suffixes such as `(not applied)`,
+  `skipped`, error suffixes, the audit timeout message and the running-judgment
+  notice now come from dictionary keys.
+
+### Settings page
+
+- **Four tabs.** The settings page is split into General (content language,
+  decision mode, store and version), Memory (recall, capture, path rules,
+  consolidation), Review (review, promotion, judge) and Rules (dsh-ruleset) with
+  native `SegmentedTabs`, localized labels, stable ids and tabpanel semantics.
+  Draft state stays in the parent, so switching tabs keeps unsaved edits.
+- **Native controls.** Content language and decision mode use the searchable
+  single select, every boolean uses `Switch`, numeric fields use native `Input`
+  and actions use native `Button`. The settings route and payloads are unchanged.
+- **Mode out of the header.** The header no longer has the decision mode or
+  content language quick controls; both live in the General tab.
+
+### Panel controls
+
+- **View tabs.** The custom entries/promotions/awaiting tab strip is replaced by
+  native `SegmentedTabs` with tabpanel semantics; the awaiting tab stays
+  dynamic (manual mode and a non-zero awaiting count).
+- **Searchable selects.** Every select uses `SearchableSelect`: entries and
+  promotion filters, page size, inline entry edits (status, priority, memory),
+  review verdict and mode, and the judge protocol.
+- **Switches and multi-select.** The due-only filter, judge default-model choice,
+  fast judge and automatic judge are native `Switch` controls. The judge model
+  list is a `SearchableMultiSelect` with a three-model cap and a default-model
+  switch. Single-line inputs use native `Input`; textareas for entry and prompt
+  editing stay textareas, and all raw buttons are native `Button`.
+
+### Tests and build
+
+- **Offline UI standards tests.** The new `test/plugin-ui-standards.test.mjs`
+  covers locale ids and parity, metadata files, `t()` key coverage, the gear and
+  settings marker, the helper behaviour, the four settings tabs, the panel tabs,
+  the searchable controls, `Switch` usage, absence of raw controls and the
+  generated bundle markers.
+- **Bundle.** `client.js` is rebuilt from `client/src`; the module loader still
+  resolves React and now requires `@deepseek-ai/dsh-client-ui-primitives/client`
+  as a shared external, with no extra install dependency.
+
 ## 0.7.0 - 2026-12-15
 
 A judge that could not answer used to write `needs-evidence` onto the entry,
