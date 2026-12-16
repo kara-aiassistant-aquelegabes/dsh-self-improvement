@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.7.0 - 2026-12-15
+
+A judge that could not answer used to write `needs-evidence` onto the entry,
+and the judge log kept none of the material needed to tell a broken answer
+from a real one. This release separates infrastructure failure from verdict,
+records the missing diagnostics, and makes the output budget fit a reasoning
+model. 266 tests before this release; 271 after, with 5 new.
+
+### Judge failures are not verdicts
+
+- **`aggregate` reports a failure instead of a verdict.** When no model
+  returned a valid verdict, or fewer than half answered, the result carries
+  `failed: true`. `applyVerdict` leaves the entry untouched for such a result:
+  no `judgement`, `judge`, `confidence`, `judgeReason` or `judged` is written,
+  and the entry stays pending for the next run. `errors` carries the
+  text-stage problem and `learning_judge` reports `failed` on the judged item.
+- **The chat notice tells the truth.** A failed judgment is announced as
+  unavailable, and never as "needs-evidence at 0, below the apply threshold".
+
+### Judge log
+
+- **Text and investigation lines carry `finish`, `attempts`, `textChars` and,
+  on a parse failure, a 500-character `raw` snippet.** The snippet goes through
+  the same secret scrubber as the store before it is appended.
+- **Truncation has its own problem text.** An answer cut by the token budget is
+  reported as `answer truncated at N tokens (finish=length)`. The single retry
+  doubles the output budget, up to 8000 tokens, and carries the previous
+  problem in its prompt.
+
+### Judge budget and fast state
+
+- **`judge.maxOutputTokens` default rises from 700 to 2000**, and the default
+  model's `reasoningEffort` is no longer inherited by the judge call; a judge
+  model only receives an effort declared for the judge itself.
+- **`buildFastState` includes the entry's `memory` role**, and the durability
+  criterion says a directive the user asked for counts as a lesson when it
+  names a trigger and an action.
+
 ## 0.6.0 — 2026-12-14
 
 The same tool failure repeating is the one signal where reading the workspace

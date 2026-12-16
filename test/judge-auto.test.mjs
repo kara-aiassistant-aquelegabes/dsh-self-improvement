@@ -8,7 +8,7 @@ import { resetLiveConfig } from '../lib/live.js';
 import { openStore } from '../lib/store.js';
 import { defaultConfig, writeJudgeConfig } from '../lib/judge/config.js';
 
-function fakeContext(verdict) {
+function fakeContext(verdict, options = {}) {
   const handlers = new Map();
   const tools = new Map();
   const ctx = {
@@ -35,7 +35,7 @@ function fakeContext(verdict) {
       listModels: async () => [{ provider: 'p', id: 'm', name: 'Model' }],
       prepareCall: async (config) => ({ config: { ...config } }),
       async *stream() {
-        yield { type: 'text-delta', text: JSON.stringify(verdict) };
+        yield { type: 'text-delta', text: options.text ?? JSON.stringify(verdict) };
         yield { type: 'finish', reason: { kind: 'stop' } };
       },
     },
@@ -53,7 +53,7 @@ function mount(options = {}) {
     fast: { ...defaultConfig().fast, enabled: false },
     auto: { enabled: options.auto !== false, maxPerHour: 20 },
   });
-  const fake = fakeContext(options.verdict ?? { verdict: 'keep', confidence: 0.9, reason: 'Real lesson.' });
+  const fake = fakeContext(options.verdict ?? { verdict: 'keep', confidence: 0.9, reason: 'Real lesson.' }, { text: options.text });
   resetLiveConfig();
   // `apply` resolves the DSH home at mount, and agent mode writes an applied
   // promotion. Point both at the temporary directory so this suite can never
@@ -181,6 +181,28 @@ test('automatic judgment off leaves the entry pending and silent', async () => {
   assert.equal(store.get(result.id).judgement ?? '', '');
   emit('agent/turn-stopping', { agent, turn: 1 });
   assert.equal(steered.length, 0);
+});
+
+test('a judge failure is announced as unavailable and leaves the entry pending', async () => {
+  const { tools, store, emit, dir } = mount({ text: 'not json', mode: 'agent' });
+  const steered = [];
+  const agent = { session: { id: 's7' }, steer: (text) => steered.push(text) };
+  const result = await tools.get('learning_log').execute(logArgs, { agent });
+  const logged = await waitFor(() => {
+    const file = path.join(dir, 'judge-log.jsonl');
+    if (!fs.existsSync(file)) return false;
+    return fs.readFileSync(file, 'utf8').includes('"stage":"text"');
+  });
+  assert.equal(logged, true, 'the failed text call is in the judge log');
+  assert.equal(store.get(result.id).status, 'pending');
+  assert.equal(store.get(result.id).judgement ?? '', '');
+
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  const text = steered[0].content.map((block) => block.text).join('');
+  assert.match(text, new RegExp(result.id));
+  assert.match(text, /was not judged because the judge failed/);
+  assert.doesNotMatch(text, /Decide it yourself/);
 });
 
 test('a promote whose rule fails the bar is handed back instead of read as settled', async () => {

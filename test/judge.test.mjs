@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { aggregate, shouldEscalate } from '../lib/judge/index.js';
-import { composeVerdict } from '../lib/judge/questions.js';
+import { composeVerdict, buildFastState } from '../lib/judge/questions.js';
 import { buildUserMessage, describePriorScreen, neutralize } from '../lib/judge/prompt.js';
 import { extractJson, parseVerdict } from '../lib/judge/parse.js';
 import { authHeaders, endpointOf, extractChatAnswers, modelOf, normalizeAnswers, normalizeAnswer, askFast } from '../lib/judge/fast.js';
@@ -158,6 +158,7 @@ test('aggregate handles one judge, a majority and a tie', () => {
   const single = aggregate([{ ok: true, verdict: 'keep', confidence: 0.8, reason: 'r1', model: 'a' }]);
   assert.equal(single.verdict, 'keep');
   assert.equal(single.confidence, 0.8);
+  assert.equal(single.failed, false);
 
   const majority = aggregate([
     { ok: true, verdict: 'deny', confidence: 0.7, reason: 'r1', model: 'a' },
@@ -182,9 +183,32 @@ test('aggregate refuses to decide when most judges failed', () => {
     { ok: false, problem: 'timeout', model: 'c' },
   ]);
   assert.equal(result.verdict, 'needs-evidence');
+  assert.equal(result.failed, true);
   assert.match(result.reason, /failed/);
   assert.equal(aggregate([]).verdict, 'needs-evidence');
+  assert.equal(aggregate([]).failed, true);
   assert.equal(aggregate([{ ok: false, problem: 'x' }]).verdict, 'needs-evidence');
+  assert.equal(aggregate([{ ok: false, problem: 'x' }]).failed, true);
+});
+
+test('buildFastState carries the memory role', () => {
+  const state = buildFastState({
+    id: 'LRN-1',
+    type: 'correction',
+    priority: 'high',
+    area: 'github',
+    scope: 'global',
+    memory: 'directive',
+    pattern: 'p',
+    count: 1,
+    tasks: 1,
+    first: '2026-01-01',
+    last: '2026-01-01',
+    summary: 's',
+    details: 'd',
+    action: 'a',
+  });
+  assert.match(state, /memory: directive/);
 });
 
 test('endpointOf and modelOf respect the defaults and the overrides', () => {
