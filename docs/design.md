@@ -110,7 +110,11 @@ place it without the panel owning the form. A partial patch goes to
 `POST /settings`, which merges it into the current value and lets the settings
 schema validate the result; the store files are untouched. The button opens the
 bundle page instead of duplicating a second modal with a second copy of the
-state.
+state. The page groups the fields in General, Memory, Review and Rules tabs
+built with the native `SegmentedTabs`, and the gear shortcut in the panel header
+uses the standard settings helper to open it and scroll to `data-plugin-settings`.
+The interface follows the host locale; `language` stays the content language of
+the entries and is edited on the General tab.
 
 **A memory role is explicit, not inferred from the wording.** `type` records the
 signal; `memory` records how the entry may be used. A directive is a required
