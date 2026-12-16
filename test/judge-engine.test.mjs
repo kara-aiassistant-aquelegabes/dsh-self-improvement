@@ -39,7 +39,7 @@ function setup(options = {}) {
     escalation: { ...base.escalation, ...(options.escalation ?? {}) },
   });
 
-  const calls = { fast: 0, llm: 0 };
+  const calls = { fast: 0, llm: 0, prepare: [] };
   const fetchImpl = async () => {
     calls.fast += 1;
     if (options.fastThrows === true) throw new Error('endpoint down');
@@ -48,12 +48,18 @@ function setup(options = {}) {
   const llm = {
     listProviders: () => [{ id: 'p', name: 'Provider' }],
     listModels: async () => [{ provider: 'p', id: 'm', name: 'Model' }],
-    prepareCall: async (config) => ({ config: { ...config } }),
+    prepareCall: async (config, _signal, configure) => {
+      calls.prepare.push({ maxTokens: config.maxTokens, configure: configure !== undefined });
+      return { config: { ...config } };
+    },
     async *stream() {
       calls.llm += 1;
       const text = Array.isArray(options.llmTexts) ? (options.llmTexts[calls.llm - 1] ?? options.llmTexts[0]) : (options.llmText ?? PROMOTE_JSON);
+      const finishKind = Array.isArray(options.llmFinishes)
+        ? (options.llmFinishes[calls.llm - 1] ?? options.llmFinishes[0])
+        : (options.llmFinishes ?? 'stop');
       yield { type: 'text-delta', text };
-      yield { type: 'finish', reason: { kind: 'stop' } };
+      yield { type: 'finish', reason: { kind: finishKind } };
     },
   };
 
@@ -65,7 +71,7 @@ function setup(options = {}) {
         enabled: options.enabled !== false,
         maxEntriesPerRun: 5,
         minConfidenceToApply: options.minConfidenceToApply ?? 0.7,
-        maxOutputTokens: 700,
+        ...(options.maxOutputTokens !== undefined ? { maxOutputTokens: options.maxOutputTokens } : {}),
         timeoutMs: 5000,
         maxAgentsChars: 1000,
       },
@@ -75,6 +81,7 @@ function setup(options = {}) {
     defaultModelOf: () => options.defaultModel,
     fetchImpl,
     resolveCredential: async () => undefined,
+    scrub: options.scrub,
     logger: { warn() {}, info() {} },
   });
 
@@ -206,17 +213,81 @@ test('low confidence records the verdict without changing the status', async () 
   assert.equal(row.confidence, '0.60');
 });
 
-test('two invalid answers leave the entry with needs-evidence', async () => {
-  const { store, judge, entry } = setup({
+function judgeLogLines(dir, stage = 'text') {
+  const file = path.join(dir, 'judge-log.jsonl');
+  if (!fs.existsSync(file)) return [];
+  return fs
+    .readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((line) => line.stage === stage);
+}
+
+test('two invalid answers leave the entry untouched, log finish and raw, and report the failure', async () => {
+  const { store, judge, entry, dir } = setup({
     fast: false,
     defaultModel: { provider: 'p', model: 'm' },
     llmTexts: ['not json', 'still not json'],
   });
   const result = await judge.judge();
   assert.equal(result.judged[0].verdict, 'needs-evidence');
+  assert.equal(result.judged[0].failed, true);
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0].problem, /no JSON object/);
   const row = store.get(entry.id);
   assert.equal(row.status, 'pending');
-  assert.equal(row.judgement, 'needs-evidence');
+  assert.ok(!row.judgement);
+  assert.ok(!row.judge);
+  assert.ok(!row.judgeReason);
+  const logged = judgeLogLines(dir);
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].result, 'error');
+  assert.equal(logged[0].finish, 'stop');
+  assert.equal(logged[0].attempts, 2);
+  assert.equal(logged[0].raw, 'still not json');
+});
+
+test('a truncated answer is reported as truncation and the retry doubles the budget', async () => {
+  const { store, judge, entry, dir, calls } = setup({
+    fast: false,
+    defaultModel: { provider: 'p', model: 'm' },
+    llmTexts: ['{"verdict":"keep","confidence":0.8,"reason":"cut', 'still cut'],
+    llmFinishes: ['length', 'length'],
+  });
+  const result = await judge.judge();
+  assert.equal(result.judged[0].failed, true);
+  assert.deepEqual(calls.prepare.map((item) => item.maxTokens), [2000, 4000]);
+  const logged = judgeLogLines(dir);
+  assert.match(logged[0].problem, /truncated at 4000 tokens \(finish=length\)/);
+  assert.equal(logged[0].finish, 'length');
+  assert.equal(logged[0].attempts, 2);
+  assert.ok(!store.get(entry.id).judgement);
+});
+
+test('the raw snippet in the judge log is scrubbed', async () => {
+  const { judge, dir } = setup({
+    fast: false,
+    defaultModel: { provider: 'p', model: 'm' },
+    llmTexts: ['token=secret-abc def', 'token=secret-abc def'],
+    scrub: (text) => text.replace(/secret-\w+/g, '[redacted]'),
+  });
+  await judge.judge();
+  const logged = judgeLogLines(dir);
+  assert.match(logged[0].raw, /\[redacted\]/);
+  assert.ok(!logged[0].raw.includes('secret-abc'));
+});
+
+test('the default model reasoning effort is not inherited by the judge call', async () => {
+  const { judge, calls } = setup({
+    fast: false,
+    defaultModel: { provider: 'p', model: 'm', reasoningEffort: 'max' },
+    llmText: JSON.stringify({ verdict: 'keep', confidence: 0.8, reason: 'Real lesson, thin evidence.' }),
+  });
+  await judge.judge();
+  assert.equal(calls.prepare.length, 1);
+  assert.equal(calls.prepare[0].configure, false);
 });
 
 test('a second run while one is in flight reports busy', async () => {

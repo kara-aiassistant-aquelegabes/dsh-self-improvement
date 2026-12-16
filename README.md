@@ -716,7 +716,7 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `autoResolve.afterDays` | `7` | days without a repeat before a single sighting is closed |
 | `judge.enabled` | `true` | master switch for the judge |
 | `judge.maxEntriesPerRun` | `5` | entries judged in one run |
-| `judge.maxOutputTokens` | `700` | output cap per text judge call |
+| `judge.maxOutputTokens` | `2000` | output cap per text judge call |
 | `judge.timeoutMs` | `30000` | deadline per text judge call |
 | `judge.maxAgentsChars` | `4000` | how much of `AGENTS.md` goes along for duplicate detection |
 | `judge.minConfidenceToApply` | `0.7` | below this the verdict is recorded but nothing changes |
@@ -801,10 +801,13 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 - Retiring or revising edits `AGENTS.md` or a skill. Every write keeps a backup,
   and the panel shows the command's result; a rule whose file cannot be resolved
   is not touched.
-- The judge is a model, not an oracle. Its reason is stored with the verdict, the
-  raw answer is in `judge-log.jsonl`, and every verdict is reversible in the
-  panel. A single sighting of a cheap mistake will often come back `keep`, and
-  that is the intended answer.
+- The judge is a model, not an oracle. Its reason is stored with the verdict, and
+  every verdict is reversible in the panel. `judge-log.jsonl` records `finish`,
+  `attempts` and `textChars` for each text and investigation call, plus a
+  scrubbed 500-character `raw` snippet when the answer failed to parse. A judge
+  infrastructure failure is reported as such and leaves the entry untouched, so
+  it stays pending for the next run. A single sighting of a cheap mistake will
+  often come back `keep`, and that is the intended answer.
 - With the `openai` fast-judge protocol the confidence is prompted, not
   calibrated. Use it to triage, not to measure.
 - A failure investigation is a delegation, not a sandbox of its own: the child
