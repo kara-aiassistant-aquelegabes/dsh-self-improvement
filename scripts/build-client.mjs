@@ -16,7 +16,7 @@ await build({
   format: 'iife',
   platform: 'browser',
   target: ['es2022'],
-  external: ['react'],
+  external: ['react', '@deepseek-ai/dsh-client-ui-primitives/client'],
   legalComments: 'none',
   banner: { js: '/* Generated from client/src by `npm run build:client`. Edit the source, not this file. */' },
 });
