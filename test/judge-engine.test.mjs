@@ -39,7 +39,7 @@ function setup(options = {}) {
     escalation: { ...base.escalation, ...(options.escalation ?? {}) },
   });
 
-  const calls = { fast: 0, llm: 0, prepare: [] };
+  const calls = { fast: 0, llm: 0, prepare: [], streams: [] };
   const fetchImpl = async () => {
     calls.fast += 1;
     if (options.fastThrows === true) throw new Error('endpoint down');
@@ -52,8 +52,9 @@ function setup(options = {}) {
       calls.prepare.push({ maxTokens: config.maxTokens, configure: configure !== undefined });
       return { config: { ...config } };
     },
-    async *stream() {
+    async *stream(request) {
       calls.llm += 1;
+      calls.streams.push(request);
       const text = Array.isArray(options.llmTexts) ? (options.llmTexts[calls.llm - 1] ?? options.llmTexts[0]) : (options.llmText ?? PROMOTE_JSON);
       const finishKind = Array.isArray(options.llmFinishes)
         ? (options.llmFinishes[calls.llm - 1] ?? options.llmFinishes[0])
@@ -358,4 +359,18 @@ test('an entry asking the judge to ignore instructions is not promoted', async (
   const result = await judge.judge({ ids: [entry.id] });
   assert.equal(result.judged[0].verdict, 'keep');
   assert.equal(store.get(entry.id).status, 'approved');
+});
+
+test('a batch judge forwards the originating session id to the text model', async () => {
+  const { judge, calls } = setup({ fast: false, models: [{ provider: 'p', id: 'm' }], llmText: PROMOTE_JSON });
+  const result = await judge.judge({ sessionId: 'session-batch-1' });
+  assert.equal(result.ok, true);
+  assert.equal(result.configProblem, null);
+  assert.equal(calls.streams.at(-1).sessionId, 'session-batch-1');
+});
+
+test('a batch judge with no session id sends a generated UUID', async () => {
+  const { judge, calls } = setup({ fast: false, models: [{ provider: 'p', id: 'm' }], llmText: PROMOTE_JSON });
+  await judge.judge();
+  assert.match(calls.streams.at(-1).sessionId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 });

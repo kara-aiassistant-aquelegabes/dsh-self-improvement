@@ -292,5 +292,5 @@ test('generated client.js is current and exposes the standards markers', () => {
   assert.doesNotMatch(bundle, /\bh\("(?:button|select|input)"/);
   assert.doesNotMatch(bundle, /"pt-BR"\s*:/);
   const manifest = JSON.parse(read('package.json'));
-  assert.equal(manifest.version, '0.8.0');
+  assert.equal(manifest.version, '0.8.1');
 });
