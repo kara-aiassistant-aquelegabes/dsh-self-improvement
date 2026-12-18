@@ -160,6 +160,12 @@ verdict is then a majority, with a tie broken by mean confidence.
 It answers with one JSON object: verdict, confidence, reason, and, when it
 promotes, the rule and its target.
 
+Each one-shot call carries a session id for providers that require one: the
+originating DSH session when the call comes from `learning_judge`, the automatic
+queue or a failure investigation, and a fresh UUID for panel-triggered batches
+and rule reviews. The id is routing metadata only; the call keeps no
+conversation history.
+
 **What it applies.** `deny` becomes `wont-fix`, `keep` becomes `approved`, and
 `promote` becomes `approved` with a promotion proposal in manual mode. In agent
 mode the judge applies the rule through the shared writer and the entry becomes

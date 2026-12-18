@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.1 - 2026-12-18
+
+- **Judge session id.** Every text-judge call in `lib/judge/llm.js` now passes a
+  non-empty `sessionId` to `llm.stream()`. The id is the originating DSH session
+  for `learning_judge`, the automatic queue and failure investigations, and a
+  fresh UUID for panel-triggered batches and rule reviews. Providers that
+  require a session id, such as OpenCode Go and Command Code, no longer reject
+  the judge with `400 MissingSessionID` or `400 session_id_required` (issue #27).
+- **Lossless judge result.** `judge()` returns `configProblem: null` instead of
+  `undefined`, so `learning_judge` no longer fails with
+  `value is not lossless JSON` when the judge produces a result.
+
 ## 0.8.0 - 2026-12-16
 
 UI alignment with the DSH plugin standards. The panel, the settings page and

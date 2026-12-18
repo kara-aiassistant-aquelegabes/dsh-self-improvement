@@ -315,6 +315,7 @@ test('a case spawns one caller-delivered child and asks the judge about the find
   assert.equal(judge.calls.length, 1);
   assert.equal(judge.calls[0].provider, 'openai');
   assert.equal(judge.calls[0].model, 'gpt-x');
+  assert.equal(judge.calls[0].sessionId, 's1');
   assert.match(judge.calls[0].investigation, /not built/);
 });
 
