@@ -143,11 +143,12 @@ test('the agent review asks the model once per rule and returns a decision', asy
     fast: { ...base.fast, enabled: false },
     privacy: { guard: true, markers: [] },
   });
-  const calls = { llm: 0 };
+  const calls = { llm: 0, sessions: [] };
   const llm = {
     prepareCall: async (config) => ({ config: { ...config } }),
-    async *stream() {
+    async *stream(request) {
       calls.llm += 1;
+      calls.sessions.push(request.sessionId);
       yield {
         type: 'text-delta',
         text: JSON.stringify({ decision: 'revise', confidence: 0.8, reason: 'The wording can be shorter.', rule: 'Read the exit code before claiming a pass.' }),
@@ -170,6 +171,7 @@ test('the agent review asks the model once per rule and returns a decision', asy
   assert.equal(result.results[0].decision, 'revise');
   assert.equal(result.results[0].rule, 'Read the exit code before claiming a pass.');
   assert.equal(calls.llm, 1);
+  assert.match(calls.sessions[0], /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 });
 
 

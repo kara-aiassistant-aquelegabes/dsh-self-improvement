@@ -11,6 +11,7 @@ import { defaultConfig, writeJudgeConfig } from '../lib/judge/config.js';
 function fakeContext(verdict, options = {}) {
   const handlers = new Map();
   const tools = new Map();
+  const calls = { streams: [] };
   const ctx = {
     logger: () => ({ info() {}, warn() {}, error() {} }),
     get: (key) => {
@@ -34,7 +35,8 @@ function fakeContext(verdict, options = {}) {
       listProviders: () => [{ id: 'p', name: 'Provider' }],
       listModels: async () => [{ provider: 'p', id: 'm', name: 'Model' }],
       prepareCall: async (config) => ({ config: { ...config } }),
-      async *stream() {
+      async *stream(request) {
+        calls.streams.push(request);
         yield { type: 'text-delta', text: options.text ?? JSON.stringify(verdict) };
         yield { type: 'finish', reason: { kind: 'stop' } };
       },
@@ -43,7 +45,7 @@ function fakeContext(verdict, options = {}) {
   const emit = (name, ...args) => {
     for (const fn of handlers.get(name) ?? []) fn(...args);
   };
-  return { ctx, tools, emit };
+  return { ctx, tools, emit, calls };
 }
 
 function mount(options = {}) {
@@ -88,7 +90,7 @@ const logArgs = {
 };
 
 test('a logged entry is queued and judged without another tool call', async () => {
-  const { tools, store, emit } = mount();
+  const { tools, store, emit, calls } = mount();
   const steered = [];
   const exec = { agent: { session: { id: 's1' } } };
   const result = await tools.get('learning_log').execute(logArgs, exec);
@@ -99,6 +101,7 @@ test('a logged entry is queued and judged without another tool call', async () =
   assert.equal(judged, true, 'the verdict lands in the store');
   assert.equal(store.get(result.id).judgement, 'keep');
   assert.equal(store.get(result.id).status, 'approved');
+  assert.equal(calls.streams.at(-1).sessionId, 's1');
 
   emit('agent/turn-stopping', { agent: { session: { id: 's1' }, steer: (text) => steered.push(text) }, turn: 2 });
   assert.equal(steered.length, 0, 'a settled verdict says nothing to the user');
@@ -223,4 +226,14 @@ test('a promote whose rule fails the bar is handed back instead of read as settl
   assert.equal(steered.length, 1, 'the missing rule is announced, not swallowed');
   const text = steered[0].content.map((block) => block.text).join('');
   assert.match(text, new RegExp(result.id));
+});
+
+test('learning_judge forwards the calling session id to the text model', async () => {
+  const { tools, calls } = mount({ auto: false });
+  const agent = { session: { id: 'tool-session' } };
+  const logged = await tools.get('learning_log').execute(logArgs, { agent });
+  const result = await tools.get('learning_judge').execute({ ids: logged.id, force: true }, { agent });
+  assert.equal(result.ok, true);
+  assert.equal(result.configProblem, null);
+  assert.equal(calls.streams.at(-1).sessionId, 'tool-session');
 });
