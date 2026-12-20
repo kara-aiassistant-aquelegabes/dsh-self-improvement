@@ -18,11 +18,12 @@
  */
 
 import { StoreError } from './store.js';
-import { LOG_FILE, writeJudgeConfig } from './judge/config.js';
+import { LOG_FILE, writeJudgeConfig } from './judge/settings.js';
 import { DEFAULT_PROMPT } from './judge/prompt.js';
 import { applyAccepted, judgeEligible, keepApplied, retireApplied, reviewCandidates, reviseApplied } from './review.js';
 import { clusterEntries } from './consolidate.js';
 import { exportRulesetPolicy, readRulesetReport, reportSummary, rulesetFreshness, rulesetPaths } from './ruleset.js';
+import { LIMITS } from './config-loader.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,7 +31,7 @@ import path from 'node:path';
 export const PREFIX = '/self-improvement';
 
 /** Bodies are a handful of fields; anything larger is a mistake or an attack. */
-const MAX_BODY_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = LIMITS.route.maxBodyBytes;
 
 /**
  * The last few judgment lines, for the panel's "what happened" line.

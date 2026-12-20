@@ -19,9 +19,10 @@ import path from 'node:path';
 import { dateAfter, dateStamp, daysBetween, nowIso } from './ids.js';
 import { agentsSnippet, findRuleLine, ruleLine, rulePresent, ruleProblem } from './rules.js';
 import { withLock } from './lock.js';
+import { LIMITS } from './config-loader.js';
 
 /** Backups of the agents file kept beside it, newest last. */
-export const AGENTS_BACKUPS_KEPT = 20;
+export const AGENTS_BACKUPS_KEPT = LIMITS.backups.agentsKept;
 
 /** Promotion states a sweep may act on. `applied` and `rejected` are settled. */
 const OPEN_STATES = ['pending', 'proposed', 'approved'];

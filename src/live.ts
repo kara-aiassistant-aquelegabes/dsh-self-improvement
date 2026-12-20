@@ -13,7 +13,10 @@
  * @module dsh-self-improvement/live
  */
 
-const TTL_MS = 500;
+import { LIMITS } from './config-loader.js';
+
+/** Milliseconds a resolved live configuration is reused before re-reading. */
+const TTL_MS = LIMITS.liveConfig.ttlMs;
 const cache = new Map();
 
 /** @param {unknown} value */

@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { dateAfter, dateStamp, daysBetween, nowIso } from './ids.js';
-import { readJudgeConfig } from './judge/config.js';
+import { readJudgeConfig } from './judge/settings.js';
 import { withLock } from './lock.js';
 import { agentsSnippet, normalizePaths, resolveTarget, scopedDocument, skillDocument } from './promote.js';
 import { ruleCount, rulePresent, ruleProblem } from './rules.js';

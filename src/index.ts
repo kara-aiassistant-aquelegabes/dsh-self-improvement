@@ -33,6 +33,7 @@ import { exportRulesetPolicy, rulesetFreshness } from './ruleset.js';
 import { createJudge, listJudgeModels } from './judge/index.js';
 import { sweep } from './sweep.js';
 import { appendInvestigation, investigationId, investigationNotice, runInvestigation, RECENT_CALLS } from './investigate.js';
+import { LIMITS } from './config-loader.js';
 
 export { Config };
 
@@ -52,16 +53,16 @@ const VERSION = (() => {
 })();
 
 /** Sessions tracked for signal detection before the oldest are dropped. */
-const MAX_SESSIONS = 200;
+const MAX_SESSIONS = LIMITS.sessions.maxTracked;
 
 /** Distinct signatures one session may start an investigation for. */
-const MAX_INVESTIGATED = 50;
+const MAX_INVESTIGATED = LIMITS.sessions.maxInvestigatedPerSession;
 
 /** Child session ids remembered so an investigation never investigates itself. */
-const MAX_CHILD_SESSIONS = 100;
+const MAX_CHILD_SESSIONS = LIMITS.sessions.maxChildSessions;
 
 /** Tool call ids remembered per session before the oldest are dropped. */
-const MAX_TRACKED_CALLS = 1000;
+const MAX_TRACKED_CALLS = LIMITS.sessions.maxTrackedCalls;
 
 /**
  * Whether a user-role message is really an instruction update from the host.

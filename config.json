@@ -1,0 +1,22 @@
+{
+  "sessions": {
+    "maxTracked": 200,
+    "maxInvestigatedPerSession": 50,
+    "maxChildSessions": 100,
+    "maxTrackedCalls": 1000
+  },
+  "liveConfig": {
+    "ttlMs": 500
+  },
+  "investigations": {
+    "maxRecords": 200,
+    "recentCalls": 8
+  },
+  "backups": {
+    "agentsKept": 20,
+    "rulesetPolicyKept": 20
+  },
+  "route": {
+    "maxBodyBytes": 65536
+  }
+}

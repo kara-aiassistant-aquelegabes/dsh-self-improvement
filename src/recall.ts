@@ -14,7 +14,7 @@
  */
 
 import { daysBetween, dateStamp } from './ids.js';
-import { readJudgeConfig } from './judge/config.js';
+import { readJudgeConfig } from './judge/settings.js';
 
 /** Words that carry no signal in a matching query. */
 const STOPWORDS = new Set(

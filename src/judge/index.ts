@@ -15,7 +15,7 @@ import path from 'node:path';
 import { nowIso } from '../ids.js';
 import { buildProposal } from '../promote.js';
 import { applyPromotion } from '../sweep.js';
-import { appendJudgeLog, effectivePrompt, readJudgeConfig } from './config.js';
+import { appendJudgeLog, effectivePrompt, readJudgeConfig } from './settings.js';
 import { askFast } from './fast.js';
 import { askJudgeModel } from './llm.js';
 import { parseInvestigationVerdict, parseRuleReview, parseVerdict } from './parse.js';

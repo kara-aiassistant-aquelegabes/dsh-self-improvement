@@ -22,12 +22,13 @@ import path from 'node:path';
 import { dayStamp } from './ids.js';
 import { extractJson } from './judge/parse.js';
 import { clip } from './judge/prompt.js';
+import { LIMITS } from './config-loader.js';
 
 /** NDJSON file, inside the store directory, that keeps one line per case. */
 export const INVESTIGATIONS_FILE = 'investigations.ndjson';
 
 /** Records kept in that file. Older lines are dropped once it grows past this. */
-export const INVESTIGATIONS_LIMIT = 200;
+export const INVESTIGATIONS_LIMIT = LIMITS.investigations.maxRecords;
 
 /** Delegation provider and label every investigation child is started with. */
 export const SPAWN_PROVIDER = 'spawn';
@@ -57,7 +58,7 @@ export function investigationAgentOptions(investigate = {}) {
 }
 
 /** Tool calls remembered per session for the prompt. */
-export const RECENT_CALLS = 8;
+export const RECENT_CALLS = LIMITS.investigations.recentCalls;
 
 /** Characters of one tool call's arguments that go into the prompt. */
 const CALL_ARGUMENT_MAX_CHARS = 240;

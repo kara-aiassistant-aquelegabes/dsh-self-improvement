@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { withLock } from './lock.js';
 import { slug } from './store.js';
+import { LIMITS } from './config-loader.js';
 
 /** Files the ruleset uses by default. */
 export function rulesetPaths(dshHome) {
@@ -231,7 +232,7 @@ function mergePolicy(policy, rules) {
   return { policy: { ...policy, version: Number(policy?.version ?? 1) || 1, rules: kept }, conflicts, removed };
 }
 
-function pruneBackups(policyPath, keep = 20) {
+function pruneBackups(policyPath, keep = LIMITS.backups.rulesetPolicyKept) {
   const dir = path.dirname(policyPath);
   const prefix = `${path.basename(policyPath)}.bak-`;
   let names = [];
@@ -313,7 +314,7 @@ export function exportRulesetPolicy(dshHome, store, logger, options = {}) {
     } catch {
       // The backup is best effort; the merge itself is still safe for a JSON file.
     }
-    pruneBackups(policyPath, 20);
+    pruneBackups(policyPath);
     const merged = mergePolicy(current, policy.rules);
     fs.writeFileSync(policyPath, `${JSON.stringify(merged.policy, null, 2)}\n`, 'utf8');
     logger?.info?.(`ruleset policy merged at ${policyPath}`);
