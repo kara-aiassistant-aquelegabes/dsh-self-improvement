@@ -129,13 +129,14 @@
 | `numberInput` | 231-244 | `deps: PanelSharedDeps, value: number \| undefined, options: NumberInputOptions` | Number input bound to a numeric state field. |
 | `modelKey` | 247-249 | `model: JudgeModel` | Return the `provider/id` key of one judge model. |
 | `modelsFromKeys` | 252-257 | `keys: readonly string[]` | Split `provider/id` keys back into judge model objects. |
+| `tabLabel` | 260-263 | `deps: PanelSharedDeps, label: string, count: number, active: boolean` | Render a tab label with its count pill, highlighted while the tab is active. |
 
 ### `panel.ts`
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createPanel` | 22-403 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
-| `createPanel.Panel` | 28-400 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
+| `createPanel` | 22-398 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
+| `createPanel.Panel` | 28-395 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
 | `createPanel.Panel.update` | 87-87 | none | Sync the narrow layout flag from the current media query match. |
 | `createPanel.Panel.send` | 171-180 | `path: string, body: unknown` | POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. |
 | `createPanel.Panel.get` | 183-188 | `path: string` | GET a JSON payload from a panel endpoint, throwing on an error response. |
@@ -144,7 +145,6 @@
 | `createPanel.Panel.applyPromotions` | 226-232 | `patch: Partial<PanelFilter> = {}` | Switch to the promotions tab with a fresh filter built from the patch and no open row. |
 | `createPanel.Panel.applyAwaiting` | 235-241 | none | Switch to the awaiting tab with the empty filter and no open row. |
 | `createPanel.Panel.switchTab` | 244-248 | `next: string` | Switch to the named tab, applying that tab's default filter. |
-| `createPanel.Panel.tabLabel` | 259-261 | `label: string, count: number, active: boolean` | Render a tab label with its count pill, highlighted while the tab is active. |
 
 ### `searchable-multi-select.ts`
 

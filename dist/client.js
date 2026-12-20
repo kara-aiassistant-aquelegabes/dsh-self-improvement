@@ -1924,6 +1924,10 @@ function modelsFromKeys(keys) {
     return { provider: key.slice(0, index), id: key.slice(index + 1) };
   });
 }
+function tabLabel(deps, label, count, active) {
+  const { h: h2 } = deps;
+  return h2("span", { style: { display: "inline-flex", alignItems: "center", gap: 6 } }, h2("span", null, label), h2("span", { style: { ...styles.pill, ...active ? styles.meterActive : null } }, String(count)));
+}
 
 // src/client/panel-entries.ts
 function entriesFilters(deps, props) {
@@ -3482,26 +3486,23 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       meter(sharedDeps, t("dueReview"), stats?.promotions?.due ?? 0, { active: dueActive, onClick: () => dueActive ? applyPromotions() : applyPromotions({ due: true }) }),
       healthMeter(sharedDeps, { filter, tab, byVerdict, applyPromotions })
     ];
-    function tabLabel(label, count, active) {
-      return h2("span", { style: { display: "inline-flex", alignItems: "center", gap: 6 } }, h2("span", null, label), h2("span", { style: { ...styles.pill, ...active ? styles.meterActive : null } }, String(count)));
-    }
     const panelTabs = [
       {
         value: "entries",
-        label: tabLabel(t("entries"), stats?.entriesTotal ?? stats?.total ?? 0, tab === "entries"),
+        label: tabLabel(sharedDeps, t("entries"), stats?.entriesTotal ?? stats?.total ?? 0, tab === "entries"),
         id: "self-improvement-tab-entries",
         panelId: "self-improvement-panel-entries"
       },
       {
         value: "promotions",
-        label: tabLabel(t("promotions"), stats?.promotions?.total ?? 0, tab === "promotions"),
+        label: tabLabel(sharedDeps, t("promotions"), stats?.promotions?.total ?? 0, tab === "promotions"),
         id: "self-improvement-tab-promotions",
         panelId: "self-improvement-panel-promotions"
       },
       ...!agentMode && awaitingCount > 0 ? [
         {
           value: "awaiting",
-          label: tabLabel(t("awaiting"), awaitingCount, tab === "awaiting"),
+          label: tabLabel(sharedDeps, t("awaiting"), awaitingCount, tab === "awaiting"),
           id: "self-improvement-tab-awaiting",
           panelId: "self-improvement-panel-awaiting"
         }

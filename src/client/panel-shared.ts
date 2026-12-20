@@ -255,3 +255,9 @@ export function modelsFromKeys(keys: readonly string[]): JudgeModel[] {
     return { provider: key.slice(0, index), id: key.slice(index + 1) };
   });
 }
+
+/** Render a tab label with its count pill, highlighted while the tab is active. */
+export function tabLabel(deps: PanelSharedDeps, label: string, count: number, active: boolean): React.ReactElement {
+  const { h } = deps;
+  return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, h('span', null, label), h('span', { style: { ...styles.pill, ...(active ? styles.meterActive : null) } }, String(count)));
+}
