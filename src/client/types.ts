@@ -60,6 +60,7 @@ export interface UiBag {
   Checkbox: React.ComponentType<PrimitiveComponents.CheckboxProps>;
   Input: React.ComponentType<PrimitiveComponents.InputProps>;
   Menu: React.ComponentType<PrimitiveComponents.MenuProps>;
+  IconRefreshOutlineRegular: React.ComponentType<PrimitiveComponents.IconProps>;
   IconSettingsOutlineRegular: React.ComponentType<PrimitiveComponents.IconProps>;
 }
 

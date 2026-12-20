@@ -3267,9 +3267,63 @@ function rulesetSection(deps, props) {
   );
 }
 
+// src/client/panel-header.ts
+function panelHeader({ h: h2, ui: ui2 }, props) {
+  const { Button: Button2, Tooltip: Tooltip2, IconRefreshOutlineRegular: IconRefreshOutlineRegular2, IconSettingsOutlineRegular: IconSettingsOutlineRegular2 } = ui2;
+  const { t, narrow, loading, agentMode, storeDir, load, openSettings, setSettingsError } = props;
+  return h2(
+    "div",
+    { style: { ...styles.head, ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
+    h2(
+      "div",
+      null,
+      h2("h1", { style: styles.title }, t("title")),
+      h2("p", { style: styles.sub }, t(agentMode ? "agentSubtitle" : "subtitle")),
+      storeDir === void 0 ? null : h2("p", { style: { ...styles.sub, ...styles.mono } }, `${t("store")}: ${storeDir}`)
+    ),
+    h2(
+      "div",
+      { style: { display: "flex", alignItems: "center", gap: 8, flexShrink: 0, flexWrap: "nowrap" } },
+      loading ? h2("span", { style: styles.pill }, t("indexing")) : null,
+      h2(
+        Tooltip2,
+        { label: t("refresh"), side: "bottom" },
+        h2(Button2, {
+          variant: "ghost",
+          "aria-label": t("refresh"),
+          "data-refresh": true,
+          disabled: loading,
+          icon: h2(IconRefreshOutlineRegular2, { size: 18 }),
+          onClick: load
+        })
+      ),
+      h2(
+        Tooltip2,
+        { label: t("pluginSettings"), side: "bottom" },
+        h2(Button2, {
+          variant: "ghost",
+          "aria-label": t("pluginSettings"),
+          "data-plugin-settings-shortcut": true,
+          icon: h2(IconSettingsOutlineRegular2, { size: 18 }),
+          onClick: () => {
+            setSettingsError(void 0);
+            let opened = false;
+            try {
+              opened = typeof openSettings === "function" && openSettings() === true;
+            } catch {
+              opened = false;
+            }
+            if (!opened) setSettingsError(t("settingsUnavailable"));
+          }
+        })
+      )
+    )
+  );
+}
+
 // src/client/panel.ts
 function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2, SearchableMultiSelect: SearchableMultiSelect2 }) {
-  const { Button: Button2, Tooltip: Tooltip2, SegmentedTabs: SegmentedTabs2, IconSettingsOutlineRegular: IconSettingsOutlineRegular2 } = ui2;
+  const { Button: Button2, SegmentedTabs: SegmentedTabs2 } = ui2;
   function Panel2({ t, refreshSeconds, openSettings }) {
     const [summary, setSummary] = React2.useState(void 0);
     const [rows, setRows] = React2.useState([]);
@@ -3636,42 +3690,9 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
     return h2(
       "div",
       { style: { ...styles.page, ...narrow ? { padding: "14px 14px 32px" } : {} }, "data-self-improvement-panel": true },
-      h2(
-        "div",
-        { style: { ...styles.head, ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
-        h2(
-          "div",
-          null,
-          h2("h1", { style: styles.title }, t("title")),
-          h2("p", { style: styles.sub }, t(agentMode ? "agentSubtitle" : "subtitle")),
-          stats === void 0 ? null : h2("p", { style: { ...styles.sub, ...styles.mono } }, `${t("store")}: ${stats.dir}`)
-        ),
-        h2(
-          "div",
-          { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
-          loading ? h2("span", { style: styles.pill }, t("indexing")) : null,
-          h2(Button2, { variant: "outline", onClick: load }, t("refresh")),
-          h2(
-            Tooltip2,
-            { label: t("pluginSettings"), side: "bottom" },
-            h2(Button2, {
-              variant: "ghost",
-              "aria-label": t("pluginSettings"),
-              "data-plugin-settings-shortcut": true,
-              icon: h2(IconSettingsOutlineRegular2, { size: 18 }),
-              onClick: () => {
-                setSettingsError(void 0);
-                let opened = false;
-                try {
-                  opened = typeof openSettings === "function" && openSettings() === true;
-                } catch {
-                  opened = false;
-                }
-                if (!opened) setSettingsError(t("settingsUnavailable"));
-              }
-            })
-          )
-        )
+      panelHeader(
+        { h: h2, ui: ui2 },
+        { t, narrow, loading, agentMode, storeDir: stats?.dir, load, openSettings, setSettingsError }
       ),
       settingsError === void 0 ? null : h2("div", { style: { ...styles.error, marginBottom: 12 } }, settingsError),
       error === void 0 ? null : h2(
@@ -4474,6 +4495,7 @@ var ui = {
   Checkbox: import_client.Checkbox,
   Input: import_client.Input,
   Menu: import_client.Menu,
+  IconRefreshOutlineRegular: import_client.IconRefreshOutlineRegular,
   IconSettingsOutlineRegular: import_client.IconSettingsOutlineRegular
 };
 var SearchableSelect = createSearchableSelect({ React, Menu: import_client.Menu, Button: import_client.Button });

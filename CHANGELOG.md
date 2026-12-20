@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.1 - 2026-12-20
+
+Fix the judge provider catalogue broken by the TypeScript port (issue #34) and
+align the sidebar refresh action with the plugin standards. 307 tests before
+this release; 310 after.
+
+### Fixed
+
+- **Judge settings list every provider as a problem.** `listJudgeModels`
+  detached the host method (`const listModels = llm.listModels`) before calling
+  it, so `this` was undefined inside `LlmRuntime.listModels` and every provider
+  failed with `Cannot read properties of undefined (reading 'registration')`.
+  The method is now called on the service object again; a missing method still
+  reports a clear per-provider problem. The test suite now has receiver-aware
+  doubles (`test/judge-models.test.ts`) so an unbound call fails in CI.
+
+### Changed
+
+- **Sidebar refresh action is icon-only.** The panel header now renders the
+  refresh action as a ghost `Button` with `IconRefreshOutlineRegular` at 18 px,
+  a localized tooltip and accessible name, in one non-wrapping action group
+  with the settings gear, per the plugin standards.
+
 ## 0.9.0 - 2026-12-20
 
 TypeScript migration, plugin-standards alignment and the ruleset bridge fix
