@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { en, pt, es, zh, dictionaries } from '../src/client/locales.ts';
+import { en } from '../src/client/locales-en.ts';
+import { pt } from '../src/client/locales-pt.ts';
+import { es } from '../src/client/locales-es.ts';
+import { zh } from '../src/client/locales-zh.ts';
+
+const dictionaries = { en, pt, es, zh };
 import { openPluginSettings } from '../src/client/open-plugin-settings.ts';
 import type { OpenPluginSettingsContext } from '../src/client/open-plugin-settings.ts';
 import { filterOptions as filterSelectOptions } from '../src/client/searchable-select.ts';
@@ -37,7 +42,14 @@ const clientSources = [
   'src/client/data.ts',
   'src/client/shared.ts',
   'src/client/panel.ts',
+  'src/client/panel-shared.ts',
+  'src/client/panel-entries.ts',
+  'src/client/panel-promotions.ts',
+  'src/client/panel-judge.ts',
+  'src/client/panel-review.ts',
+  'src/client/panel-ruleset.ts',
   'src/client/settings.ts',
+  'src/client/settings-panels.ts',
   'src/client/searchable-select.ts',
   'src/client/searchable-multi-select.ts',
   'src/client/open-plugin-settings.ts',
@@ -92,7 +104,19 @@ test('dictionaries register under en, pt, es and zh only', () => {
 
 test('every literal t() key exists in all four dictionaries', () => {
   const keys = new Set<string>();
-  for (const file of ['src/client/entry.ts', 'src/client/panel.ts', 'src/client/settings.ts', 'src/client/shared.ts']) {
+  for (const file of [
+    'src/client/entry.ts',
+    'src/client/panel.ts',
+    'src/client/panel-shared.ts',
+    'src/client/panel-entries.ts',
+    'src/client/panel-promotions.ts',
+    'src/client/panel-judge.ts',
+    'src/client/panel-review.ts',
+    'src/client/panel-ruleset.ts',
+    'src/client/settings.ts',
+    'src/client/settings-panels.ts',
+    'src/client/shared.ts',
+  ]) {
     const source = read(file);
     for (const match of source.matchAll(/\bt\(\s*'([^']+)'/g)) {
       const key = match[1];
@@ -125,7 +149,8 @@ test('every literal t() key exists in all four dictionaries', () => {
 
 test('UI follows the host locale and removes the panel-local language override', () => {
   const panel = read('src/client/panel.ts');
-  const settings = read('src/client/settings.ts');
+  const judgePanel = read('src/client/panel-judge.ts');
+  const settings = read('src/client/settings.ts') + read('src/client/settings-panels.ts');
   assert.equal(panel.includes('languageControl'), false);
   assert.equal(panel.includes('modeControl'), false);
   assert.equal(panel.includes('config?.language'), false);
@@ -134,9 +159,9 @@ test('UI follows the host locale and removes the panel-local language override',
   assert.equal(panel.includes('portuguese ?'), false);
   assert.equal(panel.includes('(not applied)'), false);
   assert.equal(panel.includes('A auditoria demorou'), false);
-  assert.match(panel, /t\('judgeNotApplied'\)/);
-  assert.match(panel, /t\('judgeSkipped'\)/);
-  assert.match(panel, /t\('judgeError'/);
+  assert.match(judgePanel, /t\('judgeNotApplied'\)/);
+  assert.match(judgePanel, /t\('judgeSkipped'\)/);
+  assert.match(judgePanel, /t\('judgeError'/);
   assert.match(settings, /t\('contentLanguage'\)/);
   assert.match(settings, /t\('languageFallback'\)/);
   assert.match(settings, /t\('mode'\)/);
@@ -193,8 +218,10 @@ test('openPluginSettings navigates, scrolls to the marker and fails closed', asy
 });
 
 test('settings page groups the cards into four SegmentedTabs tabs with tabpanels', () => {
-  const settings = read('src/client/settings.ts');
-  assert.match(settings, /const \{ Button, Switch, Input, SegmentedTabs \} = ui/);
+  const settings = read('src/client/settings.ts') + read('src/client/settings-panels.ts');
+  assert.match(settings, /const \{ Button, SegmentedTabs \} = ui/);
+  assert.match(settings, /const \{ Switch \} = deps\.ui/);
+  assert.match(settings, /const \{ Input \} = deps\.ui/);
   assert.match(settings, /h\(SegmentedTabs,/);
   for (const key of ['tabGeneral', 'tabMemory', 'tabReview', 'tabRules']) {
     assert.match(settings, new RegExp(`t\\('${key}'\\)`));
@@ -213,8 +240,8 @@ test('settings page groups the cards into four SegmentedTabs tabs with tabpanels
   assert.match(settings, /const \[tab, setTab\] = React\.useState\('general'\)/);
   // The General tab keeps content language and decision mode; the mode and
   // language quick controls are no longer in the panel header.
-  assert.match(settings, /selectField\(\s*t\('contentLanguage'\)/);
-  assert.match(settings, /selectField\(\s*t\('mode'\)/);
+  assert.match(settings, /selectField\([^)]*t\('contentLanguage'\)/);
+  assert.match(settings, /selectField\([^)]*t\('mode'\)/);
   assert.match(settings, /setTop\('language', value\)/);
   assert.match(settings, /setSection\('promotion', \{ \.\.\.promotion, mode: value \}\)/);
   assert.match(settings, /fetch\(`\$\{BASE\}\/settings`/);
@@ -247,8 +274,15 @@ test('all controls use native atoms or the local searchable components', () => {
     assert.doesNotMatch(source, /type:\s*['"]checkbox['"]/, `${file} renders a raw checkbox`);
   }
 
-  const panel = read('src/client/panel.ts');
-  const settings = read('src/client/settings.ts');
+  const panel =
+    read('src/client/panel.ts') +
+    read('src/client/panel-shared.ts') +
+    read('src/client/panel-entries.ts') +
+    read('src/client/panel-promotions.ts') +
+    read('src/client/panel-judge.ts') +
+    read('src/client/panel-review.ts') +
+    read('src/client/panel-ruleset.ts');
+  const settings = read('src/client/settings.ts') + read('src/client/settings-panels.ts');
   const select = read('src/client/searchable-select.ts');
   const multiSelect = read('src/client/searchable-multi-select.ts');
 
@@ -264,14 +298,14 @@ test('all controls use native atoms or the local searchable components', () => {
 
   // Panel selects: filters, page size, inline edits, review, judge protocol.
   assert.match(panel, /h\(SearchableSelect,/);
-  assert.match(panel, /selectField\(\s*t\('type'\)/);
-  assert.match(panel, /selectField\(\s*t\('memory'\)/);
-  assert.match(panel, /selectField\(\s*t\('status'\)/);
-  assert.match(panel, /selectField\(\s*t\('verdict'\)/);
-  assert.match(panel, /selectField\(\s*t\('perPage'\)/);
-  assert.match(panel, /selectField\(\s*t\('priority'\)/);
-  assert.match(panel, /selectField\(\s*t\('reviewMode'\)/);
-  assert.match(panel, /selectField\(\s*t\('judgeKind'\)/);
+  assert.match(panel, /selectField\([^)]*t\('type'\)/);
+  assert.match(panel, /selectField\([^)]*t\('memory'\)/);
+  assert.match(panel, /selectField\([^)]*t\('status'\)/);
+  assert.match(panel, /selectField\([^)]*t\('verdict'\)/);
+  assert.match(panel, /selectField\([^)]*t\('perPage'\)/);
+  assert.match(panel, /selectField\([^)]*t\('priority'\)/);
+  assert.match(panel, /selectField\([^)]*t\('reviewMode'\)/);
+  assert.match(panel, /selectField\([^)]*t\('judgeKind'\)/);
 
   // Boolean controls are Switches, including due-only and judge options.
   assert.match(panel, /h\(Switch,\s*\{\s*checked: filter\.due === true/);
@@ -280,7 +314,7 @@ test('all controls use native atoms or the local searchable components', () => {
   assert.match(panel, /label: t\('judgeAuto'\)/);
   assert.match(panel, /label: t\('judgeFast'\)/);
   assert.match(settings, /h\(Switch,/);
-  assert.match(settings, /switchRow\(t\('settingsRecall'\)/);
+  assert.match(settings, /switchRow\(deps, t\('settingsRecall'\)/);
 
   // The judge model list is a searchable multi-select with the default switch.
   assert.match(panel, /h\(SearchableMultiSelect,/);

@@ -75,6 +75,12 @@ export interface ApplyAcceptedResult {
     problem?: string;
     writeFailed?: boolean;
 }
+/** Read a file, treating absence or any read failure as empty. */
+export declare function readIfFile(file: string): string;
+/** The message of a thrown `Error`, for lock-failure reporting. */
+export declare function errorMessage(error: unknown): string;
+/** Whether a thrown value is the store lock failing to be acquired. */
+export declare function isLockError(error: unknown): boolean;
 /**
  * Resolve the file a promotion wrote, including the legacy rows that predate
  * the stored `path` field.
@@ -100,47 +106,7 @@ export declare function reviewCandidates(store: StoreLike, { config, dshHome, ma
     summary: ReviewSummary;
 };
 /**
- * Keep a rule and record the verdict.
- */
-export declare function keepApplied(store: StoreLike, item: ReviewItem, { verdict, note, config }?: {
-    verdict: string;
-    note?: string;
-    config?: Partial<ConfigShape>;
-}): {
-    ok: boolean;
-    state: string;
-    review: string;
-};
-/**
- * Retire a rule: remove it from the target with a backup, close the promotion
- * as rejected and close its source entry as resolved.
- */
-export declare function retireApplied(store: StoreLike, item: ReviewItem, { note, config, logger }?: ReviewActionOptions): {
-    ok: boolean;
-    changed: boolean;
-    problem?: string;
-};
-/**
- * Revise a rule in place, keeping the promotion applied.
- */
-export declare function reviseApplied(store: StoreLike, item: ReviewItem, { rule, note, config, logger }: {
-    rule: string;
-    note?: string;
-    config?: Partial<ConfigShape>;
-    logger?: LoggerLike;
-}): {
-    ok: boolean;
-    changed: boolean;
-    problem?: string;
-    rule?: string;
-};
-/**
- * Apply a promotion that was accepted but never written.
- */
-export declare function applyAccepted(store: StoreLike, item: ReviewItem, { config, logger, onApplied }?: ReviewActionOptions & {
-    onApplied?: (result: unknown) => void;
-}): ApplyAcceptedResult;
-/**
  * Whether the judge may see this item. A private item stays manual.
  */
 export declare function judgeEligible(item: ReviewItem): boolean;
+export { applyAccepted, keepApplied, retireApplied, reviseApplied } from './review-actions.js';

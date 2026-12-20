@@ -1,36 +1,9 @@
-/**
- * Model-callable tools.
- *
- * Four tools, and the names say what they do. The model logs a lesson, searches
- * what is already there, updates an entry or a promotion, and turns a promotion
- * into a rule. In manual mode the promotion tool returns a proposal and a person
- * decides. In agent mode the same tool writes the rule through the validated
- * writer and settles the records, and the panel has no approval controls.
- *
- * Every tool that writes prose carries the store's language instruction in its
- * description, because that is the text the model reads on each turn.
- *
- * @module dsh-self-improvement/tools
- */
+import type { ToolExecLike, NoteResult } from './tools-support.js';
 import type { ConfigShape, PluginContext, StoreLike } from './types.js';
 import type { createJudge } from './judge/index.js';
+export type { ToolExecLike, NoteResult, JsonValue } from './tools-support.js';
 /** Judge engine shape, as built by `createJudge` in judge/index.ts. */
 export type JudgeEngine = ReturnType<typeof createJudge>;
-/** JSON value accepted by the tool output schema. */
-export type JsonValue = null | boolean | number | string | JsonValue[] | {
-    [key: string]: JsonValue;
-};
-/** Structural view of a tool execution context: only the session fields read here. */
-export interface ToolExecLike {
-    agent?: unknown;
-    session?: unknown;
-    cwd?: unknown;
-}
-/** What the judge-queue note returns for one logged entry. */
-export interface NoteResult {
-    queued?: boolean;
-    reason?: string;
-}
 /**
  * Register the four tools, and keep the descriptions current.
  *

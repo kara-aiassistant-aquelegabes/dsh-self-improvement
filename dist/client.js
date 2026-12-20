@@ -43,7 +43,7 @@ module.exports = __toCommonJS(entry_exports);
 var React = __toESM(require("react"), 1);
 var import_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
 
-// src/client/locales.ts
+// src/client/locales-en.ts
 var en = {
   panel: "Learnings",
   title: "Self-improvement",
@@ -402,6 +402,8 @@ var en = {
   fieldReviewStaleDays: "Stale rule threshold (days)",
   fieldReviewNotifyDue: "Announce due reviews"
 };
+
+// src/client/locales-pt.ts
 var pt = {
   panel: "Aprendizados",
   title: "Auto-aprendizado",
@@ -760,6 +762,8 @@ var pt = {
   fieldReviewStaleDays: "Limiar de regra vencida (dias)",
   fieldReviewNotifyDue: "Anunciar revis\xF5es vencidas"
 };
+
+// src/client/locales-es.ts
 var es = {
   panel: "Aprendizajes",
   title: "Autoaprendizaje",
@@ -1118,6 +1122,8 @@ var es = {
   fieldReviewStaleDays: "Umbral de regla vencida (d\xEDas)",
   fieldReviewNotifyDue: "Anunciar revisiones vencidas"
 };
+
+// src/client/locales-zh.ts
 var zh = {
   panel: "\u5B66\u4E60\u8BB0\u5F55",
   title: "\u81EA\u6211\u6539\u8FDB",
@@ -1476,6 +1482,8 @@ var zh = {
   fieldReviewStaleDays: "\u89C4\u5219\u8FC7\u671F\u9608\u503C\uFF08\u5929\uFF09",
   fieldReviewNotifyDue: "\u5BA3\u5E03\u5230\u671F\u590D\u5BA1"
 };
+
+// src/client/locales.ts
 var dictionaries = { en, pt, es, zh };
 
 // src/client/data.ts
@@ -1678,10 +1686,1392 @@ function isVerdictActive(filter, tab, verdict) {
   return tab === "promotions" && filter.verdict === verdict && !filter.q && !filter.state && filter.due !== true;
 }
 
+// src/client/panel-shared.ts
+function labelOf(t, prefix, value) {
+  if (value === void 0 || value === null || value === "") return "";
+  const key = `${prefix}.${value}`;
+  const text = t(key);
+  return text === key ? String(value) : text;
+}
+function typeLabel(t, value) {
+  return labelOf(t, "type", value);
+}
+function statusLabel(t, value) {
+  return labelOf(t, "status", value);
+}
+function priorityLabel(t, value) {
+  return labelOf(t, "priority", value);
+}
+function memoryLabel(t, value) {
+  return labelOf(t, "memory", value);
+}
+function targetLabel(t, value) {
+  return labelOf(t, "target", value);
+}
+function verdictLabel(t, value) {
+  return labelOf(t, "verdict", value);
+}
+function judgementLabel(t, value) {
+  return labelOf(t, "judgement", value);
+}
+function selectField(deps, label, value, options, onChange, extra = {}) {
+  const { h: h2, t, SearchableSelect: SearchableSelect2 } = deps;
+  return h2(SearchableSelect2, {
+    label,
+    value,
+    options,
+    onChange,
+    placeholder: t("selectPlaceholder"),
+    searchLabel: t("searchOptions"),
+    emptyMessage: t("noMatches"),
+    clearLabel: t("clearSearch"),
+    ...extra
+  });
+}
+function meter(deps, label, value, options = {}) {
+  const { h: h2 } = deps;
+  const { Button: Button2 } = deps.ui;
+  const active = options.active === true;
+  return h2(
+    Button2,
+    {
+      variant: "ghost",
+      "aria-pressed": active,
+      style: { ...styles.meter, ...active ? styles.meterActive : {} },
+      onClick: options.onClick
+    },
+    h2("div", { style: styles.meterLabel }, label),
+    h2("div", { style: styles.meterValue }, String(value ?? 0))
+  );
+}
+function pagination(deps, props) {
+  const { h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { page, pageSize, rowTotal, setPage, setPageSize } = props;
+  const pages = pageCount(rowTotal, pageSize);
+  return h2(
+    "div",
+    { style: styles.pagination },
+    h2("span", { style: styles.note }, t("pageOf", { page: String(page), pages: String(pages) }), " \xB7 ", t("totalItems", { total: String(rowTotal) })),
+    h2(
+      "div",
+      { style: { display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" } },
+      h2(Button2, { variant: "outline", disabled: page <= 1, onClick: () => setPage(page - 1) }, t("previous")),
+      selectField(
+        deps,
+        t("perPage"),
+        String(pageSize),
+        [25, 50, 100].map((value) => ({ value: String(value), label: String(value) })),
+        (value) => {
+          setPageSize(Number(value));
+          setPage(1);
+        }
+      ),
+      h2(Button2, { variant: "outline", disabled: page >= pages, onClick: () => setPage(page + 1) }, t("next"))
+    )
+  );
+}
+function searchBox(deps, props) {
+  const { h: h2, t } = deps;
+  const { Input: Input2 } = deps.ui;
+  return h2(
+    "div",
+    { style: props.narrow ? { width: "100%" } : styles.searchField },
+    h2(Input2, {
+      type: "search",
+      style: { width: props.narrow ? 220 : 300 },
+      placeholder: t("searchPlaceholder"),
+      value: props.q,
+      onChange: (event) => props.onChange(event.target.value),
+      "aria-label": t("search")
+    })
+  );
+}
+function healthMeter(deps, props) {
+  const { h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { filter, tab, byVerdict, applyPromotions } = props;
+  return h2(
+    "div",
+    { style: styles.meter },
+    h2("div", { style: styles.meterLabel }, t("reviewHealth")),
+    h2(
+      "div",
+      { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 } },
+      ...["helped", "neutral", "hurt"].map((value) => {
+        const active = isVerdictActive(filter, tab, value);
+        return h2(
+          Button2,
+          {
+            key: value,
+            variant: "ghost",
+            "aria-pressed": active,
+            style: {
+              ...styles.pillButton,
+              ...active ? styles.meterActive : null
+            },
+            onClick: () => active ? applyPromotions() : applyPromotions({ verdict: value })
+          },
+          `${verdictLabel(t, value)} ${byVerdict[value] ?? 0}`
+        );
+      })
+    )
+  );
+}
+function fieldRow(deps, label, control) {
+  const { h: h2 } = deps;
+  return h2(
+    "div",
+    { style: styles.field },
+    label ? h2("span", { style: styles.label }, label) : null,
+    control
+  );
+}
+function textInput(deps, value, onChange, placeholder) {
+  const { h: h2 } = deps;
+  const { Input: Input2 } = deps.ui;
+  return h2(Input2, {
+    value: value ?? "",
+    placeholder: placeholder ?? "",
+    onChange: (event) => onChange(event.target.value)
+  });
+}
+function numberInput(deps, value, options) {
+  const { h: h2 } = deps;
+  const { Input: Input2 } = deps.ui;
+  return h2(Input2, {
+    type: "number",
+    style: styles.numberField,
+    ...options,
+    value: value ?? ""
+  });
+}
+
+// src/client/panel-entries.ts
+function entriesFilters(deps, props) {
+  const { h: h2, t } = deps;
+  const { filter, updateFilter, narrow } = props;
+  return h2(
+    "div",
+    { style: styles.filters },
+    searchBox(deps, { narrow, q: filter.q, onChange: (value) => updateFilter({ q: value }) }),
+    selectField(deps, t("type"), filter.type, [
+      { value: "", label: t("allTypes") },
+      ...["correction", "knowledge-gap", "best-practice", "capability-gap", "environment", "tool-error"].map((value) => ({
+        value,
+        label: typeLabel(deps.t, value)
+      }))
+    ], (value) => updateFilter({ type: value })),
+    selectField(deps, t("memory"), filter.memory, [
+      { value: "", label: t("allMemories") },
+      ...["lesson", "directive", "failure", "profile"].map((value) => ({
+        value,
+        label: memoryLabel(deps.t, value)
+      }))
+    ], (value) => updateFilter({ memory: value })),
+    selectField(deps, t("status"), filter.status, [
+      { value: "", label: t("allStatuses") },
+      ...["pending", "approved", "resolved", "promoted", "wont-fix"].map((value) => ({
+        value,
+        label: statusLabel(deps.t, value)
+      }))
+    ], (value) => updateFilter({ status: value })),
+    selectField(deps, t("judgeVerdict"), filter.judgement, [
+      { value: "", label: t("judgeAllVerdicts") },
+      ...["promote", "keep", "deny", "needs-evidence"].map((value) => ({
+        value,
+        label: judgementLabel(deps.t, value)
+      }))
+    ], (value) => updateFilter({ judgement: value }))
+  );
+}
+function entriesPane(deps, props) {
+  const { React: React2, h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { field, textarea } = createShared(h2);
+  const { entries, filter, narrow, open, draft, saved, judgeBusy, setDraft, setOpen, setSaved, send, load, setError, setPage, setPageSize, page, pageSize, rowTotal, openConsolidate: openConsolidate2, consolidateSection: consolidateSection2, runJudge: runJudge2 } = props;
+  function openRow(row) {
+    if (open === row.id) {
+      setOpen(void 0);
+      setDraft(void 0);
+      return;
+    }
+    setOpen(row.id);
+    setSaved(void 0);
+    setDraft({
+      status: row.status,
+      priority: row.priority,
+      memory: row.memory ?? "lesson",
+      tags: row.tags,
+      summary: row.summary,
+      details: row.details,
+      action: row.action,
+      resolution: row.resolution,
+      quote: row.quote ?? "",
+      session: row.session ?? ""
+    });
+  }
+  async function save(id) {
+    try {
+      await send("/entry", { id, ...draft });
+      setSaved(id);
+      setOpen(void 0);
+      setDraft(void 0);
+      await load();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+  async function remove(id) {
+    try {
+      await send("/entry", { id, op: "delete" });
+      setOpen(void 0);
+      setDraft(void 0);
+      await load();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+  const filtered = filter.q.length > 0 || filter.type.length > 0 || filter.memory.length > 0 || filter.status.length > 0 || filter.judgement.length > 0;
+  return h2(
+    React2.Fragment,
+    null,
+    entriesFilters(deps, props),
+    h2(
+      "div",
+      { style: { display: "flex", justifyContent: "flex-end", marginBottom: 8 } },
+      h2(
+        Button2,
+        { variant: "outline", onClick: openConsolidate2, style: narrow ? { width: "100%" } : void 0 },
+        t("consolidateButton")
+      )
+    ),
+    consolidateSection2(),
+    entries.length === 0 ? h2("p", { style: styles.note }, filtered ? t("emptyFiltered") : t("empty")) : h2(
+      "table",
+      { style: { ...styles.table, ...narrow ? { tableLayout: "fixed" } : {} } },
+      h2(
+        "thead",
+        null,
+        h2(
+          "tr",
+          null,
+          h2("th", { style: { ...styles.th, ...narrow ? { width: 78 } : {} } }, t("type")),
+          h2("th", { style: styles.th }, t("summary")),
+          h2("th", { style: { ...styles.th, ...narrow ? { width: 104 } : {} } }, t("pattern")),
+          narrow ? null : h2("th", { style: styles.th }, t("seen")),
+          narrow ? null : h2("th", { style: styles.th }, t("last")),
+          narrow ? null : h2("th", { style: styles.th }, t("judgeVerdict")),
+          narrow ? null : h2("th", { style: styles.th }, t("status"))
+        )
+      ),
+      h2(
+        "tbody",
+        null,
+        entries.map(
+          (row) => h2(
+            React2.Fragment,
+            { key: row.id },
+            h2(
+              "tr",
+              {
+                style: styles.row,
+                tabIndex: 0,
+                role: "button",
+                onClick: () => openRow(row),
+                onKeyDown: (event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openRow(row);
+                  }
+                }
+              },
+              h2(
+                "td",
+                { style: { ...styles.td, ...narrow ? { width: 78 } : {} } },
+                h2("span", { style: styles.pill }, typeLabel(deps.t, row.type))
+              ),
+              h2(
+                "td",
+                { style: styles.td },
+                h2("div", null, row.summary),
+                h2("div", { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)", wordBreak: "break-word" } }, `${row.id} \xB7 ${row.area}${row.memory && row.memory !== "lesson" ? ` \xB7 ${memoryLabel(deps.t, row.memory)}` : ""}`),
+                narrow ? h2(
+                  "div",
+                  { style: { ...styles.note, margin: "4px 0 0" } },
+                  `${row.count}x \xB7 ${row.last}${row.memory && row.memory !== "lesson" ? ` \xB7 ${memoryLabel(deps.t, row.memory)}` : ""}`,
+                  row.judgement ? ` \xB7 ${judgementLabel(deps.t, row.judgement)}` : "",
+                  " ",
+                  h2("span", { style: styles.pill }, statusLabel(deps.t, row.status))
+                ) : null
+              ),
+              h2(
+                "td",
+                { style: { ...styles.td, ...styles.mono, ...narrow ? { width: 104, wordBreak: "break-word" } : {} } },
+                row.pattern || "\u2014"
+              ),
+              narrow ? null : h2("td", { style: styles.td }, String(row.count)),
+              narrow ? null : h2("td", { style: { ...styles.td, ...styles.mono } }, row.last),
+              narrow ? null : h2(
+                "td",
+                { style: styles.td },
+                row.judgement ? h2("span", { style: styles.pill }, `${judgementLabel(deps.t, row.judgement)} ${row.confidence ?? ""}`.trim()) : h2("span", { style: { ...styles.note } }, "\u2014"),
+                row.decidedBy ? h2("div", { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } }, row.decidedBy) : null
+              ),
+              narrow ? null : h2(
+                "td",
+                { style: styles.td },
+                h2("span", { style: styles.pill }, statusLabel(deps.t, row.status)),
+                saved === row.id ? h2("span", { style: { ...styles.pill, marginLeft: 6 } }, t("saved")) : null
+              )
+            ),
+            open === row.id && draft !== void 0 ? h2(
+              "tr",
+              { key: `${row.id}-detail` },
+              h2(
+                "td",
+                { colSpan: narrow ? 3 : 7, style: styles.td },
+                h2(
+                  "div",
+                  { style: styles.detail },
+                  h2("div", { style: { ...styles.mono, marginBottom: 8 } }, `${row.file} \xB7 ${row.scope} \xB7 ${row.source}`),
+                  field(t, "summary", textarea(draft.summary, (value) => setDraft({ ...draft, summary: value }))),
+                  field(t, "details", textarea(draft.details, (value) => setDraft({ ...draft, details: value }))),
+                  field(t, "action", textarea(draft.action, (value) => setDraft({ ...draft, action: value }))),
+                  field(
+                    t,
+                    "resolution",
+                    textarea(draft.resolution, (value) => setDraft({ ...draft, resolution: value }), 40)
+                  ),
+                  row.judged ? h2(
+                    "div",
+                    { style: { ...styles.banner, marginBottom: 10 } },
+                    h2(
+                      "div",
+                      { style: styles.mono },
+                      `${row.judgement} \xB7 ${row.confidence} \xB7 ${t("judgeDecidedBy")} ${row.decidedBy || row.judge || "\u2014"} \xB7 ${row.judged}`
+                    ),
+                    row.judgeReason ? h2("p", { style: { margin: "4px 0 0" } }, row.judgeReason) : null
+                  ) : null,
+                  h2(
+                    "div",
+                    { style: styles.filters },
+                    selectField(
+                      deps,
+                      t("status"),
+                      draft.status,
+                      ["pending", "approved", "resolved", "promoted", "wont-fix"].map((value) => ({ value, label: statusLabel(deps.t, value) })),
+                      (value) => setDraft({ ...draft, status: value })
+                    ),
+                    selectField(
+                      deps,
+                      t("priority"),
+                      draft.priority,
+                      ["low", "medium", "high", "critical"].map((value) => ({ value, label: priorityLabel(deps.t, value) })),
+                      (value) => setDraft({ ...draft, priority: value })
+                    ),
+                    selectField(
+                      deps,
+                      t("memory"),
+                      draft.memory,
+                      ["lesson", "directive", "failure", "profile"].map((value) => ({ value, label: memoryLabel(deps.t, value) })),
+                      (value) => setDraft({ ...draft, memory: value })
+                    )
+                  ),
+                  field(t, "quote", textarea(draft.quote ?? "", (value) => setDraft({ ...draft, quote: value }))),
+                  h2(
+                    "div",
+                    { style: { ...styles.note, ...styles.mono, margin: "0 0 8px" } },
+                    `${t("session")}: ${draft.session || "\u2014"}`
+                  ),
+                  h2(
+                    "div",
+                    { style: styles.actions },
+                    h2(Button2, { variant: "primary", onClick: () => save(row.id) }, t("save")),
+                    h2(
+                      Button2,
+                      {
+                        variant: "outline",
+                        disabled: judgeBusy,
+                        onClick: () => runJudge2([row.id])
+                      },
+                      t("judgeThis")
+                    ),
+                    h2(
+                      Button2,
+                      {
+                        variant: "outline",
+                        style: styles.dangerText,
+                        onClick: () => {
+                          if (window.confirm(t("confirmRemove"))) remove(row.id);
+                        }
+                      },
+                      t("remove")
+                    ),
+                    h2(
+                      Button2,
+                      { variant: "outline", onClick: () => openRow(row) },
+                      t("close")
+                    )
+                  )
+                )
+              )
+            ) : null
+          )
+        )
+      )
+    ),
+    pagination(deps, { page, pageSize, rowTotal, setPage, setPageSize })
+  );
+}
+
+// src/client/panel-promotions.ts
+function promotionsFilters(deps, props) {
+  const { h: h2, t } = deps;
+  const { Switch: Switch2 } = deps.ui;
+  const { filter, updateFilter, narrow } = props;
+  return h2(
+    "div",
+    { style: styles.filters },
+    searchBox(deps, { narrow, q: filter.q, onChange: (value) => updateFilter({ q: value }) }),
+    selectField(deps, t("status"), filter.state, [
+      { value: "", label: t("allStates") },
+      ...["pending", "proposed", "approved", "applied", "rejected", "verified"].map((value) => ({
+        value,
+        label: statusLabel(deps.t, value)
+      }))
+    ], (value) => updateFilter({ state: value })),
+    selectField(deps, t("verdict"), filter.verdict, [
+      { value: "", label: t("allPromotionVerdicts") },
+      ...["helped", "neutral", "hurt"].map((value) => ({
+        value,
+        label: verdictLabel(deps.t, value)
+      }))
+    ], (value) => updateFilter({ verdict: value })),
+    h2(
+      "div",
+      { style: { ...styles.switchRow, margin: 0 } },
+      h2("span", null, t("dueOnly")),
+      h2(Switch2, {
+        checked: filter.due === true,
+        onChange: (next) => updateFilter({ due: next }),
+        label: t("dueOnly")
+      })
+    )
+  );
+}
+function awaitingView(deps, props) {
+  const { React: React2, h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { agentMode, awaitingCount, awaitingEntries, awaitingPromotions, applyEntries, applyPromotions } = props;
+  if (agentMode || awaitingCount === 0) return h2("p", { style: styles.note }, t("awaitingEmpty"));
+  const compact = (row) => h2(
+    "div",
+    { key: row.id, style: { ...styles.detail, marginBottom: 6 } },
+    h2("div", { style: { fontWeight: 500, wordBreak: "break-word" } }, row.summary || row.pattern || row.id),
+    h2(
+      "div",
+      { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } },
+      `${row.id} \xB7 ${row.area || ""} \xB7 ${statusLabel(deps.t, row.type === "promotion" ? row.state || "pending" : row.status)}`
+    )
+  );
+  return h2(
+    React2.Fragment,
+    null,
+    h2("h2", { style: styles.sectionTitle }, t("awaitingEntries")),
+    awaitingEntries.length === 0 ? h2("p", { style: styles.note }, t("awaitingEmpty")) : awaitingEntries.map(compact),
+    h2(Button2, { variant: "outline", onClick: () => applyEntries({ status: "pending" }) }, t("viewAll")),
+    h2("h2", { style: styles.sectionTitle }, t("awaitingPromotions")),
+    awaitingPromotions.length === 0 ? h2("p", { style: styles.note }, t("awaitingEmpty")) : awaitingPromotions.map(compact),
+    h2(Button2, { variant: "outline", onClick: () => applyPromotions() }, t("viewAll"))
+  );
+}
+function promotionsPane(deps, props) {
+  const { React: React2, h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { promotions, promotionsTotal, filter, narrow, agentMode, reviewSection: reviewSection2, openReview: openReview2, setError, send, load, setPage, setPageSize, page, pageSize, rowTotal } = props;
+  async function decide(id, decision, verdict) {
+    try {
+      await send("/promotion", { id, decision, verdict });
+      await load();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+  const filtered = filter.q || filter.state || filter.verdict || filter.due;
+  return h2(
+    React2.Fragment,
+    null,
+    promotionsFilters(deps, props),
+    h2(
+      "div",
+      { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
+      h2("h2", { style: styles.sectionTitle }, t("promotions")),
+      promotionsTotal > 0 ? h2(Button2, { variant: "outline", onClick: openReview2, style: narrow ? { width: "100%" } : void 0 }, t("reviewAccepted")) : null
+    ),
+    reviewSection2(),
+    agentMode ? h2("p", { style: styles.note }, t("promotionsHint")) : null,
+    promotions.length === 0 ? h2("p", { style: styles.note }, t(filtered ? "promotionsEmpty" : agentMode ? "noPromotionsAgent" : "noPromotions")) : h2(
+      "table",
+      { style: { ...styles.table, ...narrow ? { tableLayout: "fixed" } : {} } },
+      h2(
+        "thead",
+        null,
+        h2(
+          "tr",
+          null,
+          h2("th", { style: styles.th }, t("state")),
+          narrow ? null : h2("th", { style: styles.th }, t("pattern")),
+          narrow ? null : h2("th", { style: styles.th }, t("target")),
+          h2("th", { style: styles.th }, t("action")),
+          narrow ? null : h2("th", { style: styles.th }, t("verdict"))
+        )
+      ),
+      h2(
+        "tbody",
+        null,
+        promotions.map(
+          (row) => h2(
+            "tr",
+            { key: row.id },
+            h2(
+              "td",
+              { style: { ...styles.td, ...narrow ? { width: 82 } : {} } },
+              h2("span", { style: styles.pill }, statusLabel(deps.t, row.state || "pending"))
+            ),
+            narrow ? null : h2(
+              "td",
+              { style: styles.td },
+              h2("div", { style: styles.mono }, row.pattern || "\u2014"),
+              h2("div", { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } }, row.id)
+            ),
+            narrow ? null : h2("td", { style: { ...styles.td, ...styles.mono } }, row.target ? targetLabel(deps.t, row.target) : "\u2014"),
+            h2(
+              "td",
+              { style: { ...styles.td, ...narrow ? { wordBreak: "break-word" } : {} } },
+              row.summary || row.action || "\u2014",
+              narrow ? h2(
+                "div",
+                { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)", marginTop: 4, wordBreak: "break-word" } },
+                `${row.pattern || "\u2014"} \xB7 ${row.target || "\u2014"} \xB7 ${row.id}`
+              ) : null,
+              narrow && row.verdict ? h2("div", { style: { marginTop: 4 } }, h2("span", { style: styles.pill }, verdictLabel(deps.t, row.verdict))) : null,
+              narrow && !agentMode ? h2(
+                "div",
+                { style: { ...styles.actions, marginTop: 6 } },
+                row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "approve") }, t("approve")) : null,
+                row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "reject") }, t("reject")) : null,
+                row.state === "applied" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "verify", "helped") }, t("verify")) : null
+              ) : null
+            ),
+            narrow ? null : h2(
+              "td",
+              { style: styles.td },
+              row.verdict ? h2("span", { style: styles.pill }, verdictLabel(deps.t, row.verdict)) : null,
+              agentMode ? null : h2(
+                "div",
+                { style: styles.actions },
+                row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "approve") }, t("approve")) : null,
+                row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "reject") }, t("reject")) : null,
+                row.state === "applied" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "verify", "helped") }, t("verify")) : null
+              )
+            )
+          )
+        )
+      )
+    ),
+    pagination(deps, { page, pageSize, rowTotal, setPage, setPageSize })
+  );
+}
+
+// src/client/panel-judge.ts
+async function runJudge(deps, props, ids) {
+  const { t } = deps;
+  const { send, get, load, setJudgeBusy, setJudgeResult, setJudge } = props;
+  setJudgeBusy(true);
+  setJudgeResult(void 0);
+  try {
+    const payload = await send("/judge", { op: "run", ids });
+    if (payload.started !== true) {
+      setJudgeResult(payload);
+      await load();
+      return;
+    }
+    setJudgeResult({ ...payload, judging: true });
+    const deadline = Date.now() + 15 * 60 * 1e3;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const next = await get("/judge");
+      setJudge(next);
+      if (next.running !== true) {
+        setJudgeResult(next.lastResult ?? { ok: true, judged: [], skipped: [], errors: [] });
+        await load();
+        return;
+      }
+    }
+    setJudgeResult({ ok: false, problem: t("judgeStillRunning") });
+  } catch (failure) {
+    setJudgeResult({ ok: false, problem: errorMessage(failure) });
+    try {
+      await load();
+    } catch {
+    }
+  } finally {
+    setJudgeBusy(false);
+  }
+}
+function judgeSection(deps, props) {
+  const { h: h2, t } = deps;
+  const { Button: Button2, Switch: Switch2, SearchableMultiSelect: SearchableMultiSelect2 } = { ...deps.ui, SearchableMultiSelect: deps.SearchableMultiSelect };
+  const { judge, judgeForm, judgeOpen, promptOpen, judgeSaved, judgeBusy, probe, judgeResult, summary, narrow, setJudgeOpen, setPromptOpen, setJudgeSaved, setJudgeForm, setProbe, send, load, setError } = props;
+  const pendingCount = summary?.stats?.byStatus?.pending ?? 0;
+  const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
+  const usingDefault = judge?.resolved?.source === "default";
+  const maxBatch = Math.max(1, Number(judge?.limits?.maxEntriesPerRun ?? summary?.config?.judge?.maxEntriesPerRun ?? 5));
+  const batchCount = Math.min(pendingCount, maxBatch);
+  const judgeRunning = judgeBusy || judge?.running === true;
+  const modelCount = Math.max(1, judgeForm?.models?.length ?? 0);
+  const fastEnabled = judgeForm?.fast?.enabled === true;
+  const providerModelOptions = [];
+  for (const provider of judge?.providers ?? []) {
+    for (const model of provider.models ?? []) {
+      providerModelOptions.push({
+        value: `${provider.id}/${model.id}`,
+        label: `${provider.id}/${model.id}${model.name ? ` \u2014 ${model.name}` : ""}`
+      });
+    }
+  }
+  const selectedModelKeys = (judgeForm?.models ?? []).map(modelKey);
+  for (const key of selectedModelKeys) {
+    if (!providerModelOptions.some((option) => option.value === key)) {
+      providerModelOptions.push({ value: key, label: key });
+    }
+  }
+  const modelOptions = providerModelOptions.map((option) => ({
+    ...option,
+    disabled: selectedModelKeys.length >= 3 && !selectedModelKeys.includes(option.value)
+  }));
+  const usingDefaultModel = (judgeForm?.models ?? []).length === 0;
+  async function saveJudge() {
+    if (judgeForm === void 0) return;
+    setJudgeSaved(false);
+    try {
+      const payload = await send("/judge", {
+        op: "save",
+        models: judgeForm.models,
+        prompt: judgeForm.prompt,
+        fast: judgeForm.fast,
+        escalation: judgeForm.escalation,
+        privacy: judgeForm.privacy,
+        auto: judgeForm.auto
+      });
+      setJudgeForm(payload.config);
+      setJudgeSaved(true);
+      await load();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+  async function resetPrompt() {
+    try {
+      const payload = await send("/judge", { op: "reset-prompt" });
+      setJudgeForm(payload.config);
+      setJudgeSaved(true);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+  async function testFast() {
+    setProbe({ pending: true });
+    try {
+      const payload = await send("/judge", { op: "probe-fast", fast: judgeForm?.fast });
+      setProbe(payload);
+    } catch (failure) {
+      setProbe({ ok: false, problem: errorMessage(failure) });
+    }
+  }
+  function modelKey(model) {
+    return `${model.provider}/${model.id}`;
+  }
+  function modelsFromKeys(keys) {
+    return keys.map((key) => {
+      const index = key.indexOf("/");
+      return { provider: key.slice(0, index), id: key.slice(index + 1) };
+    });
+  }
+  function setJudgeModels(keys) {
+    setJudgeSaved(false);
+    setJudgeForm((current) => {
+      if (current === void 0) return current;
+      return { ...current, models: modelsFromKeys(keys).slice(0, 3) };
+    });
+  }
+  function toggleDefaultModel(next) {
+    setJudgeSaved(false);
+    setJudgeForm((current) => {
+      if (current === void 0) return current;
+      if (next) return { ...current, models: [] };
+      const first = providerModelOptions[0];
+      return first === void 0 ? current : { ...current, models: modelsFromKeys([first.value]) };
+    });
+  }
+  function patchFast(patch) {
+    setJudgeSaved(false);
+    setJudgeForm((current) => current === void 0 ? current : { ...current, fast: { ...current.fast, ...patch } });
+  }
+  function patchEscalation(patch) {
+    setJudgeSaved(false);
+    setJudgeForm((current) => current === void 0 ? current : { ...current, escalation: { ...current.escalation, ...patch } });
+  }
+  function patchAuto(patch) {
+    setJudgeSaved(false);
+    setJudgeForm((current) => current === void 0 ? current : { ...current, auto: { ...current.auto, ...patch } });
+  }
+  function patchPrivacy(patch) {
+    setJudgeSaved(false);
+    setJudgeForm((current) => current === void 0 ? current : { ...current, privacy: { ...current.privacy, ...patch } });
+  }
+  if (judge === void 0 || judgeForm === void 0) return null;
+  const savedPill = judgeSaved ? h2("span", { style: { ...styles.pill, marginLeft: 8 } }, t("judgeSaved")) : null;
+  const fastConfig = judgeForm.fast ?? {};
+  const escalationConfig = judgeForm.escalation ?? {};
+  const judgeLog = judge?.log ?? [];
+  const status = usingDefault ? `${t("judgeDefaultModel")}: ${judgeModels[0] ?? "\u2014"}` : judgeModels.length > 0 ? judgeModels.join(", ") : t("judgeNoModel");
+  const resultLine = judgeResult === void 0 ? null : judgeResult.judging === true ? t("judgeRunning") : judgeResult.ok === false ? judgeResult.problem : (judgeResult.judged ?? []).map((item) => `${item.id}: ${item.verdict} ${item.applied ? "\u2713" : t("judgeNotApplied")}`).concat((judgeResult.skipped ?? []).map((item) => `${item.id}: ${t("judgeSkipped")}`)).concat((judgeResult.errors ?? []).map((item) => `${item.id}: ${t("judgeError", { problem: String(item.problem ?? "") })}`)).join(" \xB7 ") || "\u2014";
+  return h2(
+    "div",
+    { style: styles.judgeCard },
+    h2(
+      "div",
+      { style: { ...styles.head, ...narrow ? { flexDirection: "column", alignItems: "stretch", gap: 8 } : {} } },
+      h2(
+        "div",
+        null,
+        h2("h2", { style: { ...styles.sectionTitle, margin: "0 0 4px" } }, t("judge")),
+        h2("p", { style: styles.note }, status, savedPill),
+        judgeLog.length > 0 ? h2(
+          "p",
+          { style: styles.note },
+          t("judgeLastRun", {
+            fast: String(judgeLog.filter((line) => line.stage === "fast").length),
+            escalated: String(judgeLog.filter((line) => line.stage === "text").length),
+            errors: String(judgeLog.filter((line) => line.result === "error").length)
+          })
+        ) : h2("p", { style: styles.note }, t("judgeNone"))
+      ),
+      h2(
+        "div",
+        { style: styles.toolbarRow },
+        h2(Button2, { variant: "outline", onClick: () => setJudgeOpen(!judgeOpen) }, judgeOpen ? t("judgeClose") : t("judgeOpen")),
+        h2(
+          Button2,
+          { variant: "primary", disabled: judgeRunning || pendingCount === 0, onClick: () => runJudge(deps, props) },
+          judgeRunning ? t("judgeRunning") : t("judgePending", { count: String(batchCount) })
+        )
+      )
+    ),
+    h2(
+      "p",
+      { style: styles.note },
+      t("judgeCost", {
+        entries: String(batchCount),
+        fast: fastEnabled ? String(batchCount) : "0",
+        generations: String(batchCount * modelCount)
+      })
+    ),
+    judgeResult === void 0 ? null : h2(
+      "div",
+      { style: judgeResult.ok === false ? styles.error : styles.banner },
+      resultLine
+    ),
+    judgeOpen ? h2(
+      "div",
+      { style: styles.judgeBody },
+      h2("h3", { style: styles.judgeSubtitle }, t("judgeModelList")),
+      h2("p", { style: styles.note }, t("judgeModelHint")),
+      h2(
+        "div",
+        { style: styles.switchRow },
+        h2("span", null, `${t("judgeDefaultModel")}${judge?.defaultModel ? `: ${judge.defaultModel.provider}/${judge.defaultModel.model}` : ""}`),
+        h2(Switch2, { checked: usingDefaultModel, onChange: toggleDefaultModel, label: t("judgeUseDefault") })
+      ),
+      h2(
+        "div",
+        { style: { maxWidth: 480, marginBottom: 8 } },
+        h2(SearchableMultiSelect2, {
+          label: t("judgeModelList"),
+          values: selectedModelKeys,
+          options: modelOptions,
+          onChange: setJudgeModels,
+          summary: (selected) => t("judgeModelsSelected", { count: String(selected.length) }),
+          placeholder: t("judgeModelsPlaceholder"),
+          searchLabel: t("judgeSearchModels"),
+          emptyMessage: t("noMatches"),
+          clearLabel: t("clearSelection")
+        })
+      ),
+      (judge?.providers ?? []).filter((provider) => provider.problem !== void 0).map(
+        (provider) => h2("div", { key: `${provider.id}-problem`, style: styles.note }, `${provider.name}: ${provider.problem}`)
+      ),
+      h2("h3", { style: styles.judgeSubtitle }, t("judgeFast")),
+      h2("p", { style: styles.note }, t("judgeFastHint")),
+      h2(
+        "div",
+        { style: styles.switchRow },
+        h2("span", null, t("judgeFast")),
+        h2(Switch2, { checked: fastEnabled, onChange: () => patchFast({ enabled: !fastEnabled }), label: t("judgeFast") })
+      ),
+      fastEnabled ? h2(
+        "div",
+        null,
+        h2(
+          "div",
+          { style: styles.filters },
+          selectField(deps, t("judgeKind"), fastConfig.kind, [{ value: "systemone", label: "systemone" }, { value: "openai", label: "openai" }], (value) => patchFast({ kind: value })),
+          fieldRow(deps, t("judgeBaseURL"), textInput(deps, fastConfig.baseURL, (value) => patchFast({ baseURL: value }), t("judgeBaseURLPlaceholder"))),
+          fieldRow(deps, t("judgePath"), textInput(deps, fastConfig.path, (value) => patchFast({ path: value }), t("judgePathPlaceholder"))),
+          fieldRow(deps, t("judgeModel"), textInput(deps, fastConfig.model, (value) => patchFast({ model: value })))
+        ),
+        h2(
+          "div",
+          { style: styles.filters },
+          fieldRow(deps, t("judgeKeyEnv"), textInput(deps, fastConfig.apiKeyEnv, (value) => patchFast({ apiKeyEnv: value }), t("judgeKeyEnvPlaceholder"))),
+          fieldRow(deps, t("judgeCredential"), textInput(deps, fastConfig.credential, (value) => patchFast({ credential: value }))),
+          fieldRow(deps, t("judgeAuthHeader"), textInput(deps, fastConfig.authHeader, (value) => patchFast({ authHeader: value }))),
+          fieldRow(deps, t("judgeAuthScheme"), textInput(deps, fastConfig.authScheme, (value) => patchFast({ authScheme: value })))
+        ),
+        h2(
+          "div",
+          { style: styles.actions },
+          h2(
+            Button2,
+            { variant: "outline", onClick: testFast, disabled: probe?.pending === true },
+            probe?.pending === true ? t("judgeTesting") : t("judgeTest")
+          ),
+          probe === void 0 ? null : h2(
+            "span",
+            { style: styles.note },
+            probe.pending ? "" : probe.ok ? [
+              t("judgeTestOk", { model: probe.model ?? "?", ms: String(probe.latencyMs ?? 0) }),
+              probe.auth?.source ? ` \xB7 ${t("judgeAuthFrom", { source: probe.auth.source })}` : ` \xB7 ${t("judgeAuthMissing")}`
+            ].join("") : t("judgeTestFail", { problem: probe.problem ?? probe.status ?? "?" })
+          )
+        )
+      ) : null,
+      h2("h3", { style: styles.judgeSubtitle }, t("escalation")),
+      h2("p", { style: styles.note }, t("escalationHint")),
+      h2(
+        "div",
+        { style: styles.filters },
+        fieldRow(deps, t("escalateBelow"), numberInput(deps, escalationConfig.escalateBelow, { min: 0, max: 1, step: 0.05, onChange: (event) => patchEscalation({ escalateBelow: Number(event.target.value) }) })),
+        fieldRow(deps, t("applyAbove"), numberInput(deps, escalationConfig.applyAbove, { min: 0, max: 1, step: 0.05, onChange: (event) => patchEscalation({ applyAbove: Number(event.target.value) }) }))
+      ),
+      h2("h3", { style: styles.judgeSubtitle }, t("judgeAuto")),
+      h2("p", { style: styles.note }, t("judgeAutoHint")),
+      h2(
+        "div",
+        { style: styles.filters },
+        h2(
+          "div",
+          { style: { ...styles.switchRow, margin: 0 } },
+          h2("span", null, t("judgeAuto")),
+          h2(Switch2, { checked: judgeForm.auto?.enabled !== false, onChange: () => patchAuto({ enabled: judgeForm.auto?.enabled === false }), label: t("judgeAuto") })
+        ),
+        fieldRow(deps, t("judgeAutoLimit"), numberInput(deps, judgeForm.auto?.maxPerHour ?? 20, { min: 1, max: 200, step: 1, onChange: (event) => patchAuto({ maxPerHour: Number(event.target.value) }) }))
+      ),
+      h2("h3", { style: styles.judgeSubtitle }, t("marks")),
+      h2("p", { style: styles.note }, t("marksHint")),
+      h2(
+        "div",
+        { style: styles.field },
+        h2("textarea", {
+          style: { ...styles.textarea, minHeight: 48 },
+          "aria-label": t("marks"),
+          placeholder: t("marksPlaceholder"),
+          value: (judgeForm.privacy?.markers ?? []).join("\n"),
+          onChange: (event) => patchPrivacy({ markers: event.target.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0) })
+        })
+      ),
+      h2(
+        "div",
+        { style: styles.actions },
+        h2(Button2, { variant: "outline", onClick: () => setPromptOpen(!promptOpen) }, t("judgePrompt")),
+        h2("span", { style: styles.pill }, judgeForm.prompt === null ? t("judgePromptDefault") : t("judgePromptCustom")),
+        h2(Button2, { variant: "outline", onClick: resetPrompt }, t("judgeRestore")),
+        h2(Button2, { variant: "primary", onClick: saveJudge }, t("judgeSave"))
+      ),
+      promptOpen ? h2("textarea", {
+        style: { ...styles.textarea, minHeight: 220 },
+        "aria-label": t("judgePrompt"),
+        value: judgeForm.prompt ?? judge?.defaultPrompt ?? "",
+        onChange: (event) => {
+          setJudgeSaved(false);
+          setJudgeForm({ ...judgeForm, prompt: event.target.value });
+        }
+      }) : null
+    ) : null
+  );
+}
+
+// src/client/panel-review.ts
+async function openReview(_deps, props) {
+  const { get, setReviewOpen, setReviewError, setReviewMessage, setReview } = props;
+  setReviewOpen(true);
+  setReviewError(void 0);
+  setReviewMessage(void 0);
+  setReview(void 0);
+  try {
+    const payload = await get("/review");
+    setReview(payload);
+  } catch (failure) {
+    setReviewError(errorMessage(failure));
+  }
+}
+async function openConsolidate(_deps, props) {
+  const { get, setConsolidateOpen, setConsolidateError, setConsolidateMessage, setConsolidate } = props;
+  setConsolidateOpen(true);
+  setConsolidateError(void 0);
+  setConsolidateMessage(void 0);
+  setConsolidate(void 0);
+  try {
+    setConsolidate(await get("/consolidate"));
+  } catch (failure) {
+    setConsolidateError(errorMessage(failure));
+  }
+}
+function reviewItem(deps, props, item, actOnReview) {
+  const { h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { reviewVerdicts, reviewEdits, reviewBusy, narrow, setReviewVerdicts, setReviewEdits } = props;
+  const verdict = reviewVerdicts[item.id] ?? "neutral";
+  const edit = reviewEdits[item.id] ?? item.rule;
+  return h2(
+    "div",
+    { key: item.id, style: { ...styles.detail, marginBottom: 10 } },
+    h2(
+      "div",
+      { style: { display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", ...narrow ? { flexDirection: "column" } : {} } },
+      h2(
+        "div",
+        null,
+        h2(
+          "div",
+          { style: { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" } },
+          h2("span", { style: styles.pill }, statusLabel(deps.t, item.state || "applied")),
+          h2("span", { style: styles.mono }, item.id),
+          h2("span", { style: styles.mono }, item.pattern || ""),
+          item.due ? h2("span", { style: styles.pill }, t("reviewDue")) : null,
+          item.private ? h2("span", { style: styles.pill }, t("reviewPrivate")) : null
+        ),
+        h2("div", { style: { marginTop: 4, wordBreak: "break-word" } }, item.rule || "\u2014"),
+        h2(
+          "div",
+          { style: { ...styles.note, ...styles.mono, wordBreak: "break-word" } },
+          `${item.target ? targetLabel(deps.t, item.target) : "\u2014"} ${item.path || "\u2014"}${item.pathInferred ? ` (${t("reviewInferred")})` : ""}`
+        ),
+        item.check ? h2("div", { style: { ...styles.note, ...styles.mono } }, t("reviewCheck", { check: String(item.check) })) : null
+      )
+    ),
+    h2(
+      "div",
+      { style: { ...styles.note, marginTop: 6 } },
+      h2("strong", null, `${t("reviewChecks")}: `),
+      item.checks?.length ? item.checks.join(" \xB7 ") : t("reviewNoIssues")
+    ),
+    item.entry ? h2(
+      "div",
+      { style: { ...styles.note, ...styles.mono } },
+      `${t("reviewEvidence")}: ${item.entry.id} ${item.entry.status} ${item.entry.count}x ${item.entry.last}`
+    ) : null,
+    h2(
+      "div",
+      { style: { ...styles.filters, marginTop: 8, alignItems: "flex-end" } },
+      selectField(deps, t("verdict"), verdict, [
+        { value: "helped", label: t("reviewHelped") },
+        { value: "neutral", label: t("reviewNeutral") },
+        { value: "hurt", label: t("reviewHurt") }
+      ], (value) => setReviewVerdicts({ ...reviewVerdicts, [item.id]: value })),
+      h2(
+        Button2,
+        { variant: "outline", disabled: reviewBusy, onClick: () => actOnReview(item, "keep", { verdict }) },
+        t("reviewKeep")
+      ),
+      item.state === "approved" ? h2(
+        Button2,
+        { variant: "primary", disabled: reviewBusy, onClick: () => actOnReview(item, "apply") },
+        t("reviewApply")
+      ) : null,
+      h2(
+        Button2,
+        { variant: "outline", style: styles.dangerText, disabled: reviewBusy, onClick: () => actOnReview(item, "retire") },
+        t("reviewRetire")
+      )
+    ),
+    h2(
+      "div",
+      { style: { marginTop: 6 } },
+      h2("textarea", {
+        style: { ...styles.textarea, minHeight: 54 },
+        "aria-label": t("reviewRule"),
+        value: edit,
+        onChange: (event) => setReviewEdits({ ...reviewEdits, [item.id]: event.target.value })
+      }),
+      h2(
+        Button2,
+        { variant: "outline", disabled: reviewBusy, onClick: () => actOnReview(item, "revise", { rule: edit }), style: { marginTop: 4 } },
+        t("reviewRevise")
+      )
+    )
+  );
+}
+function reviewSection(deps, props) {
+  const { h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { reviewOpen, review, reviewMode, reviewBusy, reviewRun, reviewMessage, reviewError, narrow, summary, setReviewMode, setReviewOpen, setReview, setReviewError, setReviewMessage, setReviewRun, setReviewBusy, setSummary, send, get } = props;
+  async function refreshReview() {
+    const [nextReview, nextSummary] = await Promise.all([
+      get("/review"),
+      get("/summary")
+    ]);
+    setReview(nextReview);
+    setSummary(nextSummary);
+    return nextReview;
+  }
+  async function actOnReview(item, decision, extra = {}) {
+    if (decision === "retire" && !window.confirm(t("reviewConfirmRetire"))) return;
+    setReviewBusy(true);
+    setReviewError(void 0);
+    setReviewMessage(void 0);
+    try {
+      await send("/review", { id: item.id, decision, ...extra });
+      setReviewMessage(`${item.id}: ${decision === "keep" ? t("reviewKept") : decision === "retire" ? t("reviewRetired") : decision === "revise" ? t("reviewRevised") : t("reviewApplied")}`);
+      await refreshReview();
+    } catch (failure) {
+      setReviewError(errorMessage(failure));
+    } finally {
+      setReviewBusy(false);
+    }
+  }
+  async function runAgentReview() {
+    setReviewBusy(true);
+    setReviewError(void 0);
+    setReviewRun(void 0);
+    try {
+      const payload = await send("/review/agent", { mode: reviewMode });
+      setReviewRun(payload);
+      await refreshReview();
+    } catch (failure) {
+      setReviewError(errorMessage(failure));
+    } finally {
+      setReviewBusy(false);
+    }
+  }
+  if (!reviewOpen) return null;
+  const items = Array.isArray(review?.items) ? review.items : [];
+  const counts = review?.summary ?? {};
+  const maxPerRun = summary?.config?.review?.maxPerRun ?? 5;
+  return h2(
+    "div",
+    { style: { ...styles.detail, marginBottom: 16 } },
+    h2(
+      "div",
+      { style: { ...styles.head, marginBottom: 8, ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
+      h2(
+        "div",
+        null,
+        h2("h2", { style: { ...styles.sectionTitle, margin: 0 } }, t("reviewTitle")),
+        h2(
+          "p",
+          { style: styles.note },
+          t("reviewSummary", {
+            total: String(counts.total ?? 0),
+            due: String(counts.due ?? 0),
+            duplicate: String(counts.duplicate ?? 0),
+            missing: String(counts.missing ?? 0)
+          })
+        )
+      ),
+      h2(
+        "div",
+        { style: { ...styles.toolbarRow, alignItems: "flex-end" } },
+        selectField(deps, t("reviewMode"), reviewMode, [
+          { value: "manual", label: t("reviewManual") },
+          { value: "agent", label: t("reviewAgent") }
+        ], setReviewMode),
+        reviewMode === "agent" ? h2(
+          Button2,
+          { variant: "primary", disabled: reviewBusy, onClick: runAgentReview },
+          reviewBusy ? t("reviewRunning") : t("reviewRun")
+        ) : null,
+        h2(Button2, { variant: "outline", onClick: () => setReviewOpen(false) }, t("reviewClose"))
+      )
+    ),
+    h2("p", { style: styles.note }, t(reviewMode === "agent" ? "reviewAgentHint" : "reviewManualHint")),
+    reviewMode === "agent" ? h2("p", { style: styles.note }, t("reviewCost", { count: String(maxPerRun) })) : null,
+    reviewError ? h2("div", { style: { ...styles.error, marginBottom: 8 } }, reviewError) : null,
+    reviewMessage ? h2("div", { style: { ...styles.banner, marginBottom: 8 } }, reviewMessage) : null,
+    reviewRun ? h2(
+      "div",
+      { style: { ...styles.detail, marginBottom: 10 } },
+      h2("strong", null, t("reviewAgentResult")),
+      reviewRun.note ? h2("div", { style: styles.note }, reviewRun.note) : null,
+      (reviewRun.results ?? []).map(
+        (result) => h2(
+          "div",
+          { key: result.id, style: { ...styles.note, ...styles.mono } },
+          `${result.id}: ${result.decision ?? t("reviewDecisionError")} ${result.confidence !== void 0 ? result.confidence.toFixed(2) : ""} ${result.applied ? "\u2713" : t("reviewStaged")} ${result.reason ?? result.problem ?? ""}`
+        )
+      )
+    ) : null,
+    items.length === 0 ? h2("p", { style: styles.note }, t("reviewEmpty")) : items.map((item) => reviewItem(deps, props, item, actOnReview))
+  );
+}
+function consolidateSection(deps, props) {
+  const { h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { consolidateOpen, consolidate, consolidateBusy, consolidateError, consolidateMessage, narrow, setConsolidateOpen, setConsolidateBusy, setConsolidateError, setConsolidateMessage, setConsolidate, send, get, load } = props;
+  async function mergeCluster(cluster) {
+    if (!window.confirm(t("confirmConsolidate"))) return;
+    setConsolidateBusy(true);
+    setConsolidateError(void 0);
+    setConsolidateMessage(void 0);
+    try {
+      const ids = cluster.items.map((item) => item.id).filter((id) => id !== cluster.canonical.id);
+      await send("/consolidate", { canonical: cluster.canonical.id, ids });
+      setConsolidateMessage(t("consolidateDone"));
+      setConsolidate(await get("/consolidate"));
+      await load();
+    } catch (failure) {
+      setConsolidateError(errorMessage(failure));
+    } finally {
+      setConsolidateBusy(false);
+    }
+  }
+  if (!consolidateOpen) return null;
+  const clusters = Array.isArray(consolidate?.clusters) ? consolidate.clusters : [];
+  const conflicts = Array.isArray(consolidate?.conflicts) ? consolidate.conflicts : [];
+  return h2(
+    "div",
+    { style: { ...styles.detail, marginBottom: 16 } },
+    h2(
+      "div",
+      { style: { ...styles.head, marginBottom: 8, ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
+      h2(
+        "div",
+        null,
+        h2("h2", { style: { ...styles.sectionTitle, margin: 0 } }, t("consolidateTitle")),
+        h2("p", { style: styles.note }, t("consolidateIntro"))
+      ),
+      h2(Button2, { variant: "outline", onClick: () => setConsolidateOpen(false) }, t("consolidateClose"))
+    ),
+    consolidateError ? h2("div", { style: { ...styles.error, marginBottom: 8 } }, consolidateError) : null,
+    consolidateMessage ? h2("div", { style: { ...styles.banner, marginBottom: 8 } }, consolidateMessage) : null,
+    consolidate === void 0 ? h2("p", { style: styles.note }, t("settingsLoading")) : null,
+    consolidate !== void 0 && clusters.length === 0 ? h2("p", { style: styles.note }, t("consolidateEmpty")) : clusters.map(
+      (cluster) => h2(
+        "div",
+        { key: cluster.id, style: { ...styles.detail, marginBottom: 10 } },
+        h2(
+          "div",
+          { style: { display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "flex-start" } },
+          h2(
+            "div",
+            null,
+            h2("div", { style: { fontWeight: 500, wordBreak: "break-word" } }, cluster.canonical.summary || cluster.canonical.id),
+            h2(
+              "div",
+              { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } },
+              `${cluster.canonical.id} \xB7 ${memoryLabel(deps.t, cluster.canonical.memory)} \xB7 ${t("consolidateEntries", { count: String(cluster.size) })}`
+            )
+          ),
+          h2(
+            Button2,
+            {
+              variant: "primary",
+              disabled: consolidateBusy,
+              onClick: () => mergeCluster(cluster)
+            },
+            t("consolidateMerge")
+          )
+        ),
+        cluster.items.filter((item) => item.id !== cluster.canonical.id).map(
+          (item) => h2(
+            "div",
+            { key: item.id, style: { ...styles.note, ...styles.mono, wordBreak: "break-word" } },
+            `${item.id} \xB7 ${memoryLabel(deps.t, item.memory)} \xB7 ${item.count}x \xB7 ${t("consolidateSimilarity")} ${item.similarity.toFixed(2)}`
+          )
+        )
+      )
+    ),
+    conflicts.length > 0 ? h2(
+      "div",
+      { style: { ...styles.banner, marginTop: 8 } },
+      h2("strong", null, t("consolidateConflict")),
+      conflicts.map(
+        (conflict) => h2(
+          "div",
+          { key: `${conflict.a.id}-${conflict.b.id}`, style: { ...styles.note, ...styles.mono } },
+          `${conflict.a.id} \u2194 ${conflict.b.id}: ${conflict.a.action} / ${conflict.b.action}`
+        )
+      )
+    ) : null
+  );
+}
+
+// src/client/panel-ruleset.ts
+function rulesetSection(deps, props) {
+  const { h: h2, t } = deps;
+  const { Button: Button2 } = deps.ui;
+  const { ruleset, rulesetOpen, rulesetBusy, rulesetMessage, rulesetError, narrow, setRuleset, setRulesetOpen, setRulesetBusy, setRulesetMessage, setRulesetError, get, send } = props;
+  async function refreshRuleset() {
+    setRulesetError(void 0);
+    try {
+      setRuleset(await get("/ruleset"));
+    } catch (failure) {
+      setRulesetError(errorMessage(failure));
+    }
+  }
+  async function reAuditRuleset() {
+    setRulesetBusy(true);
+    setRulesetError(void 0);
+    setRulesetMessage(void 0);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6e4);
+    try {
+      const response = await fetch("/api/dsh-ruleset/audit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ window_hours: Number(ruleset?.report?.windowHours ?? 720) || 720 }),
+        signal: controller.signal
+      });
+      const payload = await response.json().catch(() => void 0);
+      if (!response.ok || payload?.ok === false) {
+        throw new Error(payload?.error?.message ?? t("httpError", { status: String(response.status) }));
+      }
+      setRulesetMessage(t("rulesetAudited"));
+      await refreshRuleset();
+    } catch (failure) {
+      setRulesetError(
+        errorName(failure) === "AbortError" ? t("rulesetAuditTimeout") : errorMessage(failure)
+      );
+    } finally {
+      clearTimeout(timer);
+      setRulesetBusy(false);
+    }
+  }
+  async function exportRuleset() {
+    setRulesetBusy(true);
+    setRulesetError(void 0);
+    setRulesetMessage(void 0);
+    try {
+      const result = await send("/ruleset/export", {});
+      setRulesetMessage(result?.instructions ?? t("rulesetExported"));
+      await refreshRuleset();
+    } catch (failure) {
+      setRulesetError(errorMessage(failure));
+    } finally {
+      setRulesetBusy(false);
+    }
+  }
+  if (ruleset === void 0) return null;
+  if (ruleset.enabled === false) return null;
+  const report = ruleset.report;
+  const reportRows = Array.isArray(report?.rows) ? report.rows : [];
+  const reportSummary = report?.summary ?? {};
+  const rulesetStatusLabel = (value) => {
+    const labels = {
+      pass: t("rulesetPass"),
+      violation: t("rulesetViolation"),
+      warn: t("rulesetWarn"),
+      stat: t("rulesetStat"),
+      unknown: t("rulesetUnknown")
+    };
+    return labels[value] ?? value;
+  };
+  const statusColor = (value) => value === "violation" ? "var(--dsw-alias-state-error-primary)" : value === "warn" ? "var(--dsw-alias-state-warning-primary)" : "var(--dsw-alias-label-secondary)";
+  const rowDetail = (row) => row.status === "unknown" && /未声明谓词|semantic 规则/.test(String(row.detail ?? "")) ? t("rulesetNoPredicate") : row.detail || "";
+  return h2(
+    "div",
+    { style: { ...styles.judgeCard, marginBottom: 16 } },
+    h2(
+      "div",
+      { style: { ...styles.head, ...narrow ? { flexDirection: "column", alignItems: "stretch", gap: 8 } : {} } },
+      h2(
+        "div",
+        null,
+        h2("h2", { style: { ...styles.sectionTitle, margin: "0 0 4px" } }, t("rulesetTitle")),
+        h2("p", { style: styles.note }, ruleset.available ? t("rulesetIntro") : t("rulesetMissing"))
+      ),
+      h2(
+        "div",
+        { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+        h2(Button2, { variant: "outline", disabled: rulesetBusy, onClick: reAuditRuleset }, t("rulesetAuditNow")),
+        h2(Button2, { variant: "outline", onClick: refreshRuleset }, t("rulesetRefresh")),
+        h2(Button2, { variant: "outline", disabled: rulesetBusy, onClick: exportRuleset }, t("rulesetExport"))
+      )
+    ),
+    ruleset.available ? h2(
+      "div",
+      { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 } },
+      ...["pass", "violation", "warn", "stat", "unknown"].map(
+        (status) => h2(
+          "span",
+          { key: status, style: { ...styles.pill, color: statusColor(status) } },
+          `${rulesetStatusLabel(status)}: ${Number(reportSummary[status] ?? 0)}`
+        )
+      )
+    ) : null,
+    ruleset.available ? h2(
+      "div",
+      { style: { ...styles.note, marginTop: 6 } },
+      h2(
+        "span",
+        {
+          style: {
+            ...styles.pill,
+            color: ruleset.stale ? "var(--dsw-alias-state-warning-primary)" : "var(--dsw-alias-label-secondary)"
+          }
+        },
+        ruleset.stale ? t("rulesetStale") : t("rulesetFresh")
+      ),
+      ruleset.sidecar ? ` ${t("rulesetSidecar")}` : ""
+    ) : null,
+    report?.at ? h2("div", { style: { ...styles.note, ...styles.mono, marginTop: 6 } }, `${t("rulesetLast")}: ${new Date(report.at).toLocaleString()}`) : null,
+    rulesetError ? h2("div", { style: { ...styles.error, marginTop: 8 } }, rulesetError) : null,
+    rulesetMessage ? h2("div", { style: { ...styles.banner, marginTop: 8 } }, rulesetMessage) : null,
+    reportRows.length > 0 ? h2(
+      Button2,
+      { variant: "outline", size: "sm", onClick: () => setRulesetOpen((value) => !value), style: { marginTop: 8 } },
+      rulesetOpen ? t("rulesetHide") : t("rulesetDetails")
+    ) : null,
+    rulesetOpen && reportRows.length > 0 ? h2(
+      "div",
+      { style: { maxHeight: 360, overflow: "auto", marginTop: 8 } },
+      reportRows.map(
+        (row) => h2(
+          "div",
+          { key: row.id, style: { ...styles.detail, marginBottom: 6 } },
+          h2(
+            "div",
+            { style: { display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" } },
+            h2("strong", { style: { fontWeight: 500 } }, row.title || row.id),
+            h2("span", { style: { ...styles.pill, color: statusColor(row.status) } }, rulesetStatusLabel(row.status))
+          ),
+          h2(
+            "div",
+            { style: { ...styles.note, ...styles.mono, wordBreak: "break-word" } },
+            `${row.id} \xB7 ${Number(row.hits ?? 0)}/${Number(row.base ?? 0)} \xB7 ${rowDetail(row)}`
+          )
+        )
+      )
+    ) : null,
+    ruleset.available && reportRows.length === 0 ? h2("p", { style: styles.note }, t("rulesetNoRules")) : null
+  );
+}
+
 // src/client/panel.ts
 function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2, SearchableMultiSelect: SearchableMultiSelect2 }) {
-  const { Button: Button2, Tooltip: Tooltip2, Switch: Switch2, Input: Input2, SegmentedTabs: SegmentedTabs2, IconSettingsOutlineRegular: IconSettingsOutlineRegular2 } = ui2;
-  const { field, textarea } = createShared(h2);
+  const { Button: Button2, Tooltip: Tooltip2, SegmentedTabs: SegmentedTabs2, IconSettingsOutlineRegular: IconSettingsOutlineRegular2 } = ui2;
   function Panel2({ t, refreshSeconds, openSettings }) {
     const [summary, setSummary] = React2.useState(void 0);
     const [rows, setRows] = React2.useState([]);
@@ -1746,32 +3136,6 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       media.addEventListener?.("change", update);
       return () => media.removeEventListener?.("change", update);
     }, []);
-    function labelOf(prefix, value) {
-      if (value === void 0 || value === null || value === "") return "";
-      const key = `${prefix}.${value}`;
-      const text = t(key);
-      return text === key ? String(value) : text;
-    }
-    const typeLabel = (value) => labelOf("type", value);
-    const statusLabel = (value) => labelOf("status", value);
-    const priorityLabel = (value) => labelOf("priority", value);
-    const memoryLabel = (value) => labelOf("memory", value);
-    const targetLabel = (value) => labelOf("target", value);
-    const verdictLabel = (value) => labelOf("verdict", value);
-    const judgementLabel = (value) => labelOf("judgement", value);
-    function selectField(label, value, options, onChange, extra = {}) {
-      return h2(SearchableSelect2, {
-        label,
-        value,
-        options,
-        onChange,
-        placeholder: t("selectPlaceholder"),
-        searchLabel: t("searchOptions"),
-        emptyMessage: t("noMatches"),
-        clearLabel: t("clearSearch"),
-        ...extra
-      });
-    }
     const load = React2.useCallback(async () => {
       const generation = ++loadGeneration.current;
       loadAbort.current?.abort();
@@ -1782,21 +3146,15 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
         if (tab === "awaiting") {
           const [nextSummary2, entryList, promoList, nextJudge2, nextRuleset2] = await Promise.all([
             fetch(`${BASE}/summary`, base).then((r) => r.json()),
-            fetch(`${BASE}/entries?kind=entry&status=pending&limit=10`, base).then(
-              (r) => r.json()
-            ),
-            fetch(`${BASE}/entries?kind=promotion&limit=100`, base).then(
-              (r) => r.json()
-            ),
+            fetch(`${BASE}/entries?kind=entry&status=pending&limit=10`, base).then((r) => r.json()),
+            fetch(`${BASE}/entries?kind=promotion&limit=100`, base).then((r) => r.json()),
             fetch(`${BASE}/judge`, base).then((r) => r.ok ? r.json() : void 0).catch(() => void 0),
             fetch(`${BASE}/ruleset`, base).then((r) => r.ok ? r.json() : void 0).catch(() => void 0)
           ]);
           if (generation !== loadGeneration.current) return;
           setSummary(nextSummary2);
           setAwaitingEntries(Array.isArray(entryList.entries) ? entryList.entries : []);
-          setAwaitingPromotions(
-            (Array.isArray(promoList.entries) ? promoList.entries : []).filter((row) => ["pending", "proposed"].includes(String(row.state ?? "")))
-          );
+          setAwaitingPromotions((Array.isArray(promoList.entries) ? promoList.entries : []).filter((row) => ["pending", "proposed"].includes(String(row.state ?? ""))));
           setRows([]);
           setRowTotal(0);
           if (nextRuleset2 !== void 0) setRuleset(nextRuleset2);
@@ -1808,11 +3166,7 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
           return;
         }
         const kind = tab === "promotions" ? "promotion" : "entry";
-        const query = new URLSearchParams({
-          kind,
-          limit: String(pageSize),
-          offset: String(offsetFor(page, pageSize))
-        });
+        const query = new URLSearchParams({ kind, limit: String(pageSize), offset: String(offsetFor(page, pageSize)) });
         if (filter.q.length > 0) query.set("q", filter.q);
         if (kind === "entry") {
           if (filter.type.length > 0) query.set("type", filter.type);
@@ -1874,296 +3228,7 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       if (!response.ok) throw new Error(payload.error?.message ?? t("requestFailed"));
       return payload;
     }
-    async function openReview() {
-      setReviewOpen(true);
-      setReviewError(void 0);
-      setReviewMessage(void 0);
-      setReview(void 0);
-      try {
-        const payload = await get("/review");
-        setReview(payload);
-      } catch (failure) {
-        setReviewError(errorMessage(failure));
-      }
-    }
-    async function openConsolidate() {
-      setConsolidateOpen(true);
-      setConsolidateError(void 0);
-      setConsolidateMessage(void 0);
-      setConsolidate(void 0);
-      try {
-        setConsolidate(await get("/consolidate"));
-      } catch (failure) {
-        setConsolidateError(errorMessage(failure));
-      }
-    }
-    async function mergeCluster(cluster) {
-      if (!window.confirm(t("confirmConsolidate"))) return;
-      setConsolidateBusy(true);
-      setConsolidateError(void 0);
-      setConsolidateMessage(void 0);
-      try {
-        const ids = cluster.items.map((item) => item.id).filter((id) => id !== cluster.canonical.id);
-        await send("/consolidate", { canonical: cluster.canonical.id, ids });
-        setConsolidateMessage(t("consolidateDone"));
-        setConsolidate(await get("/consolidate"));
-        await load();
-      } catch (failure) {
-        setConsolidateError(errorMessage(failure));
-      } finally {
-        setConsolidateBusy(false);
-      }
-    }
-    async function refreshRuleset() {
-      setRulesetError(void 0);
-      try {
-        setRuleset(await get("/ruleset"));
-      } catch (failure) {
-        setRulesetError(errorMessage(failure));
-      }
-    }
-    async function reAuditRuleset() {
-      setRulesetBusy(true);
-      setRulesetError(void 0);
-      setRulesetMessage(void 0);
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6e4);
-      try {
-        const response = await fetch("/api/dsh-ruleset/audit", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ window_hours: Number(ruleset?.report?.windowHours ?? 720) || 720 }),
-          signal: controller.signal
-        });
-        const payload = await response.json().catch(() => void 0);
-        if (!response.ok || payload?.ok === false) {
-          throw new Error(payload?.error?.message ?? t("httpError", { status: String(response.status) }));
-        }
-        setRulesetMessage(t("rulesetAudited"));
-        await refreshRuleset();
-      } catch (failure) {
-        setRulesetError(
-          errorName(failure) === "AbortError" ? t("rulesetAuditTimeout") : errorMessage(failure)
-        );
-      } finally {
-        clearTimeout(timer);
-        setRulesetBusy(false);
-      }
-    }
-    async function exportRuleset() {
-      setRulesetBusy(true);
-      setRulesetError(void 0);
-      setRulesetMessage(void 0);
-      try {
-        const result = await send("/ruleset/export", {});
-        setRulesetMessage(result?.instructions ?? t("rulesetExported"));
-        await refreshRuleset();
-      } catch (failure) {
-        setRulesetError(errorMessage(failure));
-      } finally {
-        setRulesetBusy(false);
-      }
-    }
-    async function refreshReview() {
-      const [nextReview, nextSummary] = await Promise.all([
-        get("/review"),
-        get("/summary")
-      ]);
-      setReview(nextReview);
-      setSummary(nextSummary);
-      return nextReview;
-    }
-    async function actOnReview(item, decision, extra = {}) {
-      if (decision === "retire" && !window.confirm(t("reviewConfirmRetire"))) return;
-      setReviewBusy(true);
-      setReviewError(void 0);
-      setReviewMessage(void 0);
-      try {
-        await send("/review", { id: item.id, decision, ...extra });
-        setReviewMessage(`${item.id}: ${decision === "keep" ? t("reviewKept") : decision === "retire" ? t("reviewRetired") : decision === "revise" ? t("reviewRevised") : t("reviewApplied")}`);
-        await refreshReview();
-      } catch (failure) {
-        setReviewError(errorMessage(failure));
-      } finally {
-        setReviewBusy(false);
-      }
-    }
-    async function runAgentReview() {
-      setReviewBusy(true);
-      setReviewError(void 0);
-      setReviewRun(void 0);
-      try {
-        const payload = await send("/review/agent", { mode: reviewMode });
-        setReviewRun(payload);
-        await refreshReview();
-      } catch (failure) {
-        setReviewError(errorMessage(failure));
-      } finally {
-        setReviewBusy(false);
-      }
-    }
-    async function save(id) {
-      try {
-        await send("/entry", { id, ...draft });
-        setSaved(id);
-        setOpen(void 0);
-        setDraft(void 0);
-        await load();
-      } catch (failure) {
-        setError(errorMessage(failure));
-      }
-    }
-    async function remove(id) {
-      try {
-        await send("/entry", { id, op: "delete" });
-        setOpen(void 0);
-        setDraft(void 0);
-        await load();
-      } catch (failure) {
-        setError(errorMessage(failure));
-      }
-    }
-    async function decide(id, decision, verdict) {
-      try {
-        await send("/promotion", { id, decision, verdict });
-        await load();
-      } catch (failure) {
-        setError(errorMessage(failure));
-      }
-    }
-    async function saveJudge() {
-      if (judgeForm === void 0) return;
-      setJudgeSaved(false);
-      try {
-        const payload = await send("/judge", {
-          op: "save",
-          models: judgeForm.models,
-          prompt: judgeForm.prompt,
-          fast: judgeForm.fast,
-          escalation: judgeForm.escalation,
-          privacy: judgeForm.privacy,
-          auto: judgeForm.auto
-        });
-        setJudgeForm(payload.config);
-        setJudgeSaved(true);
-        await load();
-      } catch (failure) {
-        setError(errorMessage(failure));
-      }
-    }
-    async function resetPrompt() {
-      try {
-        const payload = await send("/judge", { op: "reset-prompt" });
-        setJudgeForm(payload.config);
-        setJudgeSaved(true);
-      } catch (failure) {
-        setError(errorMessage(failure));
-      }
-    }
-    async function testFast() {
-      setProbe({ pending: true });
-      try {
-        const payload = await send("/judge", { op: "probe-fast", fast: judgeForm?.fast });
-        setProbe(payload);
-      } catch (failure) {
-        setProbe({ ok: false, problem: errorMessage(failure) });
-      }
-    }
-    async function runJudge(ids) {
-      setJudgeBusy(true);
-      setJudgeResult(void 0);
-      try {
-        const payload = await send("/judge", { op: "run", ids });
-        if (payload.started !== true) {
-          setJudgeResult(payload);
-          await load();
-          return;
-        }
-        setJudgeResult({ ...payload, judging: true });
-        const deadline = Date.now() + 15 * 60 * 1e3;
-        while (Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-          const next = await get("/judge");
-          setJudge(next);
-          if (next.running !== true) {
-            setJudgeResult(next.lastResult ?? { ok: true, judged: [], skipped: [], errors: [] });
-            await load();
-            return;
-          }
-        }
-        setJudgeResult({ ok: false, problem: t("judgeStillRunning") });
-      } catch (failure) {
-        setJudgeResult({ ok: false, problem: errorMessage(failure) });
-        try {
-          await load();
-        } catch {
-        }
-      } finally {
-        setJudgeBusy(false);
-      }
-    }
-    function modelKey(model) {
-      return `${model.provider}/${model.id}`;
-    }
-    function modelsFromKeys(keys) {
-      return keys.map((key) => {
-        const index = key.indexOf("/");
-        return { provider: key.slice(0, index), id: key.slice(index + 1) };
-      });
-    }
-    function setJudgeModels(keys) {
-      setJudgeSaved(false);
-      setJudgeForm((current) => {
-        if (current === void 0) return current;
-        return { ...current, models: modelsFromKeys(keys).slice(0, 3) };
-      });
-    }
-    function toggleDefaultModel(next) {
-      setJudgeSaved(false);
-      setJudgeForm((current) => {
-        if (current === void 0) return current;
-        if (next) return { ...current, models: [] };
-        const first = providerModelOptions[0];
-        return first === void 0 ? current : { ...current, models: modelsFromKeys([first.value]) };
-      });
-    }
-    function patchFast(patch) {
-      setJudgeSaved(false);
-      setJudgeForm((current) => current === void 0 ? current : { ...current, fast: { ...current.fast, ...patch } });
-    }
-    function patchEscalation(patch) {
-      setJudgeSaved(false);
-      setJudgeForm((current) => current === void 0 ? current : { ...current, escalation: { ...current.escalation, ...patch } });
-    }
-    function patchAuto(patch) {
-      setJudgeSaved(false);
-      setJudgeForm((current) => current === void 0 ? current : { ...current, auto: { ...current.auto, ...patch } });
-    }
-    function patchPrivacy(patch) {
-      setJudgeSaved(false);
-      setJudgeForm((current) => current === void 0 ? current : { ...current, privacy: { ...current.privacy, ...patch } });
-    }
-    function openRow(row) {
-      if (open === row.id) {
-        setOpen(void 0);
-        setDraft(void 0);
-        return;
-      }
-      setOpen(row.id);
-      setSaved(void 0);
-      setDraft({
-        status: row.status,
-        priority: row.priority,
-        memory: row.memory ?? "lesson",
-        tags: row.tags,
-        summary: row.summary,
-        details: row.details,
-        action: row.action,
-        resolution: row.resolution,
-        quote: row.quote ?? "",
-        session: row.session ?? ""
-      });
-    }
+    const sharedDeps = { React: React2, h: h2, ui: ui2, t, SearchableSelect: SearchableSelect2, SearchableMultiSelect: SearchableMultiSelect2 };
     const stats = summary?.stats;
     const promotions = tab === "promotions" ? rows : [];
     const entries = tab === "entries" ? rows : [];
@@ -2181,34 +3246,6 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
     React2.useEffect(() => {
       if (tab === "awaiting" && (agentMode || awaitingCount === 0)) setTab("entries");
     }, [tab, agentMode, awaitingCount]);
-    const pendingCount = stats?.byStatus?.pending ?? 0;
-    const judgeModels = (judge?.resolved?.models ?? []).map((model) => `${model.provider}/${model.id}`);
-    const usingDefault = judge?.resolved?.source === "default";
-    const maxBatch = Math.max(1, Number(judge?.limits?.maxEntriesPerRun ?? summary?.config?.judge?.maxEntriesPerRun ?? 5));
-    const batchCount = Math.min(pendingCount, maxBatch);
-    const judgeRunning = judgeBusy || judge?.running === true;
-    const modelCount = Math.max(1, judgeForm?.models?.length ?? 0);
-    const fastEnabled = judgeForm?.fast?.enabled === true;
-    const providerModelOptions = [];
-    for (const provider of judge?.providers ?? []) {
-      for (const model of provider.models ?? []) {
-        providerModelOptions.push({
-          value: `${provider.id}/${model.id}`,
-          label: `${provider.id}/${model.id}${model.name ? ` \u2014 ${model.name}` : ""}`
-        });
-      }
-    }
-    const selectedModelKeys = (judgeForm?.models ?? []).map(modelKey);
-    for (const key of selectedModelKeys) {
-      if (!providerModelOptions.some((option) => option.value === key)) {
-        providerModelOptions.push({ value: key, label: key });
-      }
-    }
-    const modelOptions = providerModelOptions.map((option) => ({
-      ...option,
-      disabled: selectedModelKeys.length >= 3 && !selectedModelKeys.includes(option.value)
-    }));
-    const usingDefaultModel = (judgeForm?.models ?? []).length === 0;
     function updateFilter(patch) {
       setFilter((current) => ({ ...current, ...patch }));
       setPage(1);
@@ -2239,669 +3276,17 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       else if (next === "promotions") applyPromotions();
       else applyAwaiting();
     }
-    function healthMeter() {
-      return h2(
-        "div",
-        { style: styles.meter },
-        h2("div", { style: styles.meterLabel }, t("reviewHealth")),
-        h2(
-          "div",
-          { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 } },
-          ...["helped", "neutral", "hurt"].map((value) => {
-            const active = isVerdictActive(filter, tab, value);
-            return h2(
-              Button2,
-              {
-                key: value,
-                variant: "ghost",
-                "aria-pressed": active,
-                style: {
-                  ...styles.pillButton,
-                  ...active ? styles.meterActive : null
-                },
-                onClick: () => active ? applyPromotions() : applyPromotions({ verdict: value })
-              },
-              `${verdictLabel(value)} ${byVerdict[value] ?? 0}`
-            );
-          })
-        )
-      );
-    }
-    function pagination() {
-      const pages = pageCount(rowTotal, pageSize);
-      return h2(
-        "div",
-        { style: styles.pagination },
-        h2("span", { style: styles.note }, t("pageOf", { page: String(page), pages: String(pages) }), " \xB7 ", t("totalItems", { total: String(rowTotal) })),
-        h2(
-          "div",
-          { style: { display: "flex", alignItems: "flex-end", gap: 8, flexWrap: "wrap" } },
-          h2(Button2, { variant: "outline", disabled: page <= 1, onClick: () => setPage(page - 1) }, t("previous")),
-          selectField(
-            t("perPage"),
-            String(pageSize),
-            [25, 50, 100].map((value) => ({ value: String(value), label: String(value) })),
-            (value) => {
-              setPageSize(Number(value));
-              setPage(1);
-            }
-          ),
-          h2(Button2, { variant: "outline", disabled: page >= pages, onClick: () => setPage(page + 1) }, t("next"))
-        )
-      );
-    }
-    function awaitingView() {
-      if (agentMode || awaitingCount === 0) return h2("p", { style: styles.note }, t("awaitingEmpty"));
-      const compact = (row) => h2(
-        "div",
-        { key: row.id, style: { ...styles.detail, marginBottom: 6 } },
-        h2("div", { style: { fontWeight: 500, wordBreak: "break-word" } }, row.summary || row.pattern || row.id),
-        h2(
-          "div",
-          { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } },
-          `${row.id} \xB7 ${row.area || ""} \xB7 ${statusLabel(row.type === "promotion" ? row.state || "pending" : row.status)}`
-        )
-      );
-      return h2(
-        React2.Fragment,
-        null,
-        h2("h2", { style: styles.sectionTitle }, t("awaitingEntries")),
-        awaitingEntries.length === 0 ? h2("p", { style: styles.note }, t("awaitingEmpty")) : awaitingEntries.map(compact),
-        h2(Button2, { variant: "outline", onClick: () => applyEntries({ status: "pending" }) }, t("viewAll")),
-        h2("h2", { style: styles.sectionTitle }, t("awaitingPromotions")),
-        awaitingPromotions.length === 0 ? h2("p", { style: styles.note }, t("awaitingEmpty")) : awaitingPromotions.map(compact),
-        h2(Button2, { variant: "outline", onClick: () => applyPromotions() }, t("viewAll"))
-      );
-    }
-    function fieldRow(label, control) {
-      return h2(
-        "div",
-        { style: styles.field },
-        label ? h2("span", { style: styles.label }, label) : null,
-        control
-      );
-    }
-    function textInput(value, onChange, placeholder) {
-      return h2(Input2, {
-        value: value ?? "",
-        placeholder: placeholder ?? "",
-        onChange: (event) => onChange(event.target.value)
-      });
-    }
-    function numberInput(value, options) {
-      return h2(Input2, {
-        type: "number",
-        style: styles.numberField,
-        ...options,
-        value: value ?? ""
-      });
-    }
-    function judgeSection() {
-      if (judge === void 0 || judgeForm === void 0) return null;
-      const savedPill = judgeSaved ? h2("span", { style: { ...styles.pill, marginLeft: 8 } }, t("judgeSaved")) : null;
-      const fastConfig = judgeForm.fast ?? {};
-      const escalationConfig = judgeForm.escalation ?? {};
-      const judgeLog = judge?.log ?? [];
-      const status = usingDefault ? `${t("judgeDefaultModel")}: ${judgeModels[0] ?? "\u2014"}` : judgeModels.length > 0 ? judgeModels.join(", ") : t("judgeNoModel");
-      const resultLine = judgeResult === void 0 ? null : judgeResult.judging === true ? t("judgeRunning") : judgeResult.ok === false ? judgeResult.problem : (judgeResult.judged ?? []).map((item) => `${item.id}: ${item.verdict} ${item.applied ? "\u2713" : t("judgeNotApplied")}`).concat((judgeResult.skipped ?? []).map((item) => `${item.id}: ${t("judgeSkipped")}`)).concat((judgeResult.errors ?? []).map((item) => `${item.id}: ${t("judgeError", { problem: String(item.problem ?? "") })}`)).join(" \xB7 ") || "\u2014";
-      return h2(
-        "div",
-        { style: styles.judgeCard },
-        h2(
-          "div",
-          { style: { ...styles.head, ...narrow ? { flexDirection: "column", alignItems: "stretch", gap: 8 } : {} } },
-          h2(
-            "div",
-            null,
-            h2("h2", { style: { ...styles.sectionTitle, margin: "0 0 4px" } }, t("judge")),
-            h2("p", { style: styles.note }, status, savedPill),
-            judgeLog.length > 0 ? h2(
-              "p",
-              { style: styles.note },
-              t("judgeLastRun", {
-                fast: String(judgeLog.filter((line) => line.stage === "fast").length),
-                escalated: String(judgeLog.filter((line) => line.stage === "text").length),
-                errors: String(judgeLog.filter((line) => line.result === "error").length)
-              })
-            ) : h2("p", { style: styles.note }, t("judgeNone"))
-          ),
-          h2(
-            "div",
-            { style: styles.toolbarRow },
-            h2(Button2, { variant: "outline", onClick: () => setJudgeOpen(!judgeOpen) }, judgeOpen ? t("judgeClose") : t("judgeOpen")),
-            h2(
-              Button2,
-              {
-                variant: "primary",
-                disabled: judgeRunning || pendingCount === 0,
-                onClick: () => runJudge()
-              },
-              judgeRunning ? t("judgeRunning") : t("judgePending", { count: String(batchCount) })
-            )
-          )
-        ),
-        h2(
-          "p",
-          { style: styles.note },
-          t("judgeCost", {
-            entries: String(batchCount),
-            fast: fastEnabled ? String(batchCount) : "0",
-            generations: String(batchCount * modelCount)
-          })
-        ),
-        judgeResult === void 0 ? null : h2(
-          "div",
-          { style: judgeResult.ok === false ? styles.error : styles.banner },
-          resultLine
-        ),
-        judgeOpen ? h2(
-          "div",
-          { style: styles.judgeBody },
-          h2("h3", { style: styles.judgeSubtitle }, t("judgeModelList")),
-          h2("p", { style: styles.note }, t("judgeModelHint")),
-          h2(
-            "div",
-            { style: styles.switchRow },
-            h2(
-              "span",
-              null,
-              `${t("judgeDefaultModel")}${judge?.defaultModel ? `: ${judge.defaultModel.provider}/${judge.defaultModel.model}` : ""}`
-            ),
-            h2(Switch2, {
-              checked: usingDefaultModel,
-              onChange: toggleDefaultModel,
-              label: t("judgeUseDefault")
-            })
-          ),
-          h2(
-            "div",
-            { style: { maxWidth: 480, marginBottom: 8 } },
-            h2(SearchableMultiSelect2, {
-              label: t("judgeModelList"),
-              values: selectedModelKeys,
-              options: modelOptions,
-              onChange: setJudgeModels,
-              summary: (selected) => t("judgeModelsSelected", { count: String(selected.length) }),
-              placeholder: t("judgeModelsPlaceholder"),
-              searchLabel: t("judgeSearchModels"),
-              emptyMessage: t("noMatches"),
-              clearLabel: t("clearSelection")
-            })
-          ),
-          (judge?.providers ?? []).filter((provider) => provider.problem !== void 0).map(
-            (provider) => h2("div", { key: `${provider.id}-problem`, style: styles.note }, `${provider.name}: ${provider.problem}`)
-          ),
-          h2("h3", { style: styles.judgeSubtitle }, t("judgeFast")),
-          h2("p", { style: styles.note }, t("judgeFastHint")),
-          h2(
-            "div",
-            { style: styles.switchRow },
-            h2("span", null, t("judgeFast")),
-            h2(Switch2, {
-              checked: fastEnabled,
-              onChange: () => patchFast({ enabled: !fastEnabled }),
-              label: t("judgeFast")
-            })
-          ),
-          fastEnabled ? h2(
-            "div",
-            null,
-            h2(
-              "div",
-              { style: styles.filters },
-              selectField(t("judgeKind"), fastConfig.kind, [
-                { value: "systemone", label: "systemone" },
-                { value: "openai", label: "openai" }
-              ], (value) => patchFast({ kind: value })),
-              fieldRow(t("judgeBaseURL"), textInput(fastConfig.baseURL, (value) => patchFast({ baseURL: value }), t("judgeBaseURLPlaceholder"))),
-              fieldRow(t("judgePath"), textInput(fastConfig.path, (value) => patchFast({ path: value }), t("judgePathPlaceholder"))),
-              fieldRow(t("judgeModel"), textInput(fastConfig.model, (value) => patchFast({ model: value })))
-            ),
-            h2(
-              "div",
-              { style: styles.filters },
-              fieldRow(t("judgeKeyEnv"), textInput(fastConfig.apiKeyEnv, (value) => patchFast({ apiKeyEnv: value }), t("judgeKeyEnvPlaceholder"))),
-              fieldRow(t("judgeCredential"), textInput(fastConfig.credential, (value) => patchFast({ credential: value }))),
-              fieldRow(t("judgeAuthHeader"), textInput(fastConfig.authHeader, (value) => patchFast({ authHeader: value }))),
-              fieldRow(t("judgeAuthScheme"), textInput(fastConfig.authScheme, (value) => patchFast({ authScheme: value })))
-            ),
-            h2(
-              "div",
-              { style: styles.actions },
-              h2(
-                Button2,
-                { variant: "outline", onClick: testFast, disabled: probe?.pending === true },
-                probe?.pending === true ? t("judgeTesting") : t("judgeTest")
-              ),
-              probe === void 0 ? null : h2(
-                "span",
-                { style: styles.note },
-                probe.pending ? "" : probe.ok ? [
-                  t("judgeTestOk", { model: probe.model ?? "?", ms: String(probe.latencyMs ?? 0) }),
-                  probe.auth?.source ? ` \xB7 ${t("judgeAuthFrom", { source: probe.auth.source })}` : ` \xB7 ${t("judgeAuthMissing")}`
-                ].join("") : t("judgeTestFail", { problem: probe.problem ?? probe.status ?? "?" })
-              )
-            )
-          ) : null,
-          h2("h3", { style: styles.judgeSubtitle }, t("escalation")),
-          h2("p", { style: styles.note }, t("escalationHint")),
-          h2(
-            "div",
-            { style: styles.filters },
-            fieldRow(
-              t("escalateBelow"),
-              numberInput(escalationConfig.escalateBelow, {
-                min: 0,
-                max: 1,
-                step: 0.05,
-                onChange: (event) => patchEscalation({ escalateBelow: Number(event.target.value) })
-              })
-            ),
-            fieldRow(
-              t("applyAbove"),
-              numberInput(escalationConfig.applyAbove, {
-                min: 0,
-                max: 1,
-                step: 0.05,
-                onChange: (event) => patchEscalation({ applyAbove: Number(event.target.value) })
-              })
-            )
-          ),
-          h2("h3", { style: styles.judgeSubtitle }, t("judgeAuto")),
-          h2("p", { style: styles.note }, t("judgeAutoHint")),
-          h2(
-            "div",
-            { style: styles.filters },
-            h2(
-              "div",
-              { style: { ...styles.switchRow, margin: 0 } },
-              h2("span", null, t("judgeAuto")),
-              h2(Switch2, {
-                checked: judgeForm.auto?.enabled !== false,
-                onChange: () => patchAuto({ enabled: judgeForm.auto?.enabled === false }),
-                label: t("judgeAuto")
-              })
-            ),
-            fieldRow(
-              t("judgeAutoLimit"),
-              numberInput(judgeForm.auto?.maxPerHour ?? 20, {
-                min: 1,
-                max: 200,
-                step: 1,
-                onChange: (event) => patchAuto({ maxPerHour: Number(event.target.value) })
-              })
-            )
-          ),
-          h2("h3", { style: styles.judgeSubtitle }, t("marks")),
-          h2("p", { style: styles.note }, t("marksHint")),
-          h2(
-            "div",
-            { style: styles.field },
-            h2("textarea", {
-              style: { ...styles.textarea, minHeight: 48 },
-              "aria-label": t("marks"),
-              placeholder: t("marksPlaceholder"),
-              value: (judgeForm.privacy?.markers ?? []).join("\n"),
-              onChange: (event) => patchPrivacy({
-                markers: event.target.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0)
-              })
-            })
-          ),
-          h2(
-            "div",
-            { style: styles.actions },
-            h2(Button2, { variant: "outline", onClick: () => setPromptOpen(!promptOpen) }, t("judgePrompt")),
-            h2("span", { style: styles.pill }, judgeForm.prompt === null ? t("judgePromptDefault") : t("judgePromptCustom")),
-            h2(Button2, { variant: "outline", onClick: resetPrompt }, t("judgeRestore")),
-            h2(Button2, { variant: "primary", onClick: saveJudge }, t("judgeSave"))
-          ),
-          promptOpen ? h2("textarea", {
-            style: { ...styles.textarea, minHeight: 220 },
-            "aria-label": t("judgePrompt"),
-            value: judgeForm.prompt ?? judge?.defaultPrompt ?? "",
-            onChange: (event) => {
-              setJudgeSaved(false);
-              setJudgeForm({ ...judgeForm, prompt: event.target.value });
-            }
-          }) : null
-        ) : null
-      );
-    }
-    function reviewItem(item) {
-      const verdict = reviewVerdicts[item.id] ?? "neutral";
-      const edit = reviewEdits[item.id] ?? item.rule;
-      return h2(
-        "div",
-        { key: item.id, style: { ...styles.detail, marginBottom: 10 } },
-        h2(
-          "div",
-          { style: { display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", ...narrow ? { flexDirection: "column" } : {} } },
-          h2(
-            "div",
-            null,
-            h2(
-              "div",
-              { style: { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" } },
-              h2("span", { style: styles.pill }, statusLabel(item.state || "applied")),
-              h2("span", { style: styles.mono }, item.id),
-              h2("span", { style: styles.mono }, item.pattern || ""),
-              item.due ? h2("span", { style: styles.pill }, t("reviewDue")) : null,
-              item.private ? h2("span", { style: styles.pill }, t("reviewPrivate")) : null
-            ),
-            h2("div", { style: { marginTop: 4, wordBreak: "break-word" } }, item.rule || "\u2014"),
-            h2(
-              "div",
-              { style: { ...styles.note, ...styles.mono, wordBreak: "break-word" } },
-              `${item.target ? targetLabel(item.target) : "\u2014"} ${item.path || "\u2014"}${item.pathInferred ? ` (${t("reviewInferred")})` : ""}`
-            ),
-            item.check ? h2("div", { style: { ...styles.note, ...styles.mono } }, t("reviewCheck", { check: String(item.check) })) : null
-          )
-        ),
-        h2(
-          "div",
-          { style: { ...styles.note, marginTop: 6 } },
-          h2("strong", null, `${t("reviewChecks")}: `),
-          item.checks?.length ? item.checks.join(" \xB7 ") : t("reviewNoIssues")
-        ),
-        item.entry ? h2(
-          "div",
-          { style: { ...styles.note, ...styles.mono } },
-          `${t("reviewEvidence")}: ${item.entry.id} ${item.entry.status} ${item.entry.count}x ${item.entry.last}`
-        ) : null,
-        h2(
-          "div",
-          { style: { ...styles.filters, marginTop: 8, alignItems: "flex-end" } },
-          selectField(t("verdict"), verdict, [
-            { value: "helped", label: t("reviewHelped") },
-            { value: "neutral", label: t("reviewNeutral") },
-            { value: "hurt", label: t("reviewHurt") }
-          ], (value) => setReviewVerdicts({ ...reviewVerdicts, [item.id]: value })),
-          h2(
-            Button2,
-            { variant: "outline", disabled: reviewBusy, onClick: () => actOnReview(item, "keep", { verdict }) },
-            t("reviewKeep")
-          ),
-          item.state === "approved" ? h2(
-            Button2,
-            { variant: "primary", disabled: reviewBusy, onClick: () => actOnReview(item, "apply") },
-            t("reviewApply")
-          ) : null,
-          h2(
-            Button2,
-            { variant: "outline", style: styles.dangerText, disabled: reviewBusy, onClick: () => actOnReview(item, "retire") },
-            t("reviewRetire")
-          )
-        ),
-        h2(
-          "div",
-          { style: { marginTop: 6 } },
-          h2("textarea", {
-            style: { ...styles.textarea, minHeight: 54 },
-            "aria-label": t("reviewRule"),
-            value: edit,
-            onChange: (event) => setReviewEdits({ ...reviewEdits, [item.id]: event.target.value })
-          }),
-          h2(
-            Button2,
-            { variant: "outline", disabled: reviewBusy, onClick: () => actOnReview(item, "revise", { rule: edit }), style: { marginTop: 4 } },
-            t("reviewRevise")
-          )
-        )
-      );
-    }
-    function reviewSection() {
-      if (!reviewOpen) return null;
-      const items = Array.isArray(review?.items) ? review.items : [];
-      const counts = review?.summary ?? {};
-      const maxPerRun = summary?.config?.review?.maxPerRun ?? 5;
-      return h2(
-        "div",
-        { style: { ...styles.detail, marginBottom: 16 } },
-        h2(
-          "div",
-          { style: { ...styles.head, marginBottom: 8, ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
-          h2(
-            "div",
-            null,
-            h2("h2", { style: { ...styles.sectionTitle, margin: 0 } }, t("reviewTitle")),
-            h2(
-              "p",
-              { style: styles.note },
-              t("reviewSummary", {
-                total: String(counts.total ?? 0),
-                due: String(counts.due ?? 0),
-                duplicate: String(counts.duplicate ?? 0),
-                missing: String(counts.missing ?? 0)
-              })
-            )
-          ),
-          h2(
-            "div",
-            { style: { ...styles.toolbarRow, alignItems: "flex-end" } },
-            selectField(t("reviewMode"), reviewMode, [
-              { value: "manual", label: t("reviewManual") },
-              { value: "agent", label: t("reviewAgent") }
-            ], setReviewMode),
-            reviewMode === "agent" ? h2(
-              Button2,
-              { variant: "primary", disabled: reviewBusy, onClick: runAgentReview },
-              reviewBusy ? t("reviewRunning") : t("reviewRun")
-            ) : null,
-            h2(Button2, { variant: "outline", onClick: () => setReviewOpen(false) }, t("reviewClose"))
-          )
-        ),
-        h2("p", { style: styles.note }, t(reviewMode === "agent" ? "reviewAgentHint" : "reviewManualHint")),
-        reviewMode === "agent" ? h2("p", { style: styles.note }, t("reviewCost", { count: String(maxPerRun) })) : null,
-        reviewError ? h2("div", { style: { ...styles.error, marginBottom: 8 } }, reviewError) : null,
-        reviewMessage ? h2("div", { style: { ...styles.banner, marginBottom: 8 } }, reviewMessage) : null,
-        reviewRun ? h2(
-          "div",
-          { style: { ...styles.detail, marginBottom: 10 } },
-          h2("strong", null, t("reviewAgentResult")),
-          reviewRun.note ? h2("div", { style: styles.note }, reviewRun.note) : null,
-          (reviewRun.results ?? []).map(
-            (result) => h2(
-              "div",
-              { key: result.id, style: { ...styles.note, ...styles.mono } },
-              `${result.id}: ${result.decision ?? t("reviewDecisionError")} ${result.confidence !== void 0 ? result.confidence.toFixed(2) : ""} ${result.applied ? "\u2713" : t("reviewStaged")} ${result.reason ?? result.problem ?? ""}`
-            )
-          )
-        ) : null,
-        items.length === 0 ? h2("p", { style: styles.note }, t("reviewEmpty")) : items.map((item) => reviewItem(item))
-      );
-    }
-    function rulesetSection() {
-      if (ruleset === void 0) return null;
-      if (ruleset.enabled === false) return null;
-      const report = ruleset.report;
-      const reportRows = Array.isArray(report?.rows) ? report.rows : [];
-      const reportSummary = report?.summary ?? {};
-      const rulesetStatusLabel = (value) => {
-        const labels = {
-          pass: t("rulesetPass"),
-          violation: t("rulesetViolation"),
-          warn: t("rulesetWarn"),
-          stat: t("rulesetStat"),
-          unknown: t("rulesetUnknown")
-        };
-        return labels[value] ?? value;
-      };
-      const statusColor = (value) => value === "violation" ? "var(--dsw-alias-state-error-primary)" : value === "warn" ? "var(--dsw-alias-state-warning-primary)" : "var(--dsw-alias-label-secondary)";
-      const rowDetail = (row) => row.status === "unknown" && /未声明谓词|semantic 规则/.test(String(row.detail ?? "")) ? t("rulesetNoPredicate") : row.detail || "";
-      return h2(
-        "div",
-        { style: { ...styles.judgeCard, marginBottom: 16 } },
-        h2(
-          "div",
-          { style: { ...styles.head, ...narrow ? { flexDirection: "column", alignItems: "stretch", gap: 8 } : {} } },
-          h2(
-            "div",
-            null,
-            h2("h2", { style: { ...styles.sectionTitle, margin: "0 0 4px" } }, t("rulesetTitle")),
-            h2("p", { style: styles.note }, ruleset.available ? t("rulesetIntro") : t("rulesetMissing"))
-          ),
-          h2(
-            "div",
-            { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-            h2(Button2, { variant: "outline", disabled: rulesetBusy, onClick: reAuditRuleset }, t("rulesetAuditNow")),
-            h2(Button2, { variant: "outline", onClick: refreshRuleset }, t("rulesetRefresh")),
-            h2(Button2, { variant: "outline", disabled: rulesetBusy, onClick: exportRuleset }, t("rulesetExport"))
-          )
-        ),
-        ruleset.available ? h2(
-          "div",
-          { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 } },
-          ...["pass", "violation", "warn", "stat", "unknown"].map(
-            (status) => h2(
-              "span",
-              { key: status, style: { ...styles.pill, color: statusColor(status) } },
-              `${rulesetStatusLabel(status)}: ${Number(reportSummary[status] ?? 0)}`
-            )
-          )
-        ) : null,
-        ruleset.available ? h2(
-          "div",
-          { style: { ...styles.note, marginTop: 6 } },
-          h2(
-            "span",
-            {
-              style: {
-                ...styles.pill,
-                color: ruleset.stale ? "var(--dsw-alias-state-warning-primary)" : "var(--dsw-alias-label-secondary)"
-              }
-            },
-            ruleset.stale ? t("rulesetStale") : t("rulesetFresh")
-          ),
-          ruleset.sidecar ? ` ${t("rulesetSidecar")}` : ""
-        ) : null,
-        report?.at ? h2("div", { style: { ...styles.note, ...styles.mono, marginTop: 6 } }, `${t("rulesetLast")}: ${new Date(report.at).toLocaleString()}`) : null,
-        rulesetError ? h2("div", { style: { ...styles.error, marginTop: 8 } }, rulesetError) : null,
-        rulesetMessage ? h2("div", { style: { ...styles.banner, marginTop: 8 } }, rulesetMessage) : null,
-        reportRows.length > 0 ? h2(
-          Button2,
-          { variant: "outline", size: "sm", onClick: () => setRulesetOpen((value) => !value), style: { marginTop: 8 } },
-          rulesetOpen ? t("rulesetHide") : t("rulesetDetails")
-        ) : null,
-        rulesetOpen && reportRows.length > 0 ? h2(
-          "div",
-          { style: { maxHeight: 360, overflow: "auto", marginTop: 8 } },
-          reportRows.map(
-            (row) => h2(
-              "div",
-              { key: row.id, style: { ...styles.detail, marginBottom: 6 } },
-              h2(
-                "div",
-                { style: { display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" } },
-                h2("strong", { style: { fontWeight: 500 } }, row.title || row.id),
-                h2("span", { style: { ...styles.pill, color: statusColor(row.status) } }, rulesetStatusLabel(row.status))
-              ),
-              h2(
-                "div",
-                { style: { ...styles.note, ...styles.mono, wordBreak: "break-word" } },
-                `${row.id} \xB7 ${Number(row.hits ?? 0)}/${Number(row.base ?? 0)} \xB7 ${rowDetail(row)}`
-              )
-            )
-          )
-        ) : null,
-        ruleset.available && reportRows.length === 0 ? h2("p", { style: styles.note }, t("rulesetNoRules")) : null
-      );
-    }
-    function consolidateSection() {
-      if (!consolidateOpen) return null;
-      const clusters = Array.isArray(consolidate?.clusters) ? consolidate.clusters : [];
-      const conflicts = Array.isArray(consolidate?.conflicts) ? consolidate.conflicts : [];
-      return h2(
-        "div",
-        { style: { ...styles.detail, marginBottom: 16 } },
-        h2(
-          "div",
-          { style: { ...styles.head, marginBottom: 8, ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
-          h2(
-            "div",
-            null,
-            h2("h2", { style: { ...styles.sectionTitle, margin: 0 } }, t("consolidateTitle")),
-            h2("p", { style: styles.note }, t("consolidateIntro"))
-          ),
-          h2(Button2, { variant: "outline", onClick: () => setConsolidateOpen(false) }, t("consolidateClose"))
-        ),
-        consolidateError ? h2("div", { style: { ...styles.error, marginBottom: 8 } }, consolidateError) : null,
-        consolidateMessage ? h2("div", { style: { ...styles.banner, marginBottom: 8 } }, consolidateMessage) : null,
-        consolidate === void 0 ? h2("p", { style: styles.note }, t("settingsLoading")) : null,
-        consolidate !== void 0 && clusters.length === 0 ? h2("p", { style: styles.note }, t("consolidateEmpty")) : clusters.map(
-          (cluster) => h2(
-            "div",
-            { key: cluster.id, style: { ...styles.detail, marginBottom: 10 } },
-            h2(
-              "div",
-              { style: { display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "flex-start" } },
-              h2(
-                "div",
-                null,
-                h2("div", { style: { fontWeight: 500, wordBreak: "break-word" } }, cluster.canonical.summary || cluster.canonical.id),
-                h2(
-                  "div",
-                  { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } },
-                  `${cluster.canonical.id} \xB7 ${memoryLabel(cluster.canonical.memory)} \xB7 ${t("consolidateEntries", { count: String(cluster.size) })}`
-                )
-              ),
-              h2(
-                Button2,
-                {
-                  variant: "primary",
-                  disabled: consolidateBusy,
-                  onClick: () => mergeCluster(cluster)
-                },
-                t("consolidateMerge")
-              )
-            ),
-            cluster.items.filter((item) => item.id !== cluster.canonical.id).map(
-              (item) => h2(
-                "div",
-                { key: item.id, style: { ...styles.note, ...styles.mono, wordBreak: "break-word" } },
-                `${item.id} \xB7 ${memoryLabel(item.memory)} \xB7 ${item.count}x \xB7 ${t("consolidateSimilarity")} ${item.similarity.toFixed(2)}`
-              )
-            )
-          )
-        ),
-        conflicts.length > 0 ? h2(
-          "div",
-          { style: { ...styles.banner, marginTop: 8 } },
-          h2("strong", null, t("consolidateConflict")),
-          conflicts.map(
-            (conflict) => h2(
-              "div",
-              { key: `${conflict.a.id}-${conflict.b.id}`, style: { ...styles.note, ...styles.mono } },
-              `${conflict.a.id} \u2194 ${conflict.b.id}: ${conflict.a.action} / ${conflict.b.action}`
-            )
-          )
-        ) : null
-      );
-    }
     const meterCards = [
-      ...agentMode ? [] : [meter(t("awaiting"), awaitingCount, { active: awaitingActive, onClick: applyAwaiting })],
-      meter(t("entries"), stats?.entriesTotal ?? stats?.total, { active: entriesClean, onClick: () => applyEntries() }),
-      meter(t(agentMode ? "acceptedStatus" : "approvedStatus"), stats?.byStatus?.approved ?? 0, {
-        active: acceptedActive,
-        onClick: () => acceptedActive ? applyEntries() : applyEntries({ status: "approved" })
-      }),
-      meter(t("pending"), stats?.byStatus?.pending ?? 0, {
-        active: pendingActive,
-        onClick: () => pendingActive ? applyEntries() : applyEntries({ status: "pending" })
-      }),
-      meter(t("promotions"), stats?.promotions?.total ?? 0, { active: promotionsClean, onClick: () => applyPromotions() }),
-      meter(t("dueReview"), stats?.promotions?.due ?? 0, {
-        active: dueActive,
-        onClick: () => dueActive ? applyPromotions() : applyPromotions({ due: true })
-      }),
-      healthMeter()
+      ...agentMode ? [] : [meter(sharedDeps, t("awaiting"), awaitingCount, { active: awaitingActive, onClick: applyAwaiting })],
+      meter(sharedDeps, t("entries"), stats?.entriesTotal ?? stats?.total, { active: entriesClean, onClick: () => applyEntries() }),
+      meter(sharedDeps, t(agentMode ? "acceptedStatus" : "approvedStatus"), stats?.byStatus?.approved ?? 0, { active: acceptedActive, onClick: () => acceptedActive ? applyEntries() : applyEntries({ status: "approved" }) }),
+      meter(sharedDeps, t("pending"), stats?.byStatus?.pending ?? 0, { active: pendingActive, onClick: () => pendingActive ? applyEntries() : applyEntries({ status: "pending" }) }),
+      meter(sharedDeps, t("promotions"), stats?.promotions?.total ?? 0, { active: promotionsClean, onClick: () => applyPromotions() }),
+      meter(sharedDeps, t("dueReview"), stats?.promotions?.due ?? 0, { active: dueActive, onClick: () => dueActive ? applyPromotions() : applyPromotions({ due: true }) }),
+      healthMeter(sharedDeps, { filter, tab, byVerdict, applyPromotions })
     ];
     function tabLabel(label, count, active) {
-      return h2(
-        "span",
-        { style: { display: "inline-flex", alignItems: "center", gap: 6 } },
-        h2("span", null, label),
-        h2("span", { style: { ...styles.pill, ...active ? styles.meterActive : null } }, String(count))
-      );
+      return h2("span", { style: { display: "inline-flex", alignItems: "center", gap: 6 } }, h2("span", null, label), h2("span", { style: { ...styles.pill, ...active ? styles.meterActive : null } }, String(count)));
     }
     const panelTabs = [
       {
@@ -2926,362 +3311,124 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       ] : []
     ];
     const activeTab = panelTabs.find((item) => item.value === tab) ?? panelTabs[0];
-    function searchBox() {
-      return h2(
-        "div",
-        { style: narrow ? { width: "100%" } : styles.searchField },
-        h2(Input2, {
-          type: "search",
-          style: { width: narrow ? 220 : 300 },
-          placeholder: t("searchPlaceholder"),
-          value: filter.q,
-          onChange: (event) => updateFilter({ q: event.target.value }),
-          "aria-label": t("search")
-        })
-      );
-    }
-    function entriesFilters() {
-      return h2(
-        "div",
-        { style: styles.filters },
-        searchBox(),
-        selectField(t("type"), filter.type, [
-          { value: "", label: t("allTypes") },
-          ...["correction", "knowledge-gap", "best-practice", "capability-gap", "environment", "tool-error"].map((value) => ({
-            value,
-            label: typeLabel(value)
-          }))
-        ], (value) => updateFilter({ type: value })),
-        selectField(t("memory"), filter.memory, [
-          { value: "", label: t("allMemories") },
-          ...["lesson", "directive", "failure", "profile"].map((value) => ({
-            value,
-            label: memoryLabel(value)
-          }))
-        ], (value) => updateFilter({ memory: value })),
-        selectField(t("status"), filter.status, [
-          { value: "", label: t("allStatuses") },
-          ...["pending", "approved", "resolved", "promoted", "wont-fix"].map((value) => ({
-            value,
-            label: statusLabel(value)
-          }))
-        ], (value) => updateFilter({ status: value })),
-        selectField(t("judgeVerdict"), filter.judgement, [
-          { value: "", label: t("judgeAllVerdicts") },
-          ...["promote", "keep", "deny", "needs-evidence"].map((value) => ({
-            value,
-            label: judgementLabel(value)
-          }))
-        ], (value) => updateFilter({ judgement: value }))
-      );
-    }
-    function promotionsFilters() {
-      return h2(
-        "div",
-        { style: styles.filters },
-        searchBox(),
-        selectField(t("status"), filter.state, [
-          { value: "", label: t("allStates") },
-          ...["pending", "proposed", "approved", "applied", "rejected", "verified"].map((value) => ({
-            value,
-            label: statusLabel(value)
-          }))
-        ], (value) => updateFilter({ state: value })),
-        selectField(t("verdict"), filter.verdict, [
-          { value: "", label: t("allPromotionVerdicts") },
-          ...["helped", "neutral", "hurt"].map((value) => ({
-            value,
-            label: verdictLabel(value)
-          }))
-        ], (value) => updateFilter({ verdict: value })),
-        h2(
-          "div",
-          { style: { ...styles.switchRow, margin: 0 } },
-          h2("span", null, t("dueOnly")),
-          h2(Switch2, {
-            checked: filter.due === true,
-            onChange: (next) => updateFilter({ due: next }),
-            label: t("dueOnly")
-          })
-        )
-      );
-    }
-    function entriesPane() {
-      const filtered = filter.q.length > 0 || filter.type.length > 0 || filter.memory.length > 0 || filter.status.length > 0 || filter.judgement.length > 0;
-      return h2(
-        React2.Fragment,
-        null,
-        entriesFilters(),
-        h2(
-          "div",
-          { style: { display: "flex", justifyContent: "flex-end", marginBottom: 8 } },
-          h2(
-            Button2,
-            { variant: "outline", onClick: openConsolidate, style: narrow ? { width: "100%" } : void 0 },
-            t("consolidateButton")
-          )
-        ),
-        consolidateOpen ? consolidateSection() : null,
-        entries.length === 0 ? h2("p", { style: styles.note }, filtered ? t("emptyFiltered") : t("empty")) : h2(
-          "table",
-          { style: { ...styles.table, ...narrow ? { tableLayout: "fixed" } : {} } },
-          h2(
-            "thead",
-            null,
-            h2(
-              "tr",
-              null,
-              h2("th", { style: { ...styles.th, ...narrow ? { width: 78 } : {} } }, t("type")),
-              h2("th", { style: styles.th }, t("summary")),
-              h2("th", { style: { ...styles.th, ...narrow ? { width: 104 } : {} } }, t("pattern")),
-              narrow ? null : h2("th", { style: styles.th }, t("seen")),
-              narrow ? null : h2("th", { style: styles.th }, t("last")),
-              narrow ? null : h2("th", { style: styles.th }, t("judgeVerdict")),
-              narrow ? null : h2("th", { style: styles.th }, t("status"))
-            )
-          ),
-          h2(
-            "tbody",
-            null,
-            entries.map(
-              (row) => h2(
-                React2.Fragment,
-                { key: row.id },
-                h2(
-                  "tr",
-                  {
-                    style: styles.row,
-                    tabIndex: 0,
-                    role: "button",
-                    onClick: () => openRow(row),
-                    onKeyDown: (event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        openRow(row);
-                      }
-                    }
-                  },
-                  h2(
-                    "td",
-                    { style: { ...styles.td, ...narrow ? { width: 78 } : {} } },
-                    h2("span", { style: styles.pill }, typeLabel(row.type))
-                  ),
-                  h2(
-                    "td",
-                    { style: styles.td },
-                    h2("div", null, row.summary),
-                    h2("div", { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)", wordBreak: "break-word" } }, `${row.id} \xB7 ${row.area}${row.memory && row.memory !== "lesson" ? ` \xB7 ${memoryLabel(row.memory)}` : ""}`),
-                    narrow ? h2(
-                      "div",
-                      { style: { ...styles.note, margin: "4px 0 0" } },
-                      `${row.count}x \xB7 ${row.last}${row.memory && row.memory !== "lesson" ? ` \xB7 ${memoryLabel(row.memory)}` : ""}`,
-                      row.judgement ? ` \xB7 ${judgementLabel(row.judgement)}` : "",
-                      " ",
-                      h2("span", { style: styles.pill }, statusLabel(row.status))
-                    ) : null
-                  ),
-                  h2(
-                    "td",
-                    { style: { ...styles.td, ...styles.mono, ...narrow ? { width: 104, wordBreak: "break-word" } : {} } },
-                    row.pattern || "\u2014"
-                  ),
-                  narrow ? null : h2("td", { style: styles.td }, String(row.count)),
-                  narrow ? null : h2("td", { style: { ...styles.td, ...styles.mono } }, row.last),
-                  narrow ? null : h2(
-                    "td",
-                    { style: styles.td },
-                    row.judgement ? h2("span", { style: styles.pill }, `${judgementLabel(row.judgement)} ${row.confidence ?? ""}`.trim()) : h2("span", { style: { ...styles.note } }, "\u2014"),
-                    row.decidedBy ? h2("div", { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } }, row.decidedBy) : null
-                  ),
-                  narrow ? null : h2(
-                    "td",
-                    { style: styles.td },
-                    h2("span", { style: styles.pill }, statusLabel(row.status)),
-                    saved === row.id ? h2("span", { style: { ...styles.pill, marginLeft: 6 } }, t("saved")) : null
-                  )
-                ),
-                open === row.id && draft !== void 0 ? h2(
-                  "tr",
-                  { key: `${row.id}-detail` },
-                  h2(
-                    "td",
-                    { colSpan: narrow ? 3 : 7, style: styles.td },
-                    h2(
-                      "div",
-                      { style: styles.detail },
-                      h2("div", { style: { ...styles.mono, marginBottom: 8 } }, `${row.file} \xB7 ${row.scope} \xB7 ${row.source}`),
-                      field(t, "summary", textarea(draft.summary, (value) => setDraft({ ...draft, summary: value }))),
-                      field(t, "details", textarea(draft.details, (value) => setDraft({ ...draft, details: value }))),
-                      field(t, "action", textarea(draft.action, (value) => setDraft({ ...draft, action: value }))),
-                      field(
-                        t,
-                        "resolution",
-                        textarea(draft.resolution, (value) => setDraft({ ...draft, resolution: value }), 40)
-                      ),
-                      row.judged ? h2(
-                        "div",
-                        { style: { ...styles.banner, marginBottom: 10 } },
-                        h2(
-                          "div",
-                          { style: styles.mono },
-                          `${row.judgement} \xB7 ${row.confidence} \xB7 ${t("judgeDecidedBy")} ${row.decidedBy || row.judge || "\u2014"} \xB7 ${row.judged}`
-                        ),
-                        row.judgeReason ? h2("p", { style: { margin: "4px 0 0" } }, row.judgeReason) : null
-                      ) : null,
-                      h2(
-                        "div",
-                        { style: styles.filters },
-                        selectField(
-                          t("status"),
-                          draft.status,
-                          ["pending", "approved", "resolved", "promoted", "wont-fix"].map((value) => ({ value, label: statusLabel(value) })),
-                          (value) => setDraft({ ...draft, status: value })
-                        ),
-                        selectField(
-                          t("priority"),
-                          draft.priority,
-                          ["low", "medium", "high", "critical"].map((value) => ({ value, label: priorityLabel(value) })),
-                          (value) => setDraft({ ...draft, priority: value })
-                        ),
-                        selectField(
-                          t("memory"),
-                          draft.memory,
-                          ["lesson", "directive", "failure", "profile"].map((value) => ({ value, label: memoryLabel(value) })),
-                          (value) => setDraft({ ...draft, memory: value })
-                        )
-                      ),
-                      field(t, "quote", textarea(draft.quote ?? "", (value) => setDraft({ ...draft, quote: value }))),
-                      h2(
-                        "div",
-                        { style: { ...styles.note, ...styles.mono, margin: "0 0 8px" } },
-                        `${t("session")}: ${draft.session || "\u2014"}`
-                      ),
-                      h2(
-                        "div",
-                        { style: styles.actions },
-                        h2(Button2, { variant: "primary", onClick: () => save(row.id) }, t("save")),
-                        h2(
-                          Button2,
-                          {
-                            variant: "outline",
-                            disabled: judgeBusy,
-                            onClick: () => runJudge([row.id])
-                          },
-                          t("judgeThis")
-                        ),
-                        h2(
-                          Button2,
-                          {
-                            variant: "outline",
-                            style: styles.dangerText,
-                            onClick: () => {
-                              if (window.confirm(t("confirmRemove"))) remove(row.id);
-                            }
-                          },
-                          t("remove")
-                        ),
-                        h2(
-                          Button2,
-                          { variant: "outline", onClick: () => openRow(row) },
-                          t("close")
-                        )
-                      )
-                    )
-                  )
-                ) : null
-              )
-            )
-          )
-        ),
-        pagination()
-      );
-    }
-    function promotionsPane() {
-      const filtered = filter.q || filter.state || filter.verdict || filter.due;
-      return h2(
-        React2.Fragment,
-        null,
-        promotionsFilters(),
-        h2(
-          "div",
-          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", ...narrow ? { flexDirection: "column", alignItems: "stretch" } : {} } },
-          h2("h2", { style: styles.sectionTitle }, t("promotions")),
-          (stats?.promotions?.total ?? 0) > 0 ? h2(Button2, { variant: "outline", onClick: openReview, style: narrow ? { width: "100%" } : void 0 }, t("reviewAccepted")) : null
-        ),
-        reviewOpen ? reviewSection() : null,
-        agentMode ? h2("p", { style: styles.note }, t("promotionsHint")) : null,
-        promotions.length === 0 ? h2("p", { style: styles.note }, t(filtered ? "promotionsEmpty" : agentMode ? "noPromotionsAgent" : "noPromotions")) : h2(
-          "table",
-          { style: { ...styles.table, ...narrow ? { tableLayout: "fixed" } : {} } },
-          h2(
-            "thead",
-            null,
-            h2(
-              "tr",
-              null,
-              h2("th", { style: styles.th }, t("state")),
-              narrow ? null : h2("th", { style: styles.th }, t("pattern")),
-              narrow ? null : h2("th", { style: styles.th }, t("target")),
-              h2("th", { style: styles.th }, t("action")),
-              narrow ? null : h2("th", { style: styles.th }, t("verdict"))
-            )
-          ),
-          h2(
-            "tbody",
-            null,
-            promotions.map(
-              (row) => h2(
-                "tr",
-                { key: row.id },
-                h2(
-                  "td",
-                  { style: { ...styles.td, ...narrow ? { width: 82 } : {} } },
-                  h2("span", { style: styles.pill }, statusLabel(row.state || "pending"))
-                ),
-                narrow ? null : h2(
-                  "td",
-                  { style: styles.td },
-                  h2("div", { style: styles.mono }, row.pattern || "\u2014"),
-                  h2("div", { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)" } }, row.id)
-                ),
-                narrow ? null : h2("td", { style: { ...styles.td, ...styles.mono } }, row.target ? targetLabel(row.target) : "\u2014"),
-                h2(
-                  "td",
-                  { style: { ...styles.td, ...narrow ? { wordBreak: "break-word" } : {} } },
-                  row.summary || row.action || "\u2014",
-                  narrow ? h2(
-                    "div",
-                    { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)", marginTop: 4, wordBreak: "break-word" } },
-                    `${row.pattern || "\u2014"} \xB7 ${row.target || "\u2014"} \xB7 ${row.id}`
-                  ) : null,
-                  narrow && row.verdict ? h2("div", { style: { marginTop: 4 } }, h2("span", { style: styles.pill }, verdictLabel(row.verdict))) : null,
-                  narrow && !agentMode ? h2(
-                    "div",
-                    { style: { ...styles.actions, marginTop: 6 } },
-                    row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "approve") }, t("approve")) : null,
-                    row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "reject") }, t("reject")) : null,
-                    row.state === "applied" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "verify", "helped") }, t("verify")) : null
-                  ) : null
-                ),
-                narrow ? null : h2(
-                  "td",
-                  { style: styles.td },
-                  row.verdict ? h2("span", { style: styles.pill }, verdictLabel(row.verdict)) : null,
-                  agentMode ? null : h2(
-                    "div",
-                    { style: styles.actions },
-                    row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "approve") }, t("approve")) : null,
-                    row.state === "pending" || row.state === "proposed" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "reject") }, t("reject")) : null,
-                    row.state === "applied" ? h2(Button2, { variant: "outline", size: "sm", onClick: () => decide(row.id, "verify", "helped") }, t("verify")) : null
-                  )
-                )
-              )
-            )
-          )
-        ),
-        pagination()
-      );
-    }
+    const judgeProps = {
+      judge,
+      judgeForm,
+      judgeOpen,
+      promptOpen,
+      judgeSaved,
+      judgeBusy,
+      probe,
+      judgeResult,
+      summary,
+      narrow,
+      setJudgeOpen,
+      setPromptOpen,
+      setJudgeSaved,
+      setJudgeForm,
+      setProbe,
+      send,
+      get,
+      load,
+      setJudge,
+      setJudgeResult,
+      setJudgeBusy,
+      setError
+    };
+    const reviewProps = {
+      reviewOpen,
+      review,
+      reviewMode,
+      reviewBusy,
+      reviewRun,
+      reviewMessage,
+      reviewError,
+      reviewEdits,
+      reviewVerdicts,
+      consolidateOpen,
+      consolidate,
+      consolidateBusy,
+      consolidateError,
+      consolidateMessage,
+      narrow,
+      summary,
+      setReviewOpen,
+      setReview,
+      setReviewMode,
+      setReviewError,
+      setReviewMessage,
+      setReviewRun,
+      setReviewBusy,
+      setReviewEdits,
+      setReviewVerdicts,
+      setConsolidateOpen,
+      setConsolidate,
+      setConsolidateBusy,
+      setConsolidateError,
+      setConsolidateMessage,
+      send,
+      get,
+      load,
+      setSummary
+    };
+    const entriesProps = {
+      entries,
+      filter,
+      narrow,
+      page,
+      pageSize,
+      rowTotal,
+      open,
+      draft,
+      saved,
+      judgeBusy,
+      setPage,
+      setPageSize,
+      setOpen,
+      setDraft,
+      setSaved,
+      send,
+      load,
+      setError,
+      updateFilter,
+      openConsolidate: () => openConsolidate(sharedDeps, reviewProps),
+      runJudge: (ids) => runJudge(sharedDeps, judgeProps, ids),
+      consolidateSection: () => consolidateSection(sharedDeps, reviewProps)
+    };
+    const promotionsProps = {
+      promotions,
+      filter,
+      narrow,
+      page,
+      pageSize,
+      rowTotal,
+      agentMode,
+      promotionsTotal: stats?.promotions?.total ?? 0,
+      setPage,
+      setPageSize,
+      updateFilter,
+      send,
+      load,
+      setError,
+      openReview: () => openReview(sharedDeps, reviewProps),
+      reviewSection: () => reviewSection(sharedDeps, reviewProps)
+    };
+    const awaitingProps = { agentMode, awaitingCount, awaitingEntries, awaitingPromotions, applyEntries, applyPromotions };
+    const rulesetProps = {
+      ruleset,
+      rulesetOpen,
+      rulesetBusy,
+      rulesetMessage,
+      rulesetError,
+      narrow,
+      setRuleset,
+      setRulesetOpen,
+      setRulesetBusy,
+      setRulesetMessage,
+      setRulesetError,
+      get,
+      send
+    };
     return h2(
       "div",
       { style: { ...styles.page, ...narrow ? { padding: "14px 14px 32px" } : {} }, "data-self-improvement-panel": true },
@@ -3330,8 +3477,8 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
         h2("p", { style: { margin: "4px 0 0" } }, error),
         h2(Button2, { variant: "outline", onClick: load, style: { marginTop: 8 } }, t("retry"))
       ),
-      stats === void 0 ? null : judgeSection(),
-      rulesetSection(),
+      stats === void 0 ? null : judgeSection(sharedDeps, judgeProps),
+      rulesetSection(sharedDeps, rulesetProps),
       stats === void 0 ? null : h2("div", { style: styles.meters }, ...meterCards),
       activeTab.value !== "promotions" || agentMode || approved.length === 0 ? null : h2(
         "div",
@@ -3351,32 +3498,248 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       h2(
         "div",
         { role: "tabpanel", id: activeTab.panelId, "aria-labelledby": activeTab.id },
-        activeTab.value === "entries" ? entriesPane() : activeTab.value === "promotions" ? promotionsPane() : awaitingView()
+        activeTab.value === "entries" ? entriesPane(sharedDeps, entriesProps) : activeTab.value === "promotions" ? promotionsPane(sharedDeps, promotionsProps) : awaitingView(sharedDeps, awaitingProps)
       ),
       h2("p", { style: styles.note }, t("privacy")),
       h2("p", { style: styles.note }, t("footer"))
     );
   }
-  function meter(label, value, options = {}) {
-    const active = options.active === true;
-    return h2(
-      Button2,
-      {
-        variant: "ghost",
-        "aria-pressed": active,
-        style: { ...styles.meter, ...active ? styles.meterActive : {} },
-        onClick: options.onClick
-      },
-      h2("div", { style: styles.meterLabel }, label),
-      h2("div", { style: styles.meterValue }, String(value ?? 0))
-    );
-  }
   return Panel2;
+}
+
+// src/client/settings-panels.ts
+function selectField2(deps, label, value, options, onChange) {
+  const { h: h2, t, SearchableSelect: SearchableSelect2 } = deps;
+  return h2(SearchableSelect2, {
+    label,
+    value,
+    options,
+    onChange,
+    placeholder: t("selectPlaceholder"),
+    searchLabel: t("searchOptions"),
+    emptyMessage: t("noMatches"),
+    clearLabel: t("clearSearch")
+  });
+}
+function switchRow(deps, label, checked, onChange) {
+  const { h: h2 } = deps;
+  const { Switch: Switch2 } = deps.ui;
+  return h2(
+    "div",
+    { style: styles.switchRow },
+    h2("span", { style: { fontSize: 12.5 } }, label),
+    h2(Switch2, { checked: Boolean(checked), onChange, label })
+  );
+}
+function numberRow(deps, label, value, min, max, onChange, onCommit, step = 1) {
+  const { h: h2 } = deps;
+  const { Input: Input2 } = deps.ui;
+  return h2(
+    "label",
+    { style: styles.field },
+    h2("span", { style: styles.label }, label),
+    h2(
+      "div",
+      { style: styles.numberField },
+      h2(Input2, {
+        type: "number",
+        min,
+        max,
+        step,
+        value: value ?? "",
+        onChange: (event) => onChange(Number(event.target.value)),
+        onBlur: (event) => onCommit(Number(event.target.value))
+      })
+    )
+  );
+}
+function card(deps, title, children) {
+  const { h: h2 } = deps;
+  return h2(
+    "div",
+    { style: { ...styles.detail, marginBottom: 12 } },
+    h2("h3", { style: { ...styles.judgeSubtitle, margin: "0 0 6px" } }, title),
+    ...children
+  );
+}
+function generalPanel(deps, props) {
+  const { React: React2, h: h2, t } = deps;
+  const { language, languageOptions, languageKnown, summary, promotion, setTop, setSection } = props;
+  return h2(
+    React2.Fragment,
+    null,
+    card(deps, t("settingsAssistant"), [
+      selectField2(
+        deps,
+        t("contentLanguage"),
+        language,
+        languageOptions,
+        (value) => setTop("language", value)
+      ),
+      h2("p", { style: { ...styles.note, marginTop: 4 } }, t("contentLanguageHint")),
+      languageKnown ? null : h2("span", { style: styles.pill }, t("languageFallback")),
+      h2("div", { style: { height: 10 } }),
+      selectField2(
+        deps,
+        t("mode"),
+        promotion.mode ?? "manual",
+        [
+          { value: "agent", label: t("modeAgent") },
+          { value: "manual", label: t("modeManual") }
+        ],
+        (value) => setSection("promotion", { ...promotion, mode: value })
+      )
+    ]),
+    card(deps, t("settingsInfo"), [
+      h2("p", { style: { ...styles.note, marginTop: 0 } }, `${t("settingsStore")}: ${summary?.stats?.dir ?? summary?.config?.dataDir ?? "\u2014"}`),
+      h2("p", { style: styles.note }, `${t("settingsVersion")}: ${summary?.version ?? "\u2014"}`),
+      h2("p", { style: { ...styles.note, marginTop: 0 } }, t("settingsProfile"))
+    ])
+  );
+}
+function memoryPanel(deps, props) {
+  const { React: React2, h: h2, t } = deps;
+  const { recall, capture, scoped, consolidate, toggle, number } = props;
+  return h2(
+    React2.Fragment,
+    null,
+    card(deps, t("settingsMemory"), [
+      switchRow(deps, t("settingsRecall"), recall.enabled !== false, (value) => toggle("recall", "enabled", value)),
+      numberRow(
+        deps,
+        t("settingsRecallItems"),
+        recall.maxItems ?? 2,
+        1,
+        5,
+        (value) => number("recall", "maxItems", value),
+        (value) => number("recall", "maxItems", value, true)
+      )
+    ]),
+    card(deps, t("settingsCapture"), [
+      switchRow(deps, t("settingsCaptureEnabled"), capture.enabled !== false, (value) => toggle("capture", "enabled", value)),
+      switchRow(deps, t("settingsCaptureNudge"), capture.nudge !== false, (value) => toggle("capture", "nudge", value)),
+      switchRow(
+        deps,
+        t("settingsSkipInstructions"),
+        capture.skipAgentInstructions !== false,
+        (value) => toggle("capture", "skipAgentInstructions", value)
+      ),
+      numberRow(
+        deps,
+        t("settingsRepeat"),
+        capture.repeatThreshold ?? 2,
+        2,
+        10,
+        (value) => number("capture", "repeatThreshold", value),
+        (value) => number("capture", "repeatThreshold", value, true)
+      )
+    ]),
+    card(deps, t("settingsScoped"), [
+      switchRow(deps, t("settingsScopedEnabled"), scoped.enabled !== false, (value) => toggle("scoped", "enabled", value)),
+      numberRow(
+        deps,
+        t("settingsScopedRules"),
+        scoped.maxRules ?? 3,
+        1,
+        5,
+        (value) => number("scoped", "maxRules", value),
+        (value) => number("scoped", "maxRules", value, true)
+      ),
+      numberRow(
+        deps,
+        t("settingsScopedChars"),
+        scoped.maxChars ?? 1200,
+        200,
+        3e3,
+        (value) => number("scoped", "maxChars", value),
+        (value) => number("scoped", "maxChars", value, true)
+      )
+    ]),
+    card(deps, t("settingsConsolidate"), [
+      numberRow(
+        deps,
+        t("settingsThreshold"),
+        consolidate.threshold ?? 0.55,
+        0.3,
+        0.95,
+        (value) => number("consolidate", "threshold", value),
+        (value) => number("consolidate", "threshold", value, true),
+        0.05
+      ),
+      numberRow(
+        deps,
+        t("settingsClusters"),
+        consolidate.maxClusters ?? 20,
+        1,
+        50,
+        (value) => number("consolidate", "maxClusters", value),
+        (value) => number("consolidate", "maxClusters", value, true)
+      )
+    ])
+  );
+}
+function reviewPanelContent(deps, props) {
+  const { React: React2, h: h2, t } = deps;
+  const { review, promotion, autoResolve, judge, toggle, number } = props;
+  return h2(
+    React2.Fragment,
+    null,
+    card(deps, t("settingsReview"), [
+      switchRow(deps, t("settingsReview"), review.enabled !== false, (value) => toggle("review", "enabled", value)),
+      switchRow(deps, t("settingsReviewAuto"), review.autoApply !== false, (value) => toggle("review", "autoApply", value)),
+      switchRow(deps, t("settingsReviewDue"), review.notifyDue !== false, (value) => toggle("review", "notifyDue", value)),
+      numberRow(
+        deps,
+        t("settingsReviewBatch"),
+        review.maxPerRun ?? 5,
+        1,
+        20,
+        (value) => number("review", "maxPerRun", value),
+        (value) => number("review", "maxPerRun", value, true)
+      )
+    ]),
+    card(deps, t("settingsPromotion"), [
+      switchRow(deps, t("settingsAutoApply"), promotion.autoApply === true, (value) => toggle("promotion", "autoApply", value)),
+      switchRow(deps, t("settingsAutoResolve"), autoResolve.enabled === true, (value) => toggle("autoResolve", "enabled", value))
+    ]),
+    card(deps, t("settingsJudge"), [
+      switchRow(deps, t("settingsJudgeEnabled"), judge.enabled !== false, (value) => toggle("judge", "enabled", value)),
+      numberRow(
+        deps,
+        t("settingsJudgeBatch"),
+        judge.maxEntriesPerRun ?? 5,
+        1,
+        20,
+        (value) => number("judge", "maxEntriesPerRun", value),
+        (value) => number("judge", "maxEntriesPerRun", value, true)
+      )
+    ])
+  );
+}
+function rulesPanel(deps, props) {
+  const { t } = deps;
+  const { ruleset, toggle } = props;
+  return card(deps, t("settingsRuleset"), [
+    switchRow(deps, t("settingsRulesetEnabled"), ruleset.enabled !== false, (value) => toggle("ruleset", "enabled", value)),
+    switchRow(deps, t("settingsRulesetAutoExport"), ruleset.autoExport !== false, (value) => toggle("ruleset", "autoExport", value)),
+    switchRow(
+      deps,
+      t("settingsRulesetOnlyChecked"),
+      ruleset.exportOnlyChecked !== false,
+      (value) => toggle("ruleset", "exportOnlyChecked", value)
+    ),
+    switchRow(
+      deps,
+      t("settingsRulesetRemind"),
+      ruleset.remindAfterChange !== false,
+      (value) => toggle("ruleset", "remindAfterChange", value)
+    )
+  ]);
 }
 
 // src/client/settings.ts
 function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2 }) {
-  const { Button: Button2, Switch: Switch2, Input: Input2, SegmentedTabs: SegmentedTabs2 } = ui2;
+  const { Button: Button2, SegmentedTabs: SegmentedTabs2 } = ui2;
   function PluginSettings2({ t }) {
     const [summary, setSummary] = React2.useState(void 0);
     const [draft, setDraft] = React2.useState(void 0);
@@ -3443,48 +3806,6 @@ function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: Searc
       setDraft((current) => ({ ...current, [key]: next }));
       if (commit) persist({ [key]: next });
     }
-    function selectField(label, value, options, onChange) {
-      return h2(SearchableSelect2, {
-        label,
-        value,
-        options,
-        onChange,
-        placeholder: t("selectPlaceholder"),
-        searchLabel: t("searchOptions"),
-        emptyMessage: t("noMatches"),
-        clearLabel: t("clearSearch")
-      });
-    }
-    const switchRow = (label, checked, onChange) => h2(
-      "div",
-      { style: styles.switchRow },
-      h2("span", { style: { fontSize: 12.5 } }, label),
-      h2(Switch2, { checked: Boolean(checked), onChange, label })
-    );
-    const numberRow = (label, value, min, max, onChange, onCommit, step = 1) => h2(
-      "label",
-      { style: styles.field },
-      h2("span", { style: styles.label }, label),
-      h2(
-        "div",
-        { style: styles.numberField },
-        h2(Input2, {
-          type: "number",
-          min,
-          max,
-          step,
-          value: value ?? "",
-          onChange: (event) => onChange(Number(event.target.value)),
-          onBlur: (event) => onCommit(Number(event.target.value))
-        })
-      )
-    );
-    const card = (title, children) => h2(
-      "div",
-      { style: { ...styles.detail, marginBottom: 12 } },
-      h2("h3", { style: { ...styles.judgeSubtitle, margin: "0 0 6px" } }, title),
-      ...children
-    );
     const rootProps = { style: styles.settingsRoot, "data-plugin-settings": true };
     if (loading || draft === void 0) {
       return h2(
@@ -3534,164 +3855,31 @@ function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: Searc
       }
     ];
     const activeTab = tabs.find((item) => item.value === tab) ?? tabs[0];
-    function generalPanel() {
-      return h2(
-        React2.Fragment,
-        null,
-        card(t("settingsAssistant"), [
-          selectField(
-            t("contentLanguage"),
-            language,
-            languageOptions,
-            (value) => setTop("language", value)
-          ),
-          h2("p", { style: { ...styles.note, marginTop: 4 } }, t("contentLanguageHint")),
-          languageKnown ? null : h2("span", { style: styles.pill }, t("languageFallback")),
-          h2("div", { style: { height: 10 } }),
-          selectField(
-            t("mode"),
-            promotion.mode ?? "manual",
-            [
-              { value: "agent", label: t("modeAgent") },
-              { value: "manual", label: t("modeManual") }
-            ],
-            (value) => setSection("promotion", { ...promotion, mode: value })
-          )
-        ]),
-        card(t("settingsInfo"), [
-          h2("p", { style: { ...styles.note, marginTop: 0 } }, `${t("settingsStore")}: ${summary?.stats?.dir ?? summary?.config?.dataDir ?? "\u2014"}`),
-          h2("p", { style: styles.note }, `${t("settingsVersion")}: ${summary?.version ?? "\u2014"}`),
-          h2("p", { style: { ...styles.note, marginTop: 0 } }, t("settingsProfile"))
-        ])
-      );
-    }
-    function memoryPanel() {
-      return h2(
-        React2.Fragment,
-        null,
-        card(t("settingsMemory"), [
-          switchRow(t("settingsRecall"), recall.enabled !== false, (value) => toggle("recall", "enabled", value)),
-          numberRow(
-            t("settingsRecallItems"),
-            recall.maxItems ?? 2,
-            1,
-            5,
-            (value) => number("recall", "maxItems", value),
-            (value) => number("recall", "maxItems", value, true)
-          )
-        ]),
-        card(t("settingsCapture"), [
-          switchRow(t("settingsCaptureEnabled"), capture.enabled !== false, (value) => toggle("capture", "enabled", value)),
-          switchRow(t("settingsCaptureNudge"), capture.nudge !== false, (value) => toggle("capture", "nudge", value)),
-          switchRow(
-            t("settingsSkipInstructions"),
-            capture.skipAgentInstructions !== false,
-            (value) => toggle("capture", "skipAgentInstructions", value)
-          ),
-          numberRow(
-            t("settingsRepeat"),
-            capture.repeatThreshold ?? 2,
-            2,
-            10,
-            (value) => number("capture", "repeatThreshold", value),
-            (value) => number("capture", "repeatThreshold", value, true)
-          )
-        ]),
-        card(t("settingsScoped"), [
-          switchRow(t("settingsScopedEnabled"), scoped.enabled !== false, (value) => toggle("scoped", "enabled", value)),
-          numberRow(
-            t("settingsScopedRules"),
-            scoped.maxRules ?? 3,
-            1,
-            5,
-            (value) => number("scoped", "maxRules", value),
-            (value) => number("scoped", "maxRules", value, true)
-          ),
-          numberRow(
-            t("settingsScopedChars"),
-            scoped.maxChars ?? 1200,
-            200,
-            3e3,
-            (value) => number("scoped", "maxChars", value),
-            (value) => number("scoped", "maxChars", value, true)
-          )
-        ]),
-        card(t("settingsConsolidate"), [
-          numberRow(
-            t("settingsThreshold"),
-            consolidate.threshold ?? 0.55,
-            0.3,
-            0.95,
-            (value) => number("consolidate", "threshold", value),
-            (value) => number("consolidate", "threshold", value, true),
-            0.05
-          ),
-          numberRow(
-            t("settingsClusters"),
-            consolidate.maxClusters ?? 20,
-            1,
-            50,
-            (value) => number("consolidate", "maxClusters", value),
-            (value) => number("consolidate", "maxClusters", value, true)
-          )
-        ])
-      );
-    }
-    function reviewPanelContent() {
-      return h2(
-        React2.Fragment,
-        null,
-        card(t("settingsReview"), [
-          switchRow(t("settingsReview"), review.enabled !== false, (value) => toggle("review", "enabled", value)),
-          switchRow(t("settingsReviewAuto"), review.autoApply !== false, (value) => toggle("review", "autoApply", value)),
-          switchRow(t("settingsReviewDue"), review.notifyDue !== false, (value) => toggle("review", "notifyDue", value)),
-          numberRow(
-            t("settingsReviewBatch"),
-            review.maxPerRun ?? 5,
-            1,
-            20,
-            (value) => number("review", "maxPerRun", value),
-            (value) => number("review", "maxPerRun", value, true)
-          )
-        ]),
-        card(t("settingsPromotion"), [
-          switchRow(t("settingsAutoApply"), promotion.autoApply === true, (value) => toggle("promotion", "autoApply", value)),
-          switchRow(t("settingsAutoResolve"), autoResolve.enabled === true, (value) => toggle("autoResolve", "enabled", value))
-        ]),
-        card(t("settingsJudge"), [
-          switchRow(t("settingsJudgeEnabled"), judge.enabled !== false, (value) => toggle("judge", "enabled", value)),
-          numberRow(
-            t("settingsJudgeBatch"),
-            judge.maxEntriesPerRun ?? 5,
-            1,
-            20,
-            (value) => number("judge", "maxEntriesPerRun", value),
-            (value) => number("judge", "maxEntriesPerRun", value, true)
-          )
-        ])
-      );
-    }
-    function rulesPanel() {
-      return card(t("settingsRuleset"), [
-        switchRow(t("settingsRulesetEnabled"), ruleset.enabled !== false, (value) => toggle("ruleset", "enabled", value)),
-        switchRow(t("settingsRulesetAutoExport"), ruleset.autoExport !== false, (value) => toggle("ruleset", "autoExport", value)),
-        switchRow(
-          t("settingsRulesetOnlyChecked"),
-          ruleset.exportOnlyChecked !== false,
-          (value) => toggle("ruleset", "exportOnlyChecked", value)
-        ),
-        switchRow(
-          t("settingsRulesetRemind"),
-          ruleset.remindAfterChange !== false,
-          (value) => toggle("ruleset", "remindAfterChange", value)
-        )
-      ]);
-    }
+    const settingsDeps = { React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2, t };
+    const panelsProps = {
+      language,
+      languageOptions,
+      languageKnown,
+      summary,
+      promotion,
+      recall,
+      capture,
+      scoped,
+      consolidate,
+      review,
+      autoResolve,
+      judge,
+      ruleset,
+      toggle,
+      number,
+      setTop,
+      setSection
+    };
     function activePanel() {
-      if (activeTab.value === "memory") return memoryPanel();
-      if (activeTab.value === "review") return reviewPanelContent();
-      if (activeTab.value === "rules") return rulesPanel();
-      return generalPanel();
+      if (activeTab.value === "memory") return memoryPanel(settingsDeps, panelsProps);
+      if (activeTab.value === "review") return reviewPanelContent(settingsDeps, panelsProps);
+      if (activeTab.value === "rules") return rulesPanel(settingsDeps, panelsProps);
+      return generalPanel(settingsDeps, panelsProps);
     }
     return h2(
       "div",

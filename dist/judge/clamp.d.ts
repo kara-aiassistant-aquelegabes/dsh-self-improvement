@@ -1,0 +1,17 @@
+/**
+ * Small numeric, marker and error helpers shared by the judge modules.
+ *
+ * @module dsh-self-improvement/judge/clamp
+ */
+/** The message of an unknown thrown value, as the original `error?.message ?? error` read it. */
+export declare function errorMessage(error: unknown): string;
+/** The `status` of an unknown thrown value, when it carries one. */
+export declare function errorStatus(error: unknown): unknown;
+/** The `body` of an unknown thrown value, when it is a string. */
+export declare function errorBody(error: unknown): string | undefined;
+/** Priority order used when picking which pending entries to judge first. */
+export declare const PRIORITY_RANK: Record<string, number>;
+export declare function matchesMarker(text: string, markers: string[] | undefined): boolean;
+export declare function clampInt(value: unknown, min: number, max: number, fallback: number): number;
+export declare function clampNumber(value: unknown, min: number, max: number, fallback: number): number;
+export declare function round(value: unknown): number;

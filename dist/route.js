@@ -17,18 +17,14 @@
  * @module dsh-self-improvement/route
  */
 import { StoreError } from './store.js';
-import { LOG_FILE, writeJudgeConfig } from './judge/settings.js';
-import { DEFAULT_PROMPT } from './judge/prompt.js';
 import { applyAccepted, judgeEligible, keepApplied, retireApplied, reviewCandidates, reviseApplied } from './review.js';
 import { clusterEntries } from './consolidate.js';
-import { exportRulesetPolicy, readRulesetReport, reportSummary, rulesetFreshness, rulesetPaths } from './ruleset.js';
-import { LIMITS } from './config-loader.js';
-import fs from 'node:fs';
-import path from 'node:path';
+import { fail, readJson, send, trusted } from './route-http.js';
+import { rulesetStatus, rulesetExport } from './route-ruleset.js';
+import { judgeStatus, judgeOp } from './route-judge.js';
+export { readJudgeLog } from './judge/log.js';
 /** Route prefix registered on the host web server. */
 export const PREFIX = '/self-improvement';
-/** Bodies are a handful of fields; anything larger is a mistake or an attack. */
-const MAX_BODY_BYTES = LIMITS.route.maxBodyBytes;
 /** Resolve the effective configuration from a function or a plain object. */
 function configOf(deps) {
     if (typeof deps.config === 'function')
@@ -41,33 +37,6 @@ function configOf(deps) {
 function strField(body, key) {
     const value = body[key];
     return typeof value === 'string' ? value : undefined;
-}
-/**
- * The last few judgment lines, for the panel's "what happened" line.
- *
- * @param {string} dir @param {number} count
- * @returns {Array<object>}
- */
-export function readJudgeLog(dir, count = 6) {
-    try {
-        const text = fs.readFileSync(path.join(dir, LOG_FILE), 'utf8').trimEnd();
-        if (text.length === 0)
-            return [];
-        return text
-            .split('\n')
-            .slice(-Math.max(1, count))
-            .map((line) => {
-            try {
-                return JSON.parse(line);
-            }
-            catch {
-                return { raw: line.slice(0, 200) };
-            }
-        });
-    }
-    catch {
-        return [];
-    }
 }
 /**
  * @param {object} deps
@@ -162,20 +131,8 @@ async function get(url, res, deps) {
             }));
         }
         if (route === '/ruleset') {
-            const config = configOf(deps);
-            if (config.ruleset?.enabled === false)
-                return send(res, 200, { enabled: false, available: false });
-            const paths = rulesetPaths(deps.dshHome ?? '');
-            const read = readRulesetReport(paths.report);
-            return send(res, 200, {
-                enabled: true,
-                available: read.available,
-                reason: read.reason ?? null,
-                path: read.path,
-                paths,
-                ...rulesetFreshness(deps.dshHome ?? ''),
-                report: read.available ? reportSummary(read.report) : null,
-            });
+            const { status, payload } = rulesetStatus(deps);
+            return send(res, status, payload);
         }
         if (route === '/review') {
             const config = configOf(deps);
@@ -214,26 +171,8 @@ async function get(url, res, deps) {
             return send(res, 200, entry);
         }
         if (route === '/judge') {
-            if (deps.judge === undefined) {
-                return send(res, 503, { error: { code: 'unsupported', message: 'the judge is not mounted in this composition' } });
-            }
-            const read = deps.judge.config();
-            const config = configOf(deps);
-            const models = await (typeof deps.judgeModels === 'function' ? deps.judgeModels() : Promise.resolve([]));
-            const resolved = deps.judge.resolveModels(read.config);
-            return send(res, 200, {
-                enabled: config.judge?.enabled !== false,
-                config: read.config,
-                source: read.source,
-                problem: read.problem ?? null,
-                defaultPrompt: DEFAULT_PROMPT,
-                defaultModel: (typeof deps.defaultModel === 'function' ? deps.defaultModel() : null) ?? null,
-                resolved: { models: resolved.models, source: resolved.source },
-                providers: models,
-                limits: config.judge ?? {},
-                ...(typeof deps.judge.status === 'function' ? deps.judge.status() : {}),
-                log: readJudgeLog(deps.store.dir, 6),
-            });
+            const { status, payload } = await judgeStatus(deps);
+            return send(res, status, payload);
         }
         return send(res, 404, { error: { code: 'not-found', message: 'unknown route' } });
     }
@@ -322,14 +261,8 @@ async function post(url, req, res, deps) {
             }
         }
         if (route === '/ruleset/export') {
-            const config = configOf(deps);
-            if (config.ruleset?.enabled === false)
-                return send(res, 200, { enabled: false, written: false });
-            if (typeof deps.dshHome !== 'string' || deps.dshHome.length === 0) {
-                return send(res, 501, { error: { code: 'unsupported', message: 'the export needs the DSH home' } });
-            }
-            const onlyChecked = config.ruleset?.exportOnlyChecked !== false;
-            return send(res, 200, exportRulesetPolicy(deps.dshHome, deps.store, deps.logger, { onlyChecked }));
+            const { status, payload } = rulesetExport(deps);
+            return send(res, status, payload);
         }
         if (route === '/review') {
             const config = configOf(deps);
@@ -450,138 +383,12 @@ async function post(url, req, res, deps) {
             return send(res, 200, { mode: applied });
         }
         if (route === '/judge') {
-            if (deps.judge === undefined) {
-                return send(res, 503, { error: { code: 'unsupported', message: 'the judge is not mounted in this composition' } });
-            }
-            const op = String(body.op ?? '');
-            if (op === 'save') {
-                const read = deps.judge.config();
-                const next = {
-                    ...read.config,
-                    models: body.models ?? read.config.models,
-                    prompt: body.prompt === undefined ? read.config.prompt : body.prompt,
-                    fast: body.fast === undefined ? read.config.fast : { ...read.config.fast, ...body.fast },
-                    escalation: body.escalation === undefined ? read.config.escalation : { ...read.config.escalation, ...body.escalation },
-                    privacy: body.privacy === undefined ? read.config.privacy : { ...read.config.privacy, ...body.privacy },
-                };
-                // The body fields are unvalidated JSON; writeJudgeConfig validates the
-                // whole file and reports the problem, so the cast stays at this edge.
-                const written = writeJudgeConfig(deps.store.dir, next);
-                if (!written.ok)
-                    return send(res, 400, { error: { code: 'invalid', message: written.problem } });
-                return send(res, 200, { ok: true, config: written.config });
-            }
-            if (op === 'reset-prompt') {
-                const read = deps.judge.config();
-                const written = writeJudgeConfig(deps.store.dir, { ...read.config, prompt: null });
-                if (!written.ok)
-                    return send(res, 400, { error: { code: 'invalid', message: written.problem } });
-                return send(res, 200, { ok: true, config: written.config, prompt: DEFAULT_PROMPT });
-            }
-            if (op === 'probe-fast') {
-                const result = await deps.judge.probeFast(body.fast);
-                return send(res, 200, result);
-            }
-            if (op === 'run') {
-                // Body fields are unvalidated JSON; the judge validates ids and limit
-                // again before spending a model call.
-                const request = { ids: body.ids, limit: body.limit, force: body.force === true };
-                const result = deps.judge.start !== undefined ? await deps.judge.start(request) : await deps.judge.judge(request);
-                if (result.busy === true) {
-                    return send(res, 409, { error: { code: 'busy', message: 'a judgment is already running' } });
-                }
-                if (result.ok === false) {
-                    return send(res, 400, { error: { code: 'cannot-judge', message: result.problem } });
-                }
-                return send(res, 200, result);
-            }
-            return send(res, 400, { error: { code: 'bad-body', message: 'op must be save, reset-prompt, probe-fast or run' } });
+            const { status, payload } = await judgeOp(deps, body);
+            return send(res, status, payload);
         }
         return send(res, 404, { error: { code: 'not-found', message: 'unknown route' } });
     }
     catch (error) {
         return fail(res, error, deps.logger);
     }
-}
-/**
- * Read and parse a JSON body with a hard size cap.
- *
- * @param {object} req
- * @returns {Promise<object>}
- */
-function readJson(req) {
-    return new Promise((resolve, reject) => {
-        const chunks = [];
-        let size = 0;
-        req.on('data', (chunk) => {
-            size += chunk.length;
-            if (size > MAX_BODY_BYTES) {
-                reject(new Error(`body above ${MAX_BODY_BYTES} bytes`));
-                req.destroy();
-                return;
-            }
-            chunks.push(chunk);
-        });
-        req.on('end', () => {
-            const text = Buffer.concat(chunks).toString('utf8').trim();
-            if (text.length === 0)
-                return resolve({});
-            try {
-                const value = JSON.parse(text);
-                if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-                    return reject(new Error('body must be a JSON object'));
-                }
-                return resolve(value);
-            }
-            catch {
-                return reject(new Error('body is not valid JSON'));
-            }
-        });
-        req.on('error', reject);
-    });
-}
-/**
- * @param {object} res @param {unknown} error @param {object} [logger]
- */
-function fail(res, error, logger) {
-    if (error instanceof StoreError) {
-        const status = error.code === 'missing' ? 404 : error.code === 'limit' ? 413 : 400;
-        return send(res, status, { error: { code: error.code, message: error.message } });
-    }
-    logger?.warn?.(`route failed: ${error instanceof Error ? error.message : String(error)}`);
-    return send(res, 500, { error: { code: 'internal', message: 'the store could not be read' } });
-}
-/**
- * @param {object} res @param {number} status @param {object} payload
- */
-function send(res, status, payload) {
-    const body = JSON.stringify(payload);
-    res.statusCode = status;
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(body);
-}
-/**
- * Reject cross-site callers. Same-origin fetches from the panel carry either no
- * Origin or the host's own, and `sec-fetch-site: cross-site` is a browser fact a
- * script cannot forge.
- *
- * @param {object} req
- * @returns {boolean}
- */
-function trusted(req) {
-    const site = req.headers['sec-fetch-site'];
-    if (typeof site === 'string' && site.toLowerCase() === 'cross-site')
-        return false;
-    const origin = req.headers.origin;
-    const host = req.headers.host;
-    if (typeof origin === 'string' && typeof host === 'string') {
-        try {
-            return new URL(origin).host === host;
-        }
-        catch {
-            return false;
-        }
-    }
-    return true;
 }
