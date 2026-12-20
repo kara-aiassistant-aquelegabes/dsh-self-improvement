@@ -37,6 +37,7 @@ export declare const AGENTS_BACKUPS_KEPT: number;
  * The agents file a sweep writes, or `''` when automatic application is off.
  */
 export declare function agentsTargetOf(config: SweepConfigLike | undefined | null, dshHome: string): string;
+/** Read a file as UTF-8 text, returning an empty string when it does not exist and rethrowing any other error. */
 export declare function readOrEmpty(file: string): string;
 /**
  * Remove one bullet from an agents file, with the same backup and atomic write
@@ -47,6 +48,7 @@ export declare function removeRuleRaw(target: string, rule: string, logger?: Log
     changed: boolean;
     reason?: string;
 };
+/** Remove one rule bullet from a file under its lock, reporting a missing line instead of treating it as success. */
 export declare function removeRule(target: string, rule: string, logger?: LoggerLike): {
     path: string;
     changed: boolean;
@@ -60,7 +62,9 @@ export declare function replaceRuleRaw(target: string, oldRule: string, newRule:
     changed: boolean;
     reason?: string;
 };
+/** Insert one rule under the learned-rules heading under the target's lock, skipping a rule already present. */
 export declare function insertUnderHeading(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile;
+/** Replace one rule bullet's text under the target's lock, keeping its indentation and provenance. */
 export declare function replaceRule(target: string, oldRule: string, newRule: unknown, logger?: LoggerLike): {
     path: string;
     changed: boolean;

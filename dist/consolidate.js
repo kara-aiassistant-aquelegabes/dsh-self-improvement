@@ -66,6 +66,7 @@ export function clusterEntries(store, config = {}, options = {}) {
         return true;
     });
     const parent = rows.map((_, index) => index);
+    /** Return the root of a union-find set, compressing the path from index to that root. */
     function find(index) {
         let current = index;
         while (parent[current] !== current) {
@@ -83,6 +84,7 @@ export function clusterEntries(store, config = {}, options = {}) {
         }
         return current;
     }
+    /** Merge the union-find sets containing a and b by pointing one root at the other. */
     function union(a, b) {
         const rootA = find(a);
         const rootB = find(b);

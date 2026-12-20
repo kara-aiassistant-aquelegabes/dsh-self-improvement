@@ -94,6 +94,7 @@ export declare const FAST_DEFAULTS: {
 export declare class FastJudgeError extends Error {
     readonly status: number | undefined;
     readonly body: string | undefined;
+    /** Create a fast-judge error carrying an optional HTTP status and response body. */
     constructor(message: string, status?: number, body?: string);
 }
 /**

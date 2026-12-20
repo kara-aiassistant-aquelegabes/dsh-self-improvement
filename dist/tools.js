@@ -17,6 +17,7 @@ import { logTool, searchTool, updateTool } from './tools-entries.js';
 import { promoteTool } from './tools-promote.js';
 import { consolidateTool, mergeTool } from './tools-maintenance.js';
 import { judgeTool } from './tools-judge.js';
+/** Register the model-callable learning tools and return sync and dispose handles for language changes and teardown. */
 export function registerTools(ctx, deps) {
     if (ctx.tools === undefined)
         return { sync: () => { }, dispose: () => { } };

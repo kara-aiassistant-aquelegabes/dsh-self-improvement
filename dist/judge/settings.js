@@ -66,11 +66,13 @@ function errorCode(error) {
     }
     return undefined;
 }
+/** Whether a value is a plain record of string header values. */
 function isHeaderMap(value) {
     if (value === null || typeof value !== 'object' || Array.isArray(value))
         return false;
     return Object.entries(value).every(([key, item]) => typeof key === 'string' && typeof item === 'string');
 }
+/** Coerce a value to a number clamped to [min, max], or min when not finite. */
 function clampNumber(value, min, max) {
     const number = Number(value);
     if (!Number.isFinite(number))

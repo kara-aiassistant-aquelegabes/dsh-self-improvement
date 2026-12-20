@@ -11,6 +11,12 @@
 | `fakeContext.emit` | 124-126 | `name: string, ...args: unknown[]` | Dispatch one named event to every handler registered for it. |
 | `mount` | 131-144 | `overrides: Record<string, unknown> = {}` | Mount the plugin in a temporary data directory with a fake context. |
 
+### `apply-session.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `mountOnce` | 227-236 | none | Mount the plugin once against the seeded home and store. |
+
 ### `client-harness.ts`
 
 | Function | Lines | Parameters | Description |
@@ -40,8 +46,8 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `handle` | 6-9 | none | Load the built client bundle with the extra primitives its tests use. |
-| `opts` | 25-26 | `name: string` | Read the registration options recorded under one slot name. |
+| `handle` | 7-10 | none | Load the built client bundle with the extra primitives its tests use. |
+| `opts` | 26-27 | `name: string` | Read the registration options recorded under one slot name. |
 
 ### `consolidate.test.ts`
 
@@ -164,6 +170,13 @@
 | --- | --- | --- | --- |
 | `setup` | 18-53 | none | Open a temporary store and home with one applied promotion ready to review. |
 
+### `route-cases.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `seedPromotion` | 220-240 | `store: Awaited<ReturnType<typeof start>>['store'], pattern: string, options: { state: string; check?: string } = { state: 'applied' }` | Seed one promotion in the given state, with or without a check. |
+| `postJson` | 243-250 | `base: string, route: string, body: unknown` | POST one JSON body to a panel route. |
+
 ### `route-harness.ts`
 
 | Function | Lines | Parameters | Description |
@@ -174,8 +187,8 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `stubStore` | 21-31 | `promotions: StubPromotion[]` | A store stub honoring the real search contract: one page capped at 200 entries. |
-| `tempHome` | 34-39 | none | A fresh DSH home in a temp directory, with the workspace folder ready. |
+| `stubStore` | 22-32 | `promotions: StubPromotion[]` | A store stub honoring the real search contract: one page capped at 200 entries. |
+| `tempHome` | 35-40 | none | A fresh DSH home in a temp directory, with the workspace folder ready. |
 
 ### `ruleset.test.ts`
 

@@ -32,6 +32,7 @@ export const FAST_DEFAULTS = {
 export class FastJudgeError extends Error {
     status;
     body;
+    /** Create a fast-judge error carrying an optional HTTP status and response body. */
     constructor(message, status, body) {
         super(message);
         this.name = 'FastJudgeError';

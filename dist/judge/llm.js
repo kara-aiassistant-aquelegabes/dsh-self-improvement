@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 /** A finished stream with an error terminal. */
 export class JudgeCallError extends Error {
     kind;
+    /** Create a judge-call error carrying an optional failure kind. */
     constructor(message, kind) {
         super(message);
         this.name = 'JudgeCallError';

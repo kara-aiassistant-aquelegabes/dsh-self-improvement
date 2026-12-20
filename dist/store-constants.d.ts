@@ -28,6 +28,7 @@ export declare function errorCode(error: unknown): unknown;
 /** Thrown for anything the caller could have prevented. */
 export declare class StoreError extends Error {
     code: string;
+    /** Create a store error carrying a machine-readable code and a message for a caller-preventable failure. */
     constructor(code: string, message: string);
 }
 /** Statuses an entry may hold. `approved` is a judge or a person saying the lesson is real. */

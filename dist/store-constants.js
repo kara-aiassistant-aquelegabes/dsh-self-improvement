@@ -27,6 +27,7 @@ export function errorCode(error) {
 /** Thrown for anything the caller could have prevented. */
 export class StoreError extends Error {
     code;
+    /** Create a store error carrying a machine-readable code and a message for a caller-preventable failure. */
     constructor(code, message) {
         super(message);
         this.name = 'StoreError';

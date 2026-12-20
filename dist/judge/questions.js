@@ -83,6 +83,7 @@ export function buildFastState(entry, context = {}) {
     return lines.join('\n');
 }
 /**
+ * Extract a normalized choice and clamped confidence from one answer, falling back to its highest-probability criterion.
  */
 function choiceOf(answer) {
     if (answer === null || typeof answer !== 'object')

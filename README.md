@@ -542,9 +542,20 @@ A rule can carry an optional `check`, a dsh-ruleset bind. For example:
 {"type":"regex","sources":"commands","pattern":"^git push","target":"cmd"}
 ```
 
-`learning_promote` and `learning_update` accept `check` as JSON. A rule without a
-check is exported without a bind, and dsh-ruleset reports it as `unknown`, never
-`pass`. That is the correct result for a semantic rule.
+`learning_promote` and `learning_update` accept `check` as JSON. For a
+mechanically checkable rule, generate the bind with `ruleset_parse` and pass it
+as `check`; semantic rules stay unbound. A rule without a check is exported
+without a bind, and dsh-ruleset reports it as `unknown`, never `pass`. That is
+the correct result for a semantic rule.
+
+The Audit card shows check coverage (applied, checked, without a check) and
+lists applied rules that have none. **Generate check** asks the ruleset to parse
+the rule; a mechanical suggestion shows its type, explanation and origin, and
+**Save check** attaches it, exports the policy and re-audits. A semantic
+suggestion stays without a check. The export reconciles on mount and skips
+the write entirely when the policy already matches, and a managed rule whose
+promotion record vanished from the store is preserved and reported instead of
+deleted.
 
 **Automation.** With `ruleset.autoExport` on, applying or reviewing a rule
 exports the policy without a click. The card marks the audit **stale** when the

@@ -17,6 +17,7 @@ import path from 'node:path';
 /** A lock that could not be acquired before the deadline. */
 export class LockError extends Error {
     code;
+    /** Create a lock-acquisition error carrying a message and a machine-readable code, busy by default. */
     constructor(message, code = 'busy') {
         super(message);
         this.name = 'LockError';

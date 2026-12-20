@@ -42,6 +42,7 @@ export function agentsTargetOf(config, dshHome) {
     const configured = String(promotion.agentsFile ?? '').trim();
     return configured.length > 0 ? path.resolve(configured) : path.join(dshHome, 'AGENTS.md');
 }
+/** Read a file as UTF-8 text, returning an empty string when it does not exist and rethrowing any other error. */
 export function readOrEmpty(file) {
     try {
         return fs.readFileSync(file, 'utf8');
@@ -163,6 +164,7 @@ export function removeRuleRaw(target, rule, logger) {
     logger?.info?.(`review removed a rule from ${target}`);
     return { path: target, changed: true };
 }
+/** Remove one rule bullet from a file under its lock, reporting a missing line instead of treating it as success. */
 export function removeRule(target, rule, logger) {
     return withLock(target, () => removeRuleRaw(target, rule, logger));
 }
@@ -183,9 +185,11 @@ export function replaceRuleRaw(target, oldRule, newRule, logger) {
     logger?.info?.(`review revised a rule in ${target}`);
     return { path: target, changed: true };
 }
+/** Insert one rule under the learned-rules heading under the target's lock, skipping a rule already present. */
 export function insertUnderHeading(target, snippet, rule, entryId, logger) {
     return withLock(target, () => insertUnderHeadingRaw(target, snippet, rule, entryId, logger));
 }
+/** Replace one rule bullet's text under the target's lock, keeping its indentation and provenance. */
 export function replaceRule(target, oldRule, newRule, logger) {
     return withLock(target, () => replaceRuleRaw(target, oldRule, newRule, logger));
 }

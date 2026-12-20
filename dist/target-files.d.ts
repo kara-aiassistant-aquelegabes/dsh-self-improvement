@@ -8,5 +8,7 @@
  */
 import type { WrittenFile } from './agents-file.js';
 import type { LoggerLike } from './types.js';
+/** Create one whole skill file under the target's lock, refusing to overwrite a different existing skill. */
 export declare function writeSkill(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile;
+/** Create one whole scoped rule file under the target's lock, refusing to overwrite a different existing rule. */
 export declare function writeScopedRule(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile;

@@ -28,9 +28,11 @@ export function errorMessage(error) {
     }
     return String(error);
 }
+/** Return the value when it is a string, otherwise an empty string. */
 export function text(value) {
     return typeof value === 'string' ? value : '';
 }
+/** Return the numeric value when it is finite and positive, otherwise the fallback. */
 export function positiveNumber(value, fallback) {
     const number = Number(value);
     return Number.isFinite(number) && number > 0 ? number : fallback;

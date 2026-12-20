@@ -23,9 +23,11 @@ export declare function guard(store: import('./types.js').StoreLike, problem: ()
  * @returns {(text: string) => string}
  */
 export declare function compiler(section: ConfigShape['redact'] | undefined): (text: string) => string;
+/** Return the cached compiled correction and capability patterns, recompiling only when the configured phrase lists change. */
 export declare function compiledPatterns(capture: ConfigShape['capture'] | undefined): {
     correction: RegExp[];
     capability: RegExp[];
 };
+/** Resolve the DSH home directory from DSH_HOME, falling back to ~/.dsh under the user's home. */
 /** @returns {string} */
 export declare function resolveDshHome(): string;

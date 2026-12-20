@@ -56,7 +56,9 @@ export interface SubagentResultLike {
 export declare const RECENT_CALLS: number;
 /** The message of an unknown thrown value, as the original `error?.message ?? error` read it. */
 export declare function errorMessage(error: unknown): string;
+/** Return the value when it is a string, otherwise an empty string. */
 export declare function text(value: unknown): string;
+/** Return the numeric value when it is finite and positive, otherwise the fallback. */
 export declare function positiveNumber(value: unknown, fallback: number): number;
 /**
  * The prompt the child agent receives.

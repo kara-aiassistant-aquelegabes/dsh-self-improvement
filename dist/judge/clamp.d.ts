@@ -11,7 +11,11 @@ export declare function errorStatus(error: unknown): unknown;
 export declare function errorBody(error: unknown): string | undefined;
 /** Priority order used when picking which pending entries to judge first. */
 export declare const PRIORITY_RANK: Record<string, number>;
+/** Whether `text` contains any non-empty marker, case-insensitively. */
 export declare function matchesMarker(text: string, markers: string[] | undefined): boolean;
+/** Parse `value` as an integer clamped to [`min`, `max`], or `fallback` when it is not finite. */
 export declare function clampInt(value: unknown, min: number, max: number, fallback: number): number;
+/** Coerce `value` to a number clamped to [`min`, `max`], or `fallback` when it is not finite. */
 export declare function clampNumber(value: unknown, min: number, max: number, fallback: number): number;
+/** Round `value` to two decimal places, or 0 when it is not finite. */
 export declare function round(value: unknown): number;

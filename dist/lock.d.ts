@@ -20,6 +20,7 @@ export interface WithLockOptions {
 /** A lock that could not be acquired before the deadline. */
 export declare class LockError extends Error {
     readonly code: string;
+    /** Create a lock-acquisition error carrying a message and a machine-readable code, busy by default. */
     constructor(message: string, code?: string);
 }
 /**

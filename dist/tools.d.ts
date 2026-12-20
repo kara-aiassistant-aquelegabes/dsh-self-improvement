@@ -40,4 +40,5 @@ export interface RegisteredTools {
     sync(): void;
     dispose(): void;
 }
+/** Register the model-callable learning tools and return sync and dispose handles for language changes and teardown. */
 export declare function registerTools(ctx: PluginContext, deps: RegisterToolsDeps): RegisteredTools;

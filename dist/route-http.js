@@ -8,6 +8,19 @@ import { StoreError } from './store.js';
 import { LIMITS } from './config-loader.js';
 /** Bodies are a handful of fields; anything larger is a mistake or an attack. */
 const MAX_BODY_BYTES = LIMITS.route.maxBodyBytes;
+/** Resolve the effective configuration from a function or a plain object. */
+export function configOf(deps) {
+    if (typeof deps.config === 'function')
+        return deps.config();
+    // A missing object reads as an empty configuration; every access below is
+    // optional-chained, exactly as the untyped handler behaved.
+    return deps.config ?? {};
+}
+/** Read one string field from a JSON body, or undefined when absent or not a string. */
+export function strField(body, key) {
+    const value = body[key];
+    return typeof value === 'string' ? value : undefined;
+}
 /**
  * Read and parse a JSON body with a hard size cap.
  *
@@ -45,6 +58,7 @@ export function readJson(req) {
         req.on('error', reject);
     });
 }
+/** Map a thrown error to an HTTP response: StoreError codes to 404, 413 or 400, anything else to a logged 500. */
 /**
  * @param {object} res @param {unknown} error @param {object} [logger]
  */
@@ -56,6 +70,7 @@ export function fail(res, error, logger) {
     logger?.warn?.(`route failed: ${error instanceof Error ? error.message : String(error)}`);
     return send(res, 500, { error: { code: 'internal', message: 'the store could not be read' } });
 }
+/** Write a JSON response with the given status, a no-store cache header and a UTF-8 JSON content type. */
 /**
  * @param {object} res @param {number} status @param {object} payload
  */

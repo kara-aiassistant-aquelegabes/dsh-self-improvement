@@ -182,7 +182,7 @@ export function updateTool(deps: { store: StoreLike; configOf: () => ConfigShape
       state: { type: 'string', description: 'pending, proposed, applied, rejected or verified.' },
       target: { type: 'string', description: 'agents-global, agents-project, agents-scoped or skill.' },
       paths: { type: 'string', description: 'Comma-separated globs for a scoped promotion.' },
-      check: { type: 'string', description: 'Optional dsh-ruleset bind as JSON for this promotion.' },
+      check: { type: 'string', description: 'Optional dsh-ruleset bind as JSON for this promotion. For a mechanically checkable rule, generate the bind with ruleset_parse and pass it here; semantic rules stay unbound.' },
       verdict: { type: 'string', description: 'Review verdict: helped, neutral or hurt.' },
       note: { type: 'string', description: 'Free text recorded with the promotion decision.' },
     },

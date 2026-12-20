@@ -78,6 +78,7 @@ let patternCache = {
     key: '',
     compiled: { correction: [], capability: [] },
 };
+/** Return the cached compiled correction and capability patterns, recompiling only when the configured phrase lists change. */
 export function compiledPatterns(capture) {
     const section = capture?.patterns;
     const correction = Array.isArray(section?.correction) ? section.correction : CORRECTION_PATTERNS;
@@ -88,6 +89,7 @@ export function compiledPatterns(capture) {
     }
     return patternCache.compiled;
 }
+/** Resolve the DSH home directory from DSH_HOME, falling back to ~/.dsh under the user's home. */
 /** @returns {string} */
 export function resolveDshHome() {
     const configured = process.env.DSH_HOME;

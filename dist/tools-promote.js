@@ -35,7 +35,7 @@ export function promoteTool(deps) {
             pattern: { type: 'string', description: 'Pattern slug, when you do not have the entry id.' },
             target: { type: 'string', required: true, description: 'agents-global, agents-project, agents-scoped or skill.' },
             paths: { type: 'string', description: 'Required for agents-scoped: comma-separated globs, e.g. **/*.go,cmd/**/*.go.' },
-            check: { type: 'string', description: 'Optional dsh-ruleset bind as JSON, e.g. {"type":"regex","sources":"commands","pattern":"^git push","target":"cmd"}. Only a rule with a check can be judged; without one the audit reads unknown.' },
+            check: { type: 'string', description: 'Optional dsh-ruleset bind as JSON, e.g. {"type":"regex","sources":"commands","pattern":"^git push","target":"cmd"}. For a mechanically checkable rule, generate the bind with ruleset_parse and pass it here; semantic rules stay unbound. Only a rule with a check can be judged; without one the audit reads unknown.' },
             rule: { type: 'string', description: 'The rule to install, one or two imperative lines. Defaults to the entry action.' },
             note: { type: 'string', description: 'Why this belongs in the target file, recorded with the proposal.' },
             apply: { type: 'boolean', description: 'Agent mode only. Defaults to true; false records the proposal as staged and writes nothing. Ignored in manual mode.' },

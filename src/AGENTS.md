@@ -86,16 +86,16 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `apply` | 71-378 | `ctx: PluginContext, applied?: unknown` | Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. |
+| `apply` | 71-384 | `ctx: PluginContext, applied?: unknown` | Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. |
 | `apply.configOf` | 77-77 | none | Return the effective plugin configuration, reading live overrides over the applied fallback. |
 | `apply.rulesetAutoExport` | 104-113 | none | Export the ruleset policy after an application, without failing the apply. |
 | `apply.maintenancePass` | 122-132 | none | One maintenance pass, in its own try: closing aged entries and applying a promotion are optional features, and a failure in either must not keep the plugin from mounting. |
-| `apply.llmOf` | 141-141 | none | The judge talks to two optional services: the model service for the text stage and the default-model selection for the default judge. |
-| `apply.defaultModelOf` | 143-150 | none | Read the host's current default-model selection for the default judge, returning undefined when that service is unavailable. |
-| `apply.resolveCredential` | 152-162 | `credentialName: string` | Resolve a named credential through the host credentials service, returning undefined when it is absent or malformed. |
-| `apply.notify` | 177-177 | `sessionId: string \| undefined, text: string` | Forward one notice to the session watch for delivery to a session when it is known. |
-| `apply.register` | 233-243 | none | Register the recall system-prompt section that injects relevant stored lessons into a turn. |
-| `apply.registerScoped` | 258-264 | none | Register the scoped-rules system-prompt section that injects rules activated in the current session. |
+| `apply.llmOf` | 147-147 | none | The judge talks to two optional services: the model service for the text stage and the default-model selection for the default judge. |
+| `apply.defaultModelOf` | 149-156 | none | Read the host's current default-model selection for the default judge, returning undefined when that service is unavailable. |
+| `apply.resolveCredential` | 158-168 | `credentialName: string` | Resolve a named credential through the host credentials service, returning undefined when it is absent or malformed. |
+| `apply.notify` | 183-183 | `sessionId: string \| undefined, text: string` | Forward one notice to the session watch for delivery to a session when it is known. |
+| `apply.register` | 239-249 | none | Register the recall system-prompt section that injects relevant stored lessons into a turn. |
+| `apply.registerScoped` | 264-270 | none | Register the scoped-rules system-prompt section that injects rules activated in the current session. |
 
 ### `investigate-prompt.ts`
 
@@ -252,9 +252,11 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `configOf` | 14-19 | `deps: RouteDeps` | Resolve the effective configuration from a function or a plain object. |
-| `rulesetStatus` | 22-39 | `deps: RouteDeps` | GET /ruleset: report availability and freshness of the generated policy. |
-| `rulesetExport` | 42-50 | `deps: RouteDeps` | POST /ruleset/export: regenerate the policy file from accepted rules. |
+| `configOf` | 23-28 | `deps: RouteDeps` | Resolve the effective configuration from a function or a plain object. |
+| `rulesetStatus` | 31-49 | `deps: RouteDeps` | GET /ruleset: report availability and freshness of the generated policy. |
+| `rulesetExport` | 52-60 | `deps: RouteDeps` | POST /ruleset/export: regenerate the policy file from accepted rules. |
+| `rulesetCandidatesRoute` | 63-67 | `deps: RouteDeps` | GET /ruleset/candidates: applied or verified promotions that carry no check yet. |
+| `rulesetSaveCheck` | 74-113 | `deps: RouteDeps, body: Record<string, unknown>` | POST /ruleset/check: attach a generated check to one applied promotion, save it in the store, then export the policy. |
 
 ### `route.ts`
 
@@ -262,8 +264,8 @@
 | --- | --- | --- | --- |
 | `createRouteHandler` | 64-84 | `deps: RouteDeps` | Build the panel HTTP handler, rejecting bad URLs, unknown prefixes and untrusted origins before dispatching GET or POST requests. |
 | `createRouteHandler.handler` | 66-83 | `req: IncomingMessage, res: ServerResponse` | Handle one panel request by parsing its URL, checking the prefix and origin, and dispatching to GET or POST. |
-| `get` | 90-191 | `url: URL, res: ServerResponse, deps: RouteDeps` | Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status. |
-| `post` | 197-390 | `url: URL, req: IncomingMessage, res: ServerResponse, deps: RouteDeps` | Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations. |
+| `get` | 90-195 | `url: URL, res: ServerResponse, deps: RouteDeps` | Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status. |
+| `post` | 201-398 | `url: URL, req: IncomingMessage, res: ServerResponse, deps: RouteDeps` | Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations. |
 
 ### `rules.ts`
 
@@ -276,6 +278,16 @@
 | `findRuleLine` | 132-146 | `fileText: string, rule: string` | Find the bullet that carries a rule, with its provenance. |
 | `ruleCount` | 153-163 | `fileText: string, rule: string` | How many bullet lines carry a rule, so the review can flag a duplicate. |
 | `normalizeForCompare` | 166-172 | `text: unknown` | Normalize rule text for a presence comparison: case, dashes and punctuation ignored. |
+
+### `ruleset-merge.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `managed` | 28-30 | `rule: ExistingPolicyRule` | Whether a policy rule belongs to this plugin. |
+| `ruleDiff` | 33-38 | `a: ExistingPolicyRule, b: RulesetPolicyRule` | Whether two versions of one rule differ in text or bind. |
+| `canonicalStringify` | 41-51 | `value: unknown` | Stable JSON text of a parsed value, object keys sorted at every level. |
+| `mergePolicy` | 62-101 | `policy: Record<string, unknown>, rules: RulesetPolicyRule[], promotionStates: Map<string, string>` | Merge the generated rules into an existing policy, keeping foreign and edited rules. |
+| `pruneBackups` | 104-120 | `policyPath: string, keep: number = LIMITS.backups.rulesetPolicyKept` | Keep the newest policy backups beside the policy and drop the rest. |
 
 ### `ruleset-report.ts`
 
@@ -291,14 +303,13 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `normalizeCheck` | 77-95 | `value: unknown` | Normalize an optional predicate for a rule. |
-| `ruleId` | 98-102 | `pattern: string, id: string` | The policy rule id generated for one promotion. |
-| `buildRulesetPolicy` | 110-146 | `store: StoreLike, options: RulesetExportOptions = {}` | Build the policy entries for the applied and verified promotions. |
-| `managed` | 149-151 | `rule: ExistingPolicyRule` | Whether a policy rule belongs to this plugin (issue #30: see the note in the later fix task). |
-| `ruleDiff` | 154-159 | `a: ExistingPolicyRule, b: RulesetPolicyRule` | Whether two versions of one rule differ in text or bind. |
-| `mergePolicy` | 162-192 | `policy: Record<string, unknown>, rules: RulesetPolicyRule[]` | Merge the generated rules into an existing policy, keeping foreign and edited rules. |
-| `pruneBackups` | 195-211 | `policyPath: string, keep: number = LIMITS.backups.rulesetPolicyKept` | Keep the newest policy backups beside the policy and drop the rest. |
-| `exportRulesetPolicy` | 220-297 | `dshHome: string, store: StoreLike, logger?: LoggerLike, options: RulesetExportOptions = {}` | Write the policy for the ruleset. |
+| `normalizeCheck` | 87-105 | `value: unknown` | Normalize an optional predicate for a rule. |
+| `ruleId` | 108-112 | `pattern: string, id: string` | The policy rule id generated for one promotion. |
+| `allPromotions` | 126-136 | `store: StoreLike` | Build the policy entries for the applied and verified promotions. |
+| `buildRulesetPolicy` | 138-173 | `store: StoreLike, options: RulesetExportOptions = {}` | Build the policy entries for the applied and verified promotions. |
+| `rulesetCoverage` | 181-185 | `store: StoreLike` | Count check coverage over every applied or verified promotion. |
+| `rulesetCandidates` | 193-199 | `store: StoreLike` | Applied or verified promotions that carry no check yet, ordered by id. |
+| `exportRulesetPolicy` | 210-327 | `dshHome: string, store: StoreLike, logger?: LoggerLike, options: RulesetExportOptions = {}` | Write the policy for the ruleset. |
 
 ### `scoped.ts`
 

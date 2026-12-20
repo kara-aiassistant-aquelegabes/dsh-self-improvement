@@ -146,6 +146,7 @@ export function createSessionWatch(deps) {
     function investigateEnabled() {
         return configOf().investigate?.enabled === true;
     }
+    /** Start one failure investigation when the signature count crosses the configured threshold within the per-session budget, otherwise do nothing. */
     function maybeInvestigate(input) {
         const { session, state, toolName, signature, count, failure } = input;
         const investigate = configOf().investigate ?? {};
