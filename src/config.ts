@@ -126,7 +126,7 @@ export const Config = z.object({
         .number()
         .min(10000)
         .max(600000)
-        .step(1000).default(120000)
+        .step(1).default(120000)
         .description(
           'Deadline for one investigation, from spawn to answer. A timeout falls back to the repeated-failure nudge and is recorded as such.',
         )

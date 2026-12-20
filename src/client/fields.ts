@@ -60,7 +60,7 @@ export const FIELDS: FieldDefinition[] = [
   { key: 'fieldInvestigateEnabled', path: ['investigate', 'enabled'], kind: 'boolean', unit: null, category: 'general', defaultValue: false, hidden: true },
   { key: 'fieldInvestigateThreshold', path: ['investigate', 'threshold'], kind: 'number', unit: null, min: 2, max: 20, step: 1, category: 'general', hidden: true },
   { key: 'fieldInvestigateMaxPerSession', path: ['investigate', 'maxPerSession'], kind: 'number', unit: null, min: 0, max: 10, step: 1, category: 'general', hidden: true },
-  { key: 'fieldInvestigateTimeoutMs', path: ['investigate', 'timeoutMs'], kind: 'number', unit: null, min: 10000, max: 600000, step: 1000, category: 'general', hidden: true },
+  { key: 'fieldInvestigateTimeoutMs', path: ['investigate', 'timeoutMs'], kind: 'number', unit: null, min: 10000, max: 600000, step: 1, category: 'general', hidden: true },
   { key: 'fieldInvestigateProvider', path: ['investigate', 'provider'], kind: 'text', unit: null, category: 'general', hidden: true },
   { key: 'fieldInvestigateModel', path: ['investigate', 'model'], kind: 'text', unit: null, category: 'general', hidden: true },
   { key: 'fieldPanelRefreshSeconds', path: ['panel', 'refreshSeconds'], kind: 'number', unit: null, min: 5, max: 600, step: 1, category: 'general', hidden: true },
