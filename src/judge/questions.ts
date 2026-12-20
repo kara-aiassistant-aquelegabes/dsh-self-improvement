@@ -120,6 +120,7 @@ export function buildFastState(entry: PromptEntry | EntryRow, context: FastState
 }
 
 /**
+ * Extract a normalized choice and clamped confidence from one answer, falling back to its highest-probability criterion.
  */
 function choiceOf(answer: unknown): ChoiceAnswer | undefined {
   if (answer === null || typeof answer !== 'object') return undefined;

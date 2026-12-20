@@ -17,11 +17,13 @@ import type {
   ReviewRunState, ReviewState, RulesetState, SummaryState,
 } from './types.js';
 
+/** Build the self-improvement panel component from its injected host dependencies. */
 export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps): (
   props: PanelProps,
 ) => React.ReactElement {
   const { Button, Tooltip, SegmentedTabs, IconSettingsOutlineRegular } = ui;
 
+  /** Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. */
   function Panel({ t, refreshSeconds, openSettings }: PanelProps): React.ReactElement {
     const [summary, setSummary] = React.useState<SummaryState | undefined>(undefined);
     const [rows, setRows] = React.useState<LearningRow[]>([]);
@@ -77,6 +79,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     React.useEffect(() => {
       let media: MediaQueryList;
       try { media = window.matchMedia('(max-width: 760px)'); } catch { return undefined; }
+      /** Sync the narrow layout flag from the current media query match. */
       const update = (): void => setNarrow(media.matches);
       update();
       media.addEventListener?.('change', update);
@@ -160,6 +163,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         loadAbort.current?.abort();
       };
     }, [load, refreshSeconds]);
+    /** POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. */
     async function send<T = unknown>(path: string, body: unknown): Promise<T> {
       const response = await fetch(`${BASE}${path}`, {
         method: 'POST',
@@ -171,6 +175,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       return payload as T;
     }
 
+    /** GET a JSON payload from a panel endpoint, throwing on an error response. */
     async function get<T>(path: string): Promise<T> {
       const response = await fetch(`${BASE}${path}`, { headers: { accept: 'application/json' } });
       const payload = (await response.json()) as ApiErrorPayload;
@@ -198,11 +203,13 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     React.useEffect(() => {
       if (tab === 'awaiting' && (agentMode || awaitingCount === 0)) setTab('entries');
     }, [tab, agentMode, awaitingCount]);
+    /** Merge a filter patch into the current filter and reset paging to the first page. */
     function updateFilter(patch: Partial<PanelFilter>): void {
       setFilter((current) => ({ ...current, ...patch }));
       setPage(1);
     }
 
+    /** Switch to the entries tab with a fresh filter built from the patch and no open row. */
     function applyEntries(patch: Partial<PanelFilter> = {}): void {
       setTab('entries');
       setPage(1);
@@ -211,6 +218,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setFilter(entriesFilter(patch));
     }
 
+    /** Switch to the promotions tab with a fresh filter built from the patch and no open row. */
     function applyPromotions(patch: Partial<PanelFilter> = {}): void {
       setTab('promotions');
       setPage(1);
@@ -219,6 +227,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setFilter(promotionsFilter(patch));
     }
 
+    /** Switch to the awaiting tab with the empty filter and no open row. */
     function applyAwaiting(): void {
       setTab('awaiting');
       setPage(1);
@@ -227,6 +236,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setFilter({ ...EMPTY_FILTER });
     }
 
+    /** Switch to the named tab, applying that tab's default filter. */
     function switchTab(next: string): void {
       if (next === 'entries') applyEntries();
       else if (next === 'promotions') applyPromotions();
@@ -241,6 +251,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       meter(sharedDeps, t('dueReview'), stats?.promotions?.due ?? 0, { active: dueActive, onClick: () => (dueActive ? applyPromotions() : applyPromotions({ due: true })) }),
       healthMeter(sharedDeps, { filter, tab, byVerdict, applyPromotions }),
     ];
+    /** Render a tab label with its count pill, highlighted while the tab is active. */
     function tabLabel(label: string, count: number, active: boolean): React.ReactElement {
       return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, h('span', null, label), h('span', { style: { ...styles.pill, ...(active ? styles.meterActive : null) } }, String(count)));
     }

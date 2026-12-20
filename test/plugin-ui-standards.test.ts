@@ -15,6 +15,7 @@ import { filterOptions as filterSelectOptions } from '../src/client/searchable-s
 import { filterOptions as filterMultiOptions } from '../src/client/searchable-multi-select.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Read one repository file as UTF-8 text.
 const read = (file: string): string => fs.readFileSync(path.join(root, file), 'utf8');
 
 /** The four locale dictionaries paired with their host locale id. */
@@ -28,6 +29,7 @@ const localePairs: [string, Record<string, string>][] = [
 // The package constants live in data.ts, whose runtime imports the test
 // runner cannot resolve from source; read them from the source text instead.
 const dataSource = read('src/client/data.ts');
+// Read one single-quoted string constant declared in the client data source.
 const constantOf = (name: string): string => {
   const match = new RegExp(`${name} = '([^']+)'`).exec(dataSource);
   assert.ok(match !== null, `${name} must be declared in data.ts`);
@@ -56,6 +58,7 @@ const clientSources = [
   'src/client/locales.ts',
 ];
 
+/** List the sorted {name} placeholders in one text. */
 function placeholders(text: string): (string | undefined)[] {
   return [...String(text).matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 }

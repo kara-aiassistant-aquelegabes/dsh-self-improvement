@@ -70,6 +70,7 @@ interface FakeHarness {
   calls: { streams: StreamRequest[] };
 }
 
+/** A fake plugin context whose LLM answers one verdict and whose calls are recorded. */
 function fakeContext(verdict: JudgeVerdict, options: { text?: string } = {}): FakeHarness {
   const handlers = new Map<string, Handler[]>();
   const tools = new Map<string, FakeTool>();
@@ -109,6 +110,7 @@ function fakeContext(verdict: JudgeVerdict, options: { text?: string } = {}): Fa
       },
     },
   };
+  // Dispatch one named event to every handler registered for it.
   const emit = (name: string, ...args: unknown[]): void => {
     for (const fn of handlers.get(name) ?? []) fn(...args);
   };
@@ -122,6 +124,7 @@ interface MountOptions {
   mode?: string;
 }
 
+/** Mount the plugin in a temporary home with auto-judge config and a stub LLM. */
 function mount(options: MountOptions = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-judge-'));
   writeJudgeConfig(dir, {
@@ -147,6 +150,7 @@ function mount(options: MountOptions = {}) {
   return { dir, store, agentsFile, ...fake };
 }
 
+/** Poll a predicate until it holds or the timeout passes, reporting which happened. */
 async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {

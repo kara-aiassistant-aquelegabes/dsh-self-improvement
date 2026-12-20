@@ -55,6 +55,7 @@ export function openPluginSettings(
 function scrollToSettings(documentRef: Document | undefined, timeoutMs: number): void {
   if (documentRef === undefined || documentRef === null) return;
   const started = Date.now();
+  /** Poll once for the settings root, scrolling it into view when found or retrying until the timeout. */
   const step = (): void => {
     const element = documentRef.querySelector('[data-plugin-settings]');
     if (element !== null) {

@@ -7,6 +7,7 @@ import { openStore } from '../dist/store.js';
 import { recallText, selectLessons } from '../dist/recall.js';
 import type { ConfigShape } from '../dist/types.js';
 
+/** Open a temporary store seeded with global, scoped, promoted, resolved and private entries. */
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recall-'));
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'recall-project-'));
@@ -96,6 +97,7 @@ test('recall respects maxItems, minScore and the off switch', () => {
 test('recallText uses the session workspace and the latest message', () => {
   const { store, project } = setup();
   const context = { agent: { session: { id: 's1', cwd: project } } };
+  // Report the canned last user text the recall tests run against.
   const stateOf = () => ({ lastUserText: 'the test passed but the exit code was 1, verify it' });
   const text = recallText({ store, config, context, stateOf });
   assert.match(text, /verify-exit-code|exit code/i);

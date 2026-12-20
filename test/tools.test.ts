@@ -44,6 +44,7 @@ interface ToolMap {
   get(name: string): FakeTool;
 }
 
+/** Open a temporary store and register the tools into a fake registry. */
 function setup(options: { mode?: string } = {}): { dir: string; store: ReturnType<typeof openStore>; tools: ToolMap } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tools-'));
   const store = openStore({ dir });

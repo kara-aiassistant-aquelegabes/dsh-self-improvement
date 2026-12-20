@@ -7,6 +7,7 @@ import { globToRegExp, loadScopedRules, observeToolCall, parseScopedText, pathMa
 import type { ScopedSessionState } from '../dist/scoped.js';
 import type { ConfigShape } from '../dist/types.js';
 
+/** Write the given scoped rules into a fresh temporary DSH home. */
 function setup(rules: Record<string, string>) {
   const dshHome = fs.mkdtempSync(path.join(os.tmpdir(), 'scoped-home-'));
   const dir = path.join(dshHome, 'rules');
@@ -72,8 +73,10 @@ test('loadScopedRules ignores a file without paths', () => {
 test('a read on a matching file activates the rule once', () => {
   const { dshHome } = setup({ go: goRule, plain: plainRule });
   const state: ScopedSessionState = { scoped: new Set<string>() };
+  // Return the one session state the observation test asserts against.
   const stateOf = () => state;
   const session = { id: 's1', header: { cwd: '/proj' } };
+  // Build one tool-call event carrying a tool name and a file path.
   const event = (name: string, file: string) => ({
     type: 'tool/call',
     data: { name, arguments: JSON.stringify({ file_path: file }) },

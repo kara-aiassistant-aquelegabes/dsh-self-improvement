@@ -75,6 +75,7 @@ interface FakeHarness {
   emit: (name: string, ...args: unknown[]) => void;
 }
 
+/** A fake plugin context capturing handlers, tools, effects, route and skill provider. */
 export function fakeContext(): FakeHarness {
   const handlers = new Map<string, Handler[]>();
   const tools = new Map<string, FakeTool>();
@@ -119,12 +120,14 @@ export function fakeContext(): FakeHarness {
       },
     },
   };
+  // Dispatch one named event to every handler registered for it.
   const emit = (name: string, ...args: unknown[]): void => {
     for (const fn of handlers.get(name) ?? []) fn(...args);
   };
   return { ctx, tools, effects, route: () => route!, provider: () => provider!, emit };
 }
 
+/** Mount the plugin in a temporary data directory with a fake context. */
 export function mount(overrides: Record<string, unknown> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-'));
   const fake = fakeContext();

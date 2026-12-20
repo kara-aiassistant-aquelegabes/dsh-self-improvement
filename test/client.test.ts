@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyClient, loadClient, PRIMITIVE_NAMES } from './client-harness.ts';
 
+// Load the built client bundle with the extra primitives its tests use.
 const handle = () =>
   loadClient({
     primitiveNames: [...PRIMITIVE_NAMES, 'Tooltip', 'IconSettingsOutlineRegular'],
@@ -20,6 +21,7 @@ test('apply registers the dictionaries and the three slots under the expected ke
   assert.deepEqual(Object.keys(applied.dictionaries[0]?.dicts ?? {}), ['en', 'pt', 'es', 'zh']);
   assert.equal(applied.dictionaries[0]?.ns, 'self-improvement');
   const bySlot = new Map(applied.registrations.map((registration) => [registration.options.name, registration]));
+  // Read the registration options recorded under one slot name.
   const opts = (name: string): { id?: string; key?: string } =>
     (bySlot.get(name)?.options ?? {}) as { id?: string; key?: string };
   assert.equal(opts('sidebar.panellist').id, 'self-improvement');

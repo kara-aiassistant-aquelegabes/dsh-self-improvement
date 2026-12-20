@@ -11,6 +11,7 @@ import {
 } from './panel-shared.js';
 import type { LearningRow, PanelAwaitingProps, PanelPromotionsProps, PanelSharedDeps } from './types.js';
 
+/** Render the promotions filter bar with search, state and verdict selects and the due-only switch. */
 function promotionsFilters(deps: PanelSharedDeps, props: PanelPromotionsProps): React.ReactElement {
   const { h, t } = deps;
   const { Switch } = deps.ui;
@@ -46,11 +47,13 @@ function promotionsFilters(deps: PanelSharedDeps, props: PanelPromotionsProps): 
   );
 }
 
+/** Render the awaiting entries and promotions lists with buttons to their full filtered views. */
 export function awaitingView(deps: PanelSharedDeps, props: PanelAwaitingProps): React.ReactElement {
   const { React, h, t } = deps;
   const { Button } = deps.ui;
   const { agentMode, awaitingCount, awaitingEntries, awaitingPromotions, applyEntries, applyPromotions } = props;
   if (agentMode || awaitingCount === 0) return h('p', { style: styles.note }, t('awaitingEmpty'));
+  /** Render one awaiting row as a compact card with its summary, id and status. */
   const compact = (row: LearningRow) =>
     h(
       'div',
@@ -74,10 +77,12 @@ export function awaitingView(deps: PanelSharedDeps, props: PanelAwaitingProps): 
   );
 }
 
+/** Render the promotions table with filters, the review section, decision buttons and pagination. */
 export function promotionsPane(deps: PanelSharedDeps, props: PanelPromotionsProps): React.ReactElement {
   const { React, h, t } = deps;
   const { Button } = deps.ui;
   const { promotions, promotionsTotal, filter, narrow, agentMode, reviewSection, openReview, setError, send, load, setPage, setPageSize, page, pageSize, rowTotal } = props;
+  /** Send one promotion decision (approve, reject or verify with a verdict) and reload the list. */
   async function decide(id: string, decision: string, verdict?: string): Promise<void> {
     try {
       await send('/promotion', { id, decision, verdict });

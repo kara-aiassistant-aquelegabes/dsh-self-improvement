@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { styles } from './data.js';
 import type { SelectOption, SettingsPanelsDeps, SettingsPanelsProps } from './types.js';
 
+/** Render a searchable select field wired with the shared placeholder and search strings. */
 function selectField(
   deps: SettingsPanelsDeps,
   label: string,
@@ -22,6 +23,7 @@ function selectField(
   });
 }
 
+/** Render a labeled switch row with its label text beside the switch control. */
 function switchRow(deps: SettingsPanelsDeps, label: string, checked: boolean, onChange: (value: boolean) => void): React.ReactElement {
   const { h } = deps;
   const { Switch } = deps.ui;
@@ -33,6 +35,7 @@ function switchRow(deps: SettingsPanelsDeps, label: string, checked: boolean, on
   );
 }
 
+/** Render a labeled number input that reports edits on change and commits on blur. */
 function numberRow(
   deps: SettingsPanelsDeps,
   label: string,
@@ -65,6 +68,7 @@ function numberRow(
   );
 }
 
+/** Render a titled settings card containing the given child elements. */
 function card(deps: SettingsPanelsDeps, title: string, children: React.ReactNode[]): React.ReactElement {
   const { h } = deps;
   return h(
@@ -75,6 +79,7 @@ function card(deps: SettingsPanelsDeps, title: string, children: React.ReactNode
   );
 }
 
+/** Render the general settings panel with language, promotion mode and store info cards. */
 export function generalPanel(deps: SettingsPanelsDeps, props: SettingsPanelsProps): React.ReactElement {
   const { React, h, t } = deps;
   const { language, languageOptions, languageKnown, summary, promotion, setTop, setSection } = props;
@@ -109,6 +114,7 @@ export function generalPanel(deps: SettingsPanelsDeps, props: SettingsPanelsProp
   );
 }
 
+/** Render the memory settings panel with recall, capture, scoped rules and consolidation cards. */
 export function memoryPanel(deps: SettingsPanelsDeps, props: SettingsPanelsProps): React.ReactElement {
   const { React, h, t } = deps;
   const { recall, capture, scoped, consolidate, toggle, number } = props;
@@ -182,6 +188,7 @@ export function memoryPanel(deps: SettingsPanelsDeps, props: SettingsPanelsProps
   );
 }
 
+/** Render the review settings panel with review, promotion and judge settings cards. */
 export function reviewPanelContent(deps: SettingsPanelsDeps, props: SettingsPanelsProps): React.ReactElement {
   const { React, h, t } = deps;
   const { review, promotion, autoResolve, judge, toggle, number } = props;
@@ -219,6 +226,7 @@ export function reviewPanelContent(deps: SettingsPanelsDeps, props: SettingsPane
   );
 }
 
+/** Render the ruleset settings panel with its enable, auto-export and reminder switches. */
 export function rulesPanel(deps: SettingsPanelsDeps, props: SettingsPanelsProps): React.ReactElement {
   const { t } = deps;
   const { ruleset, toggle } = props;

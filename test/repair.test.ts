@@ -125,6 +125,7 @@ function corruptRows(): CorruptRow[] {
   ];
 }
 
+/** Write rows as a framed session log in a fresh temporary directory. */
 function scratch(rows: readonly unknown[]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-'));
   const file = path.join(dir, 'session.v4.jsonl.zstd');

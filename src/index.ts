@@ -63,6 +63,7 @@ interface SystemPromptLike {
   section(spec: { name: string; order: number; interpolate: boolean; text: (context: unknown) => string }): unknown;
 }
 
+/** Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. */
 /**
  * @param {object} ctx
  * @param {object} applied - configuration from the patch.
@@ -72,6 +73,7 @@ export function apply(ctx: PluginContext, applied?: unknown): void {
   // The loader hands apply the parsed configuration; anything else is treated
   // as an empty object and the schema defaults in live reads take over.
   const fallbackConfig = (applied !== null && typeof applied === 'object' ? applied : {}) as ConfigShape;
+  /** Return the effective plugin configuration, reading live overrides over the applied fallback. */
   const configOf = (): ConfigShape => liveConfig<ConfigShape>(ctx, name, fallbackConfig);
   const start = configOf();
   const dshHome = resolveDshHome();
@@ -137,6 +139,7 @@ export function apply(ctx: PluginContext, applied?: unknown): void {
   // stage and the default-model selection for the default judge. Both are read
   // through `ctx.get`, and both may be absent in a bare composition.
   const llmOf = (): JudgeLlmService | undefined => readService<JudgeLlmService>(ctx, 'llm');
+  /** Read the host's current default-model selection for the default judge, returning undefined when that service is unavailable. */
   const defaultModelOf = (): DefaultModelSelection | null | undefined => {
     try {
       const service = readService<{ currentSelection?: () => DefaultModelSelection | null | undefined }>(ctx, 'agentDefaultModel');
@@ -145,6 +148,7 @@ export function apply(ctx: PluginContext, applied?: unknown): void {
       return undefined;
     }
   };
+  /** Resolve a named credential through the host credentials service, returning undefined when it is absent or malformed. */
   const resolveCredential = async (credentialName: string): Promise<string | undefined> => {
     try {
       const credentials = readService<{ resolve?: (n: string) => Promise<unknown> }>(ctx, 'credentials');
@@ -169,6 +173,7 @@ export function apply(ctx: PluginContext, applied?: unknown): void {
     scrub,
     logger,
     onAutoResult: (item, result) => {
+      /** Forward one notice to the session watch for delivery to a session when it is known. */
       const notify = (sessionId: string | undefined, text: string): void => watchRef?.notify(sessionId, text);
       const agentMode = configOf()?.promotion?.mode === 'agent';
       for (const entry of result?.judged ?? []) {
@@ -224,6 +229,7 @@ export function apply(ctx: PluginContext, applied?: unknown): void {
   // pays no context for it.
   const systemPrompt = readService<SystemPromptLike>(ctx, 'systemPrompt');
   if (typeof systemPrompt?.section === 'function') {
+    /** Register the recall system-prompt section that injects relevant stored lessons into a turn. */
     const register = () =>
       systemPrompt.section({
         name: 'self-improvement:recall',
@@ -248,6 +254,7 @@ export function apply(ctx: PluginContext, applied?: unknown): void {
   // touches a matching file. The section is per session, so two tabs cannot leak
   // each other's rules.
   if (typeof systemPrompt?.section === 'function') {
+    /** Register the scoped-rules system-prompt section that injects rules activated in the current session. */
     const registerScoped = () =>
       systemPrompt.section({
         name: 'self-improvement:scoped',

@@ -13,6 +13,7 @@ import {
 } from './panel-shared.js';
 import type { LearningRow, PanelEntriesProps, PanelSharedDeps } from './types.js';
 
+/** Render the entries filter bar with a search box and type, memory, status and judge verdict selects. */
 function entriesFilters(deps: PanelSharedDeps, props: PanelEntriesProps): React.ReactElement {
   const { h, t } = deps;
   const { filter, updateFilter, narrow } = props;
@@ -51,11 +52,13 @@ function entriesFilters(deps: PanelSharedDeps, props: PanelEntriesProps): React.
   );
 }
 
+/** Render the entries table with expandable edit rows, pagination and the consolidate section. */
 export function entriesPane(deps: PanelSharedDeps, props: PanelEntriesProps): React.ReactElement {
   const { React, h, t } = deps;
   const { Button } = deps.ui;
   const { field, textarea } = createShared(h);
   const { entries, filter, narrow, open, draft, saved, judgeBusy, setDraft, setOpen, setSaved, send, load, setError, setPage, setPageSize, page, pageSize, rowTotal, openConsolidate, consolidateSection, runJudge } = props;
+  /** Toggle one entry row open, seeding the edit draft from the row, or close it when already open. */
   function openRow(row: LearningRow): void {
     if (open === row.id) {
       setOpen(undefined);
@@ -78,6 +81,7 @@ export function entriesPane(deps: PanelSharedDeps, props: PanelEntriesProps): Re
     });
   }
 
+  /** Save the open entry draft, mark the row as saved, close the editor and reload the list. */
   async function save(id: string): Promise<void> {
     try {
       await send('/entry', { id, ...draft });
@@ -90,6 +94,7 @@ export function entriesPane(deps: PanelSharedDeps, props: PanelEntriesProps): Re
     }
   }
 
+  /** Delete the entry by id, close the editor and reload the list. */
   async function remove(id: string): Promise<void> {
     try {
       await send('/entry', { id, op: 'delete' });

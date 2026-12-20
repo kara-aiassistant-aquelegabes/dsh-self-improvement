@@ -10,6 +10,7 @@ import { applyPromotion } from '../dist/sweep.js';
 const RULE = 'Read the exit code before claiming a test passed.';
 const CHECK = { type: 'regex', sources: 'commands', pattern: '^git push', target: 'cmd' };
 
+/** Open a temporary store and home holding one applied promotion with a check. */
 function setup() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ruleset-'));
   const dshHome = path.join(root, 'dsh');

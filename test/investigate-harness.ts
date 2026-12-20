@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { JudgeInvestigationRequest, JudgeInvestigationResult, StartActivationRequest, SubagentActivationLike, SubagentResultLike } from '../dist/investigate.js';
 
-/** @returns {string} */
+/** Create a fresh temporary directory for one investigation test. */
 export function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'investigate-'));
 }

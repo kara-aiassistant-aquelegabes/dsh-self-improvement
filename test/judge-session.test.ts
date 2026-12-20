@@ -12,6 +12,7 @@ import type { ConfigShape } from '../dist/types.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** An LLM stub that records each stream request and answers one fixed text. */
 function captureLlm(text = '{"verdict":"fix_now","confidence":0.9,"reason":"clear"}') {
   const calls: JudgeLlmStreamRequest[] = [];
   const llm = {
@@ -29,6 +30,7 @@ function captureLlm(text = '{"verdict":"fix_now","confidence":0.9,"reason":"clea
   return { llm, calls };
 }
 
+/** Ask the judge model through the stub and return the one captured request. */
 async function ask(options: { sessionId?: string } = {}): Promise<JudgeLlmStreamRequest> {
   const { llm, calls } = captureLlm();
   await askJudgeModel({

@@ -14,6 +14,7 @@ import type { JudgeLlmStreamRequest, LlmCallBase } from '../dist/judge/llm.js';
 
 const RULE = 'Read the exit code before claiming a test passed.';
 
+/** Open a temporary store and home with one applied promotion ready to review. */
 function setup() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-'));
   const dshHome = path.join(root, 'dsh');

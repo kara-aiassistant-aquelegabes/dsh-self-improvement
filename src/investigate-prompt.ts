@@ -79,10 +79,12 @@ export function errorMessage(error: unknown): string {
   return String(error);
 }
 
+/** Return the value when it is a string, otherwise an empty string. */
 export function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** Return the numeric value when it is finite and positive, otherwise the fallback. */
 export function positiveNumber(value: unknown, fallback: number): number {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : fallback;

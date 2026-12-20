@@ -224,7 +224,7 @@ plugin writes the rule for you:
    The promotion is still staged: fix the rule or choose another target, or record
    `rejected` with the reason.
 
-The bar is still in `lib/rules.js`: empty, too long, more than two lines or a
+The bar is still in `src/rules.js`: empty, too long, more than two lines or a
 hedge is refused and the promotion closes as `rejected`. The manual proposal
 code, the panel buttons and the `/promotion` route are still there; they are
 simply not used while the mode is `agent`.

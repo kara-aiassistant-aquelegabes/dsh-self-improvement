@@ -85,6 +85,7 @@ export interface AskJudgeModelOptions {
 /** A finished stream with an error terminal. */
 export class JudgeCallError extends Error {
   readonly kind: string | undefined;
+  /** Create a judge-call error carrying an optional failure kind. */
   constructor(message: string, kind?: string) {
     super(message);
     this.name = 'JudgeCallError';

@@ -137,11 +137,13 @@ function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
+/** Whether a value is a plain record of string header values. */
 function isHeaderMap(value: unknown): value is Record<string, string> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   return Object.entries(value).every(([key, item]) => typeof key === 'string' && typeof item === 'string');
 }
 
+/** Coerce a value to a number clamped to [min, max], or min when not finite. */
 function clampNumber(value: unknown, min: number, max: number): number {
   const number = Number(value);
   if (!Number.isFinite(number)) return min;

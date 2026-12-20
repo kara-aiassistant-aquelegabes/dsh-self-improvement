@@ -25,6 +25,7 @@ after(() => {
   for (const server of servers) server.close();
 });
 
+/** Start the route handler on an ephemeral port against a temporary store with one entry. */
 export async function start(options: StartOptions = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'route-'));
   const store = openStore({ dir });

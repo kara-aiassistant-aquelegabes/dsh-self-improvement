@@ -27,6 +27,7 @@ after(() => {
   for (const server of servers) server.close();
 });
 
+/** Start the route handler on an ephemeral port against a temporary store and a fake judge. */
 async function start(overrides: StartOverrides = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'judge-route-'));
   const store = openStore({ dir });

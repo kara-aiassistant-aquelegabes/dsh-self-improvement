@@ -24,6 +24,7 @@ interface FakeTool {
   execute(input: Record<string, unknown>, exec: unknown): Promise<FakeToolResult>;
 }
 
+/** Open a temporary store seeded with near-duplicate, unrelated and already-promoted entries. */
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consolidate-'));
   const store = openStore({ dir });

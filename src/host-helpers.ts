@@ -84,6 +84,7 @@ let patternCache: { key: string; compiled: { correction: RegExp[]; capability: R
   key: '',
   compiled: { correction: [], capability: [] },
 };
+/** Return the cached compiled correction and capability patterns, recompiling only when the configured phrase lists change. */
 export function compiledPatterns(capture: ConfigShape['capture'] | undefined): { correction: RegExp[]; capability: RegExp[] } {
   const section: ConfigShape['capture']['patterns'] | undefined = capture?.patterns;
   const correction = Array.isArray(section?.correction) ? section.correction : CORRECTION_PATTERNS;
@@ -95,6 +96,7 @@ export function compiledPatterns(capture: ConfigShape['capture'] | undefined): {
   return patternCache.compiled;
 }
 
+/** Resolve the DSH home directory from DSH_HOME, falling back to ~/.dsh under the user's home. */
 /** @returns {string} */
 export function resolveDshHome(): string {
   const configured = process.env.DSH_HOME;

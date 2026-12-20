@@ -30,6 +30,7 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
 ) => React.ReactElement {
   const { Button, SegmentedTabs } = ui;
 
+  /** Render the plugin settings page with its draft state, section tabs and save handling. */
   function PluginSettings({ t }: SettingsProps): React.ReactElement {
     const [summary, setSummary] = React.useState<SettingsSummary | undefined>(undefined);
     const [draft, setDraft] = React.useState<SettingsConfig | undefined>(undefined);
@@ -60,6 +61,7 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
       load();
     }, [load]);
 
+    /** Persist a partial config patch to the settings endpoint and merge the saved config into the draft. */
     async function persist(patch: Record<string, unknown>): Promise<void> {
       setSaved(false);
       setError(undefined);
@@ -78,16 +80,19 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
       }
     }
 
+    /** Set one top-level draft field and persist it immediately. */
     function setTop(key: string, value: unknown): void {
       setDraft((current) => ({ ...current, [key]: value }));
       persist({ [key]: value });
     }
 
+    /** Replace one whole draft section and persist it immediately. */
     function setSection(key: string, value: unknown): void {
       setDraft((current) => ({ ...current, [key]: value }));
       persist({ [key]: value });
     }
 
+    /** Read one draft section object, or an empty object when the section is not set. */
     function section<Key extends SettingsSectionName>(key: Key): NonNullable<SettingsConfig[Key]> {
       const value: unknown = draft?.[key];
       if (value !== null && typeof value === 'object') {
@@ -96,10 +101,12 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
       return {} as NonNullable<SettingsConfig[Key]>;
     }
 
+    /** Set one boolean field inside a draft section and persist the section. */
     function toggle(key: SettingsSectionName, field: string, value: boolean): void {
       setSection(key, { ...section(key), [field]: value });
     }
 
+    /** Set one numeric field inside a draft section, persisting it only on commit. */
     function number(key: SettingsSectionName, field: string, value: number, commit = false): void {
       const next = { ...section(key), [field]: value };
       setDraft((current) => ({ ...current, [key]: next }));
@@ -169,6 +176,7 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
       consolidate, review, autoResolve, judge, ruleset, toggle, number, setTop, setSection,
     };
 
+    /** Return the settings panel element for the currently active tab. */
     function activePanel() {
       if (activeTab.value === 'memory') return memoryPanel(settingsDeps, panelsProps);
       if (activeTab.value === 'review') return reviewPanelContent(settingsDeps, panelsProps);

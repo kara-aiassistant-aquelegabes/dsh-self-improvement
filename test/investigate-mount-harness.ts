@@ -93,6 +93,7 @@ function fakeContext(): FakeHarness {
       },
     },
   };
+  // Dispatch one named session event to every handler registered for it.
   const emit: EmitFn = (name: string, ...args: unknown[]): void => {
     for (const fn of handlers.get(name) ?? []) fn(...args);
   };
@@ -162,6 +163,7 @@ interface MountOptions {
   judgeEnabled?: boolean;
 }
 
+/** Mount the plugin against a fake context in a temporary home, with investigation services wired. */
 export function mount(options: MountOptions = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'investigate-mount-'));
   const fake = fakeContext();
@@ -223,6 +225,7 @@ export function fail(
   });
 }
 
+/** Poll a predicate until it holds or the timeout passes, reporting which happened. */
 export async function waitFor(predicate: () => boolean, timeoutMs = 3000): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {

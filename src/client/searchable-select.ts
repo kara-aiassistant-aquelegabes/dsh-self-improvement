@@ -30,6 +30,7 @@ export function createSearchableSelect(deps: SearchableSelectDeps): (
   const { React, Menu, Button } = deps;
   const h = React.createElement;
 
+  /** Render the searchable single-select field with its label, trigger button and options menu. */
   function SearchableSelect({
     label,
     value,
@@ -52,6 +53,7 @@ export function createSearchableSelect(deps: SearchableSelectDeps): (
       disabled: option.disabled === true,
     }));
 
+    /** Close the options menu and clear the search query. */
     function close(): void {
       setOpen(false);
       setQuery('');

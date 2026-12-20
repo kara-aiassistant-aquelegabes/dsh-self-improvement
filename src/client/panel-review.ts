@@ -4,6 +4,7 @@ import { errorMessage } from './shared.js';
 import { memoryLabel, selectField, statusLabel, targetLabel } from './panel-shared.js';
 import type { Cluster, ConsolidateState, PanelReviewProps, PanelSharedDeps, ReviewItem, ReviewRunState, ReviewState, SummaryState } from './types.js';
 
+/** Open the review section and load its state, reporting any failure as a review error. */
 export async function openReview(_deps: PanelSharedDeps, props: PanelReviewProps): Promise<void> {
   const { get, setReviewOpen, setReviewError, setReviewMessage, setReview } = props;
   setReviewOpen(true);
@@ -18,6 +19,7 @@ export async function openReview(_deps: PanelSharedDeps, props: PanelReviewProps
   }
 }
 
+/** Open the consolidate section and load its clusters, reporting any failure as a consolidate error. */
 export async function openConsolidate(_deps: PanelSharedDeps, props: PanelReviewProps): Promise<void> {
   const { get, setConsolidateOpen, setConsolidateError, setConsolidateMessage, setConsolidate } = props;
   setConsolidateOpen(true);
@@ -31,6 +33,7 @@ export async function openConsolidate(_deps: PanelSharedDeps, props: PanelReview
   }
 }
 
+/** Render one review item card with its rule, checks and evidence plus keep, apply, retire and revise controls. */
 function reviewItem(
   deps: PanelSharedDeps,
   props: PanelReviewProps,
@@ -127,10 +130,12 @@ function reviewItem(
   );
 }
 
+/** Render the review section listing applied rules due for review, with manual verdict controls or an agent run button. */
 export function reviewSection(deps: PanelSharedDeps, props: PanelReviewProps): React.ReactElement | null {
   const { h, t } = deps;
   const { Button } = deps.ui;
   const { reviewOpen, review, reviewMode, reviewBusy, reviewRun, reviewMessage, reviewError, narrow, summary, setReviewMode, setReviewOpen, setReview, setReviewError, setReviewMessage, setReviewRun, setReviewBusy, setSummary, send, get } = props;
+  /** Reload the review state and the summary together and return the fresh review state. */
   async function refreshReview() {
     const [nextReview, nextSummary] = await Promise.all([
       get<ReviewState>('/review'),
@@ -141,6 +146,7 @@ export function reviewSection(deps: PanelSharedDeps, props: PanelReviewProps): R
     return nextReview;
   }
 
+  /** Send one review decision for an item (confirming a retirement first), then show a result message and refresh. */
   async function actOnReview(item: ReviewItem, decision: string, extra: Record<string, unknown> = {}): Promise<void> {
     if (decision === 'retire' && !window.confirm(t('reviewConfirmRetire'))) return;
     setReviewBusy(true);
@@ -157,6 +163,7 @@ export function reviewSection(deps: PanelSharedDeps, props: PanelReviewProps): R
     }
   }
 
+  /** Run an agent review in the selected mode, store its result and refresh the review list. */
   async function runAgentReview() {
     setReviewBusy(true);
     setReviewError(undefined);
@@ -239,10 +246,12 @@ export function reviewSection(deps: PanelSharedDeps, props: PanelReviewProps): R
   );
 }
 
+/** Render the consolidate section with mergeable duplicate clusters and any conflicting entry pairs. */
 export function consolidateSection(deps: PanelSharedDeps, props: PanelReviewProps): React.ReactElement | null {
   const { h, t } = deps;
   const { Button } = deps.ui;
   const { consolidateOpen, consolidate, consolidateBusy, consolidateError, consolidateMessage, narrow, setConsolidateOpen, setConsolidateBusy, setConsolidateError, setConsolidateMessage, setConsolidate, send, get, load } = props;
+  /** Merge one cluster's non-canonical entries into its canonical entry after confirmation, then refresh. */
   async function mergeCluster(cluster: Cluster): Promise<void> {
     if (!window.confirm(t('confirmConsolidate'))) return;
     setConsolidateBusy(true);

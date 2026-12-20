@@ -14,6 +14,7 @@ interface FakeSettings {
   update(ns: string, value: unknown, revision: number): Promise<unknown>;
 }
 
+/** A plugin context whose settings service is the given fake, if any. */
 function contextWith(settings: FakeSettings | undefined): PluginContext {
   return { get: (key: string) => (key === 'settings' ? settings : undefined) };
 }

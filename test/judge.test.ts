@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+// Build one choice answer with its confidence.
 const answer = (choice: string, confidence: number) => ({ type: 'choice', choice, confidence });
 
 const healthy = {
@@ -242,6 +243,7 @@ test('authHeaders sends nothing without a secret, and supports a custom header',
 });
 
 test('apiKeyEnv resolves through the credential store before the environment', async () => {
+  // Fake credential store answering one known key name.
   const store = async (name: string) => (name === 'COMMAND_CODE_GOAT_API_KEY' ? 'from-the-store' : undefined);
   const fromStore = await authHeaders({ apiKeyEnv: 'COMMAND_CODE_GOAT_API_KEY' }, store);
   assert.equal(fromStore.headers.Authorization, 'Bearer from-the-store');
@@ -290,6 +292,7 @@ test('askFast speaks both protocols with a fake transport', async () => {
     headers: Record<string, string> | RequestInit['headers'];
   }
   const calls: CapturedFetchCall[] = [];
+  // Fake transport answering both fast protocols and recording each call.
   const fetchImpl = async (url: string, init: { body?: string; headers?: Record<string, string> }) => {
     calls.push({ url, body: JSON.parse(init.body ?? '') as CapturedFetchCall['body'], headers: init.headers });
     if (url.includes('/systemone')) {
@@ -314,6 +317,7 @@ test('askFast speaks both protocols with a fake transport', async () => {
 });
 
 test('askFast surfaces a rejected credential', async () => {
+  // Fake transport that always rejects with a 401 credential failure.
   const fetchImpl = async () => ({ ok: false, status: 401, text: async () => '{"error":"bad key"}' });
   await assert.rejects(
     () => askFast({ config: { kind: 'systemone' }, state: 's', questions: {}, fetchImpl: fetchImpl as unknown as typeof fetch }),

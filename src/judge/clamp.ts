@@ -33,24 +33,28 @@ export function errorBody(error: unknown): string | undefined {
 /** Priority order used when picking which pending entries to judge first. */
 export const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
+/** Whether `text` contains any non-empty marker, case-insensitively. */
 export function matchesMarker(text: string, markers: string[] | undefined): boolean {
   if (!Array.isArray(markers) || markers.length === 0) return false;
   const haystack = String(text ?? '').toLowerCase();
   return markers.some((marker) => marker.length > 0 && haystack.includes(marker.toLowerCase()));
 }
 
+/** Parse `value` as an integer clamped to [`min`, `max`], or `fallback` when it is not finite. */
 export function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   const number = Number.parseInt(String(value ?? ''), 10);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(max, Math.max(min, number));
 }
 
+/** Coerce `value` to a number clamped to [`min`, `max`], or `fallback` when it is not finite. */
 export function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(max, Math.max(min, number));
 }
 
+/** Round `value` to two decimal places, or 0 when it is not finite. */
 export function round(value: unknown): number {
   const number = Number(value);
   return Number.isFinite(number) ? Math.round(number * 100) / 100 : 0;

@@ -3,6 +3,7 @@ import { styles } from './data.js';
 import { isVerdictActive } from './logic.js';
 import { pageCount } from './logic.js';
 import type {
+  JudgeModel,
   MeterOptions,
   NumberInputOptions,
   PanelFilter,
@@ -44,24 +45,31 @@ export function labelOf(t: Translate, prefix: string, value: unknown): string {
   return text === key ? String(value) : text;
 }
 
+/** Localized label for an entry type, falling back to the raw value. */
 export function typeLabel(t: Translate, value: unknown): string {
   return labelOf(t, 'type', value);
 }
+/** Localized label for an entry or promotion status, falling back to the raw value. */
 export function statusLabel(t: Translate, value: unknown): string {
   return labelOf(t, 'status', value);
 }
+/** Localized label for an entry priority, falling back to the raw value. */
 export function priorityLabel(t: Translate, value: unknown): string {
   return labelOf(t, 'priority', value);
 }
+/** Localized label for a memory kind, falling back to the raw value. */
 export function memoryLabel(t: Translate, value: unknown): string {
   return labelOf(t, 'memory', value);
 }
+/** Localized label for a promotion target, falling back to the raw value. */
 export function targetLabel(t: Translate, value: unknown): string {
   return labelOf(t, 'target', value);
 }
+/** Localized label for a review verdict, falling back to the raw value. */
 export function verdictLabel(t: Translate, value: unknown): string {
   return labelOf(t, 'verdict', value);
 }
+/** Localized label for a judge verdict, falling back to the raw value. */
 export function judgementLabel(t: Translate, value: unknown): string {
   return labelOf(t, 'judgement', value);
 }
@@ -232,5 +240,18 @@ export function numberInput(
     style: styles.numberField,
     ...options,
     value: value ?? '',
+  });
+}
+
+/** Return the `provider/id` key of one judge model. */
+export function modelKey(model: JudgeModel): string {
+  return `${model.provider}/${model.id}`;
+}
+
+/** Split `provider/id` keys back into judge model objects. */
+export function modelsFromKeys(keys: readonly string[]): JudgeModel[] {
+  return keys.map((key: string) => {
+    const index = key.indexOf('/');
+    return { provider: key.slice(0, index), id: key.slice(index + 1) };
   });
 }

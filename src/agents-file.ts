@@ -70,6 +70,7 @@ export function agentsTargetOf(config: SweepConfigLike | undefined | null, dshHo
   return configured.length > 0 ? path.resolve(configured) : path.join(dshHome, 'AGENTS.md');
 }
 
+/** Read a file as UTF-8 text, returning an empty string when it does not exist and rethrowing any other error. */
 export function readOrEmpty(file: string): string {
   try {
     return fs.readFileSync(file, 'utf8');
@@ -200,6 +201,7 @@ export function removeRuleRaw(
   return { path: target, changed: true };
 }
 
+/** Remove one rule bullet from a file under its lock, reporting a missing line instead of treating it as success. */
 export function removeRule(
   target: string,
   rule: string,
@@ -230,6 +232,7 @@ export function replaceRuleRaw(
   return { path: target, changed: true };
 }
 
+/** Insert one rule under the learned-rules heading under the target's lock, skipping a rule already present. */
 export function insertUnderHeading(
   target: string,
   snippet: string,
@@ -240,6 +243,7 @@ export function insertUnderHeading(
   return withLock(target, () => insertUnderHeadingRaw(target, snippet, rule, entryId, logger));
 }
 
+/** Replace one rule bullet's text under the target's lock, keeping its indentation and provenance. */
 export function replaceRule(
   target: string,
   oldRule: string,

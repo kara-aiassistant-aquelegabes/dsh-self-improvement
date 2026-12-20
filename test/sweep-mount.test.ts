@@ -33,7 +33,7 @@ function fakeContext(): FakeContext {
   return ctx;
 }
 
-/** @returns {string} */
+/** Create a fresh temporary directory for one sweep-mount test. */
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'sweep-mount-'));
 }

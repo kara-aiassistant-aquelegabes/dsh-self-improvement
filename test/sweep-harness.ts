@@ -21,7 +21,7 @@ interface StoreWithEntryOptions {
   autoResolve?: SweepConfigLike['autoResolve'];
 }
 
-/** @returns {string} */
+/** Create a fresh temporary directory for one sweep fixture. */
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'sweep-'));
 }
@@ -117,4 +117,5 @@ export function storeWithEntry(options: StoreWithEntryOptions = {}) {
   return { store, dir, entryId: entry.id, config };
 }
 
+/** Run the sweep over the given store and config. */
 export const run = (store: StoreLike, config: SweepConfigLike, dshHome?: string) => sweep(store, { config, dshHome: dshHome ?? '' });

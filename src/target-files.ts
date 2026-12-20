@@ -37,6 +37,7 @@ function writeSkillRaw(target: string, snippet: string, rule: string, entryId: s
   return { path: target, created: true };
 }
 
+/** Create one whole skill file under the target's lock, refusing to overwrite a different existing skill. */
 export function writeSkill(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile {
   return withLock(target, () => writeSkillRaw(target, snippet, rule, entryId, logger));
 }
@@ -65,6 +66,7 @@ function writeScopedRuleRaw(
   return { path: target, created: true };
 }
 
+/** Create one whole scoped rule file under the target's lock, refusing to overwrite a different existing rule. */
 export function writeScopedRule(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile {
   return withLock(target, () => writeScopedRuleRaw(target, snippet, rule, entryId, logger));
 }

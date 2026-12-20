@@ -61,6 +61,7 @@ export interface RegisteredTools {
   dispose(): void;
 }
 
+/** Register the model-callable learning tools and return sync and dispose handles for language changes and teardown. */
 export function registerTools(ctx: PluginContext, deps: RegisterToolsDeps): RegisteredTools {
   if (ctx.tools === undefined) return { sync: () => {}, dispose: () => {} };
   const { store, configOf, dshHome, judge, onApplied } = deps;

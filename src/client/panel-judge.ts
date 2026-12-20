@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { styles } from './data.js';
 import { errorMessage } from './shared.js';
-import { fieldRow, numberInput, selectField, textInput } from './panel-shared.js';
+import { fieldRow, modelKey, modelsFromKeys, numberInput, selectField, textInput } from './panel-shared.js';
 import type {
   JudgeAuto,
   JudgeEscalation,
@@ -17,6 +17,7 @@ import type {
   SelectOption,
 } from './types.js';
 
+/** Start a judge run for the given entry ids (or the pending batch), then poll its state until it finishes and reload. */
 export async function runJudge(deps: PanelSharedDeps, props: PanelJudgeProps, ids?: string[]): Promise<void> {
   const { t } = deps;
   const { send, get, load, setJudgeBusy, setJudgeResult, setJudge } = props;
@@ -54,6 +55,7 @@ export async function runJudge(deps: PanelSharedDeps, props: PanelJudgeProps, id
   }
 }
 
+/** Render the judge card with model and fast-stage settings, escalation thresholds, auto-judge and privacy controls. */
 export function judgeSection(deps: PanelSharedDeps, props: PanelJudgeProps): React.ReactElement | null {
   const { h, t } = deps;
   const { Button, Switch, SearchableMultiSelect } = { ...deps.ui, SearchableMultiSelect: deps.SearchableMultiSelect };
@@ -88,6 +90,7 @@ export function judgeSection(deps: PanelSharedDeps, props: PanelJudgeProps): Rea
   }));
   const usingDefaultModel = (judgeForm?.models ?? []).length === 0;
 
+  /** Save the judge form (models, prompt and stage settings), adopt the saved config and reload. */
   async function saveJudge(): Promise<void> {
     if (judgeForm === undefined) return;
     setJudgeSaved(false);
@@ -109,6 +112,7 @@ export function judgeSection(deps: PanelSharedDeps, props: PanelJudgeProps): Rea
     }
   }
 
+  /** Reset the judge prompt to the default and adopt the returned config. */
   async function resetPrompt(): Promise<void> {
     try {
       const payload = await send<JudgeSavePayload>('/judge', { op: 'reset-prompt' });
@@ -119,6 +123,7 @@ export function judgeSection(deps: PanelSharedDeps, props: PanelJudgeProps): Rea
     }
   }
 
+  /** Probe the fast judge configuration and store the probe result for display. */
   async function testFast(): Promise<void> {
     setProbe({ pending: true });
     try {
@@ -129,17 +134,7 @@ export function judgeSection(deps: PanelSharedDeps, props: PanelJudgeProps): Rea
     }
   }
 
-  function modelKey(model: JudgeModel): string {
-    return `${model.provider}/${model.id}`;
-  }
-
-  function modelsFromKeys(keys: readonly string[]): JudgeModel[] {
-    return keys.map((key: string) => {
-      const index = key.indexOf('/');
-      return { provider: key.slice(0, index), id: key.slice(index + 1) };
-    });
-  }
-
+  /** Replace the judge form models from the selected keys, capped at three, and mark the form unsaved. */
   function setJudgeModels(keys: string[]): void {
     setJudgeSaved(false);
     setJudgeForm((current) => {
@@ -148,6 +143,7 @@ export function judgeSection(deps: PanelSharedDeps, props: PanelJudgeProps): Rea
     });
   }
 
+  /** Toggle between using the default model (no explicit models) and the first available provider model. */
   function toggleDefaultModel(next: boolean): void {
     setJudgeSaved(false);
     setJudgeForm((current) => {
@@ -158,21 +154,25 @@ export function judgeSection(deps: PanelSharedDeps, props: PanelJudgeProps): Rea
     });
   }
 
+  /** Merge a patch into the judge form fast-stage settings and mark the form unsaved. */
   function patchFast(patch: Partial<JudgeFast>): void {
     setJudgeSaved(false);
     setJudgeForm((current) => (current === undefined ? current : { ...current, fast: { ...current.fast, ...patch } }));
   }
 
+  /** Merge a patch into the judge form escalation thresholds and mark the form unsaved. */
   function patchEscalation(patch: Partial<JudgeEscalation>): void {
     setJudgeSaved(false);
     setJudgeForm((current) => (current === undefined ? current : { ...current, escalation: { ...current.escalation, ...patch } }));
   }
 
+  /** Merge a patch into the judge form auto-judge settings and mark the form unsaved. */
   function patchAuto(patch: Partial<JudgeAuto>): void {
     setJudgeSaved(false);
     setJudgeForm((current) => (current === undefined ? current : { ...current, auto: { ...current.auto, ...patch } }));
   }
 
+  /** Merge a patch into the judge form privacy settings and mark the form unsaved. */
   function patchPrivacy(patch: Partial<JudgePrivacy>): void {
     setJudgeSaved(false);
     setJudgeForm((current) => (current === undefined ? current : { ...current, privacy: { ...current.privacy, ...patch } }));

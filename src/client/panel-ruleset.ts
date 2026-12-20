@@ -10,10 +10,12 @@ import type {
   RulesetState,
 } from './types.js';
 
+/** Render the ruleset card with audit status counts, freshness, re-audit and export actions and per-rule details. */
 export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps): React.ReactElement | null {
   const { h, t } = deps;
   const { Button } = deps.ui;
   const { ruleset, rulesetOpen, rulesetBusy, rulesetMessage, rulesetError, narrow, setRuleset, setRulesetOpen, setRulesetBusy, setRulesetMessage, setRulesetError, get, send } = props;
+  /** Reload the ruleset state from the host, reporting any failure as a ruleset error. */
   async function refreshRuleset() {
     setRulesetError(undefined);
     try {
@@ -23,6 +25,7 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
     }
   }
 
+  /** Trigger a ruleset audit (with a 60 second timeout), then show the outcome and refresh the state. */
   async function reAuditRuleset() {
     setRulesetBusy(true);
     setRulesetError(undefined);
@@ -54,6 +57,7 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
     }
   }
 
+  /** Export the ruleset policy, show the returned instructions and refresh the state. */
   async function exportRuleset() {
     setRulesetBusy(true);
     setRulesetError(undefined);
@@ -74,6 +78,7 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
   const report = ruleset.report;
   const reportRows = Array.isArray(report?.rows) ? report.rows : [];
   const reportSummary = report?.summary ?? {};
+  /** Return the localized label for a ruleset row status, falling back to the raw value. */
   const rulesetStatusLabel = (value: string): string => {
     const labels: Record<string, string> = {
       pass: t('rulesetPass'),
@@ -84,8 +89,10 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
     };
     return labels[value] ?? value;
   };
+  /** Return the display color for a ruleset row status. */
   const statusColor = (value: string): string =>
     value === 'violation' ? 'var(--dsw-alias-state-error-primary)' : value === 'warn' ? 'var(--dsw-alias-state-warning-primary)' : 'var(--dsw-alias-label-secondary)';
+  /** Return a row's detail text, translating the undeclared-predicate case for unknown rows. */
   const rowDetail = (row: RulesetRow): string =>
     row.status === 'unknown' && /未声明谓词|semantic 规则/.test(String(row.detail ?? '')) ? t('rulesetNoPredicate') : row.detail || '';
   return h(

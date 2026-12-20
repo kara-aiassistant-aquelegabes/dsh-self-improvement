@@ -78,6 +78,7 @@ export const PROMOTE_JSON = JSON.stringify({
   target: 'agents-global',
 });
 
+/** Build a judge over a temporary store with fake fast and LLM transports, plus one seeded entry. */
 export function setup(options: SetupOptions = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'judge-engine-'));
   const store = openStore({ dir });
@@ -93,6 +94,7 @@ export function setup(options: SetupOptions = {}) {
   });
 
   const calls: FakeCalls = { fast: 0, llm: 0, prepare: [], streams: [] };
+  // Answer fast-judge requests locally, counting calls and optionally failing.
   const fetchImpl = async () => {
     calls.fast += 1;
     if (options.fastThrows === true) throw new Error('endpoint down');
@@ -152,6 +154,7 @@ export function setup(options: SetupOptions = {}) {
 
   return { dir, store, judge, calls, entry };
 }
+/** Read one stage's rows from the judge log file in the given directory. */
 export function judgeLogLines(dir: string, stage = 'text'): JudgeLogLine[] {
   const file = path.join(dir, 'judge-log.jsonl');
   if (!fs.existsSync(file)) return [];

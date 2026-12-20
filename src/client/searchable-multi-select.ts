@@ -30,6 +30,7 @@ export function createSearchableMultiSelect(deps: SearchableMultiSelectDeps): (
   const { React, Input, Checkbox, Button } = deps;
   const h = React.createElement;
 
+  /** Render the searchable multi-select field with its trigger, search input and checkbox options. */
   function SearchableMultiSelect({
     label,
     values,
@@ -50,6 +51,7 @@ export function createSearchableMultiSelect(deps: SearchableMultiSelectDeps): (
     const selectedOptions = options.filter((option) => selectedSet.has(option.value));
     const visible = filterOptions(options, query);
 
+    /** Close the dropdown panel and clear the search query. */
     function close(): void {
       setOpen(false);
       setQuery('');
@@ -57,11 +59,13 @@ export function createSearchableMultiSelect(deps: SearchableMultiSelectDeps): (
 
     React.useEffect(() => {
       if (!open) return undefined;
+      /** Close the panel when a pointer press lands outside the field root. */
       function onPointerDown(event: PointerEvent): void {
         if (rootRef.current !== null && event.target instanceof Node && !rootRef.current.contains(event.target)) {
           close();
         }
       }
+      /** Close the panel when the Escape key is pressed. */
       function onKeyDown(event: KeyboardEvent): void {
         if (event.key === 'Escape') close();
       }
@@ -74,6 +78,7 @@ export function createSearchableMultiSelect(deps: SearchableMultiSelectDeps): (
       };
     }, [open]);
 
+    /** Toggle one option value in the selection and report the new values. */
     function toggle(optionValue: string): void {
       const next = selectedSet.has(optionValue)
         ? values.filter((item) => item !== optionValue)

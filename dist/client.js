@@ -1846,6 +1846,15 @@ function numberInput(deps, value, options) {
     value: value ?? ""
   });
 }
+function modelKey(model) {
+  return `${model.provider}/${model.id}`;
+}
+function modelsFromKeys(keys) {
+  return keys.map((key) => {
+    const index = key.indexOf("/");
+    return { provider: key.slice(0, index), id: key.slice(index + 1) };
+  });
+}
 
 // src/client/panel-entries.ts
 function entriesFilters(deps, props) {
@@ -2389,15 +2398,6 @@ function judgeSection(deps, props) {
     } catch (failure) {
       setProbe({ ok: false, problem: errorMessage(failure) });
     }
-  }
-  function modelKey(model) {
-    return `${model.provider}/${model.id}`;
-  }
-  function modelsFromKeys(keys) {
-    return keys.map((key) => {
-      const index = key.indexOf("/");
-      return { provider: key.slice(0, index), id: key.slice(index + 1) };
-    });
   }
   function setJudgeModels(keys) {
     setJudgeSaved(false);

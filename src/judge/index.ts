@@ -45,10 +45,12 @@ export function createJudge(deps: JudgeDeps): JudgeEngine {
   const { store, configOf, dshHome } = deps;
   const logger = deps.logger;
   const scrubText: (text: string) => string = typeof deps.scrub === 'function' ? deps.scrub : (text) => String(text ?? '');
+  /** Scrubbed, clipped snippet of one text value for the judge prompt, or undefined when empty. */
   const rawSnippet = (text: unknown): string | undefined =>
     typeof text === 'string' && text.length > 0 ? scrubText(text).slice(0, 500) : undefined;
   const state: JudgeRunState = { running: false, startedAt: undefined, finishedAt: undefined, lastResult: undefined };
 
+  /** Judge limits from the plugin configuration, clamped to their ranges. */
   function pluginsLimits(): PluginJudgeLimits {
     const config = configOf() ?? ({} as ConfigShape);
     const judge = config.judge ?? {};
@@ -62,14 +64,17 @@ export function createJudge(deps: JudgeDeps): JudgeEngine {
     };
   }
 
+  /** Read the judge.json config file from the store directory. */
   function judgeFile() {
     return readJudgeConfig(store.dir);
   }
 
+  /** Resolve the stage-2 model list for one judge file config. */
   function resolveModels(config: JudgeFileConfig): { models: JudgeModelSelection[]; source: string } {
     return resolveJudgeModels(config, deps.defaultModelOf);
   }
 
+  /** Read up to maxChars of the deployment AGENTS.md for the prompt, or empty when unreadable or disabled. */
   function agentsExcerpt(maxChars: number): string {
     if (!Number.isFinite(maxChars) || maxChars <= 0) return '';
     try {
@@ -80,6 +85,7 @@ export function createJudge(deps: JudgeDeps): JudgeEngine {
     }
   }
 
+  /** Pattern summaries from store stats for the judge prompt, or empty on failure. */
   function patternsOf(): PatternSummary[] {
     try {
       return store.stats().patterns ?? [];
@@ -148,6 +154,7 @@ export function createJudge(deps: JudgeDeps): JudgeEngine {
     return rows.slice(0, cap);
   }
 
+  /** One store entry by id, as the judge target lookup. */
   function entryOf(id: unknown): StoreEntry | undefined {
     return store.get(String(id));
   }
@@ -157,6 +164,7 @@ export function createJudge(deps: JudgeDeps): JudgeEngine {
   const autoWindow: number[] = [];
   let draining = false;
 
+  /** Whether the automatic judge is still under its hourly budget. */
   function autoAllowed(maxPerHour: number): boolean {
     const now = Date.now();
     while (autoWindow.length > 0 && now - (autoWindow[0] as number) > 3_600_000) autoWindow.shift();
@@ -190,6 +198,7 @@ export function createJudge(deps: JudgeDeps): JudgeEngine {
     return { queued: true };
   }
 
+  /** Drain the automatic judgment queue one entry at a time. */
   async function drainAuto() {
     if (draining) return;
     draining = true;

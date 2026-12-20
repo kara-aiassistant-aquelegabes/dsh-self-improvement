@@ -113,6 +113,7 @@ export function clusterEntries(store: StoreLike, config: Partial<ConfigShape> = 
     });
 
   const parent: number[] = rows.map((_, index) => index);
+  /** Return the root of a union-find set, compressing the path from index to that root. */
   function find(index: number): number {
     let current = index;
     while (parent[current] !== current) {
@@ -128,6 +129,7 @@ export function clusterEntries(store: StoreLike, config: Partial<ConfigShape> = 
     }
     return current;
   }
+  /** Merge the union-find sets containing a and b by pointing one root at the other. */
   function union(a: number, b: number): void {
     const rootA = find(a);
     const rootB = find(b);

@@ -154,6 +154,7 @@ test('an investigation id names the day and stays short', () => {
 
 test('the record file keeps one JSON line per case and is scrubbed', () => {
   const dir = tempDir();
+  // Replace GitHub-token-shaped strings with a redaction marker.
   const redact = (text: string) => String(text).replace(/ghp_[A-Za-z0-9]+/g, '[redacted]');
   const first = appendInvestigation(
     dir,

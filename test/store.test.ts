@@ -6,12 +6,12 @@ import { test } from 'node:test';
 import { openStore, StoreError } from '../dist/store.js';
 import { dateStamp } from '../dist/ids.js';
 
-/** @returns {string} an empty store directory */
+/** Create a fresh empty temporary store directory. */
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'self-improvement-'));
 }
 
-/** @param {string} dir @param {string} name */
+/** Read one file from a store directory as UTF-8 text. */
 function read(dir: string, name: string) {
   return fs.readFileSync(path.join(dir, name), 'utf8');
 }

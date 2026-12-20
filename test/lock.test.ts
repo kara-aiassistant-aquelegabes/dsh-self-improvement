@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { LockError, withLock } from '../dist/lock.js';
 
+/** Return a fresh file path inside a new temporary directory. */
 function tempFile() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lock-'));
   return path.join(dir, 'file.txt');

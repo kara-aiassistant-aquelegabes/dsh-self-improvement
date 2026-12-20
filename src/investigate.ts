@@ -288,6 +288,7 @@ function liveParent(agents: AgentRegistryLike | undefined | null, sessionId: unk
   }
 }
 
+/** Return the milliseconds left until a deadline, never below zero. */
 function remaining(deadline: number): number {
   return Math.max(0, deadline - Date.now());
 }
