@@ -193,7 +193,9 @@ by itself. The sequence is fixed:
 1. `learning_promote` with the entry id and a target: `agents-global`,
    `agents-project`, `agents-scoped` or `skill`. For `agents-scoped`, pass
    `paths`, the globs the rule applies to. When the rule needs an audit, pass
-   `check` as a dsh-ruleset bind; without a check the audit reads `unknown`.
+   `check` as a dsh-ruleset bind; for a mechanically checkable rule, generate
+   the bind with `ruleset_parse` and pass it as `check`, while semantic rules
+   stay unbound; without a check the audit reads `unknown`.
 2. Show the user the rule, the path and the snippet. One short block, not a
    lecture.
 3. On yes, write the snippet with your ordinary file tools, then
@@ -224,7 +226,7 @@ plugin writes the rule for you:
    The promotion is still staged: fix the rule or choose another target, or record
    `rejected` with the reason.
 
-The bar is still in `lib/rules.js`: empty, too long, more than two lines or a
+The bar is still in `src/rules.js`: empty, too long, more than two lines or a
 hedge is refused and the promotion closes as `rejected`. The manual proposal
 code, the panel buttons and the `/promotion` route are still there; they are
 simply not used while the mode is `agent`.

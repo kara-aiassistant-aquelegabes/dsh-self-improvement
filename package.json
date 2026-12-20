@@ -3,18 +3,21 @@
   "version": "0.8.1",
   "description": "Self-improvement loop for the DSH agent: a Markdown learning store, seven tools, automatic recall, a promotion ledger that can stay manual or be settled by the agent, and a review of the rules already accepted.",
   "type": "module",
-  "main": "lib/index.js",
+  "main": "dist/index.js",
   "exports": {
-    ".": "./lib/index.js",
-    "./client": "./client.js",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": "./dist/client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
-    "lib",
+    "dist",
+    "config.json",
     "skill",
-    "client.js",
     "cordis.patch.yml",
     "locale",
     "icon.svg",
@@ -24,12 +27,14 @@
     "scripts"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "check": "node scripts/check.mjs",
-    "test:coverage": "node --test --experimental-test-coverage test/*.test.mjs",
+    "test": "npm run typecheck && node --test test/*.test.ts",
+    "test:coverage": "node --test --experimental-test-coverage test/*.test.ts",
     "repair-session-log": "node scripts/repair-session-log.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "smoke:panel": "node scripts/smoke-panel.mjs"
+    "smoke:panel": "node scripts/smoke-panel.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-client.mjs",
+    "typecheck": "tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "pretest": "npm run build"
   },
   "keywords": [
     "dsh",
@@ -55,7 +60,7 @@
     "url": "https://github.com/kara-aiassistant-aquelegabes/dsh-self-improvement/issues"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "dsh": {
     "bundle": {
@@ -71,7 +76,13 @@
     "@deepseek-ai/schemastery": "*"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "3.20.0",
     "esbuild": "0.28.2",
-    "playwright": "^1.56.0"
-  }
+    "playwright": "^1.56.0",
+    "@types/node": "24.9.2",
+    "@types/react": "19.3.4",
+    "typescript": "5.9.3"
+  },
+  "types": "dist/index.d.ts"
 }

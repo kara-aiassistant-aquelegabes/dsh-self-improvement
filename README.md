@@ -172,7 +172,7 @@ mode the judge applies the rule through the shared writer and the entry becomes
 `promoted`; the proposal, the `/promotion` route and the panel buttons remain for
 manual mode. Verdicts below `minConfidenceToApply` are recorded without changing
 the status, which is how a shaky deny stays visible instead of quietly deleting a
-lesson. A `promote` whose rule fails the bar in `lib/rules.js` produces no rule,
+lesson. A `promote` whose rule fails the bar in `src/rules.js` produces no rule,
 so that case is handed back to the agent instead of reading as settled.
 
 **When it runs.** Every new entry is judged automatically. `learning_log` queues
@@ -368,7 +368,7 @@ noise, and because an entry that never repeats sits in `pending` for good.
 reading the diff. What you do not give up is the bar, the deduplication, the
 backup or the provenance.
 
-- The bar is code, in `lib/rules.js`: a rule that is empty, over 320 characters,
+- The bar is code, in `src/rules.js`: a rule that is empty, over 320 characters,
   more than two lines, or that hedges (`consider`, `try to`) is refused, and the
   promotion is closed as `rejected` with the reason instead of staying pending.
   The same module builds the proposal a person approves, so both paths agree on
@@ -542,9 +542,20 @@ A rule can carry an optional `check`, a dsh-ruleset bind. For example:
 {"type":"regex","sources":"commands","pattern":"^git push","target":"cmd"}
 ```
 
-`learning_promote` and `learning_update` accept `check` as JSON. A rule without a
-check is exported without a bind, and dsh-ruleset reports it as `unknown`, never
-`pass`. That is the correct result for a semantic rule.
+`learning_promote` and `learning_update` accept `check` as JSON. For a
+mechanically checkable rule, generate the bind with `ruleset_parse` and pass it
+as `check`; semantic rules stay unbound. A rule without a check is exported
+without a bind, and dsh-ruleset reports it as `unknown`, never `pass`. That is
+the correct result for a semantic rule.
+
+The Audit card shows check coverage (applied, checked, without a check) and
+lists applied rules that have none. **Generate check** asks the ruleset to parse
+the rule; a mechanical suggestion shows its type, explanation and origin, and
+**Save check** attaches it, exports the policy and re-audits. A semantic
+suggestion stays without a check. The export reconciles on mount and skips
+the write entirely when the policy already matches, and a managed rule whose
+promotion record vanished from the store is preserved and reported instead of
+deleted.
 
 **Automation.** With `ruleset.autoExport` on, applying or reviewing a rule
 exports the policy without a click. The card marks the audit **stale** when the
@@ -657,7 +668,7 @@ each file is preserved and ignored, which is the safe place for your own notes.
 
 ## Configuration
 
-All defaults are in `lib/config.js`. The gear button in the panel header opens
+All defaults are in `src/config.ts`. The gear button in the panel header opens
 this bundle's page in the Plugins panel. That page registers a
 `plugins.bundle.config` section, keyed by the package name, with four tabs:
 **General** (content language, decision mode, store directory and version),
@@ -843,13 +854,16 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 
 ## Development
 
-The panel source lives in `client/src`. `client.js` is generated; edit the source,
-not the bundle.
+TypeScript throughout (Node 24). The host source lives in `src/`, the browser
+client in `src/client/`, and `dist/` holds the generated build output that the
+package actually ships, `dist/` included: edit the source, rebuild, and commit
+the regenerated `dist/` in the same change. A tag install never runs a build
+step, so the committed `dist/` is the code that runs.
 
 ```bash
-npm run build:client   # rebuild client.js
-npm run check          # syntax check lib, scripts and client/src
-npm test               # host and pure client logic
+npm run build          # tsc host build plus the client bundle into dist/
+npm run typecheck      # browser client and test types
+npm test               # build, typecheck, then the full suite against dist/
 ```
 
 The browser smoke test is opt-in because it needs the authenticated DSH URL:
@@ -867,18 +881,21 @@ npm test        # node --test; peer packages are the only runtime dependencies
 Layout:
 
 ```
-lib/index.js      Config, apply, signal listener, nudge
-lib/investigate.js  child prompt, deadline, case runner, investigations.ndjson
-lib/store.js      parse/serialize, recurrence, atomic writes, backups, limits
-lib/parse.js      block grammar, surgical edits
-lib/promote.js    target resolution, rule validation, snippets
-lib/tools.js      the seven model-callable tools
-lib/route.js      panel HTTP surface
-lib/provider.js   the skill, read from disk
-client.js         generated panel bundle (edit client/src)
-client/src/       panel source: locales, data, shared controls, searchable selects, logic, panel, settings, entry
-skill/            the skill and its references
-scripts/          build-client.mjs, smoke-panel.mjs, check.mjs, repair-session-log.mjs
+src/index.ts        Config, apply, composition root
+src/session-watch.ts  per-session detection state, notices, investigations
+src/session-events.ts session/event listener and turn-stopping notices
+src/store.ts        the Markdown store facade (read/write split alongside)
+src/parse.ts        block grammar, surgical edits
+src/promote.ts      target resolution, rule validation, snippets
+src/tools.ts        the seven model-callable tools (split by tool family)
+src/route.ts        panel HTTP dispatch; route-ruleset.ts and route-judge.ts hold the handlers
+src/ruleset.ts      the dsh-ruleset bridge: policy export
+src/judge/          the judge engine, its stages and its config file
+src/provider.ts     the bundled skill, read from disk
+src/client/         panel source: locales, data, shared controls, searchable selects, logic, sections, settings, entry
+dist/               generated host build and client bundle (committed)
+skill/              the skill and its references
+scripts/            build-client.mjs, smoke-panel.mjs, repair-session-log.mjs
 ```
 
 ## Releases

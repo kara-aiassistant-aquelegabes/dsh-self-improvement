@@ -207,6 +207,7 @@ function expand(target) {
 /** Default location of the harness packages inside this container. */
 const DEFAULT_DSH_ROOT = '/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai';
 
+/** Repair every session log named on the command line, writing only with --write. */
 async function main(argv) {
   const write = argv.includes('--write') && !argv.includes('--dry-run');
   const rootAt = argv.indexOf('--dsh-root');

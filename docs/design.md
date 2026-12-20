@@ -65,7 +65,7 @@ the tool supports, including `skill`.
 **Automatic application is off, and turning it on is a trade.** A person who sets
 `promotion.autoApply` gives up reading the diff; that is what the switch is for,
 and leaving it off keeps the paragraph above literally true. What replaces the
-reader is code: `lib/rules.js` refuses an empty rule, a paragraph, more than two
+reader is code: `src/rules.js` refuses an empty rule, a paragraph, more than two
 lines, or a hedge, and closes the promotion as `rejected` rather than leaving it
 pending. The write is idempotent, auditable (the previous file is kept beside it,
 capped at 20 copies) and traceable (the bullet carries the entry id and its

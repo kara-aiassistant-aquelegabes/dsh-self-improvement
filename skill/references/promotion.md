@@ -176,7 +176,7 @@ What the pass does, so you can explain it:
 - Only `agents-global` qualifies for the background pass. A `skill` promotion is
   written by the tool or the judge in agent mode, and waits for a person in manual
   mode.
-- The rule must pass the bar in `lib/rules.js`: not empty, at most 320 characters,
+- The rule must pass the bar in `src/rules.js`: not empty, at most 320 characters,
   at most two lines, and no hedge like "consider" or "try to". A rule that fails
   is closed as `rejected` with the reason recorded in `Resolution`.
 - A rule already in the file is recorded as `applied` without a second write.
