@@ -11,9 +11,40 @@
  */
 
 import { clip, neutralize } from './prompt.js';
+import type { PatternSummary, PromptEntry } from './prompt.js';
+import type { EntryRow } from '../types.js';
+
+/** One typed question in the shape the decision endpoint accepts. */
+export interface FastQuestionSpec {
+  type: string;
+  instructions: string;
+  criteria: Record<string, string>;
+}
+
+/** Context accepted by `buildFastState`. */
+export interface FastStateContext {
+  agentsExcerpt?: string;
+  patterns?: PatternSummary[];
+  maxChars?: number;
+  maxAgentsChars?: number;
+}
+
+/** One normalized choice answer. */
+export interface ChoiceAnswer {
+  choice: string;
+  confidence: number;
+}
+
+/** Result of `composeVerdict`. */
+export interface ComposedVerdict {
+  verdict: string;
+  confidence: number;
+  decisive: string | undefined;
+  missing: string[];
+}
 
 /** The four typed questions, in the shape the decision endpoint accepts. */
-export const FAST_QUESTIONS = {
+export const FAST_QUESTIONS: Record<string, FastQuestionSpec> = {
   durabilidade: {
     type: 'choice',
     instructions:
@@ -59,18 +90,11 @@ export const FAST_QUESTIONS = {
 /**
  * The state the classifier reads.
  *
- * @param {object} entry - store row.
- * @param {object} context
- * @param {string} [context.agentsExcerpt]
- * @param {Array<{pattern: string, count: number}>} [context.patterns]
- * @param {number} [context.maxChars]
- * @param {number} [context.maxAgentsChars]
- * @returns {string}
  */
-export function buildFastState(entry, context = {}) {
+export function buildFastState(entry: PromptEntry | EntryRow, context: FastStateContext = {}): string {
   const maxChars = Number(context.maxChars) > 0 ? Number(context.maxChars) : 4000;
   const maxAgents = Number(context.maxAgentsChars) > 0 ? Number(context.maxAgentsChars) : 4000;
-  const lines = [
+  const lines: string[] = [
     `ENTRY ${entry.id}`,
     `type: ${entry.type} | priority: ${entry.priority} | area: ${entry.area} | scope: ${entry.scope}`,
     `memory: ${entry.memory || 'lesson'}`,
@@ -96,19 +120,19 @@ export function buildFastState(entry, context = {}) {
 }
 
 /**
- * @param {unknown} answer @returns {{choice: string, confidence: number}|undefined}
  */
-function choiceOf(answer) {
+function choiceOf(answer: unknown): ChoiceAnswer | undefined {
   if (answer === null || typeof answer !== 'object') return undefined;
-  const confidence = Number(answer.confidence);
+  const record = answer as Record<string, unknown>;
+  const confidence = Number(record.confidence);
   const normalized = Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0.5;
-  if (typeof answer.choice === 'string' && answer.choice.length > 0) {
-    return { choice: answer.choice, confidence: normalized };
+  if (typeof record.choice === 'string' && record.choice.length > 0) {
+    return { choice: record.choice, confidence: normalized };
   }
-  const probabilities = answer.probabilities;
+  const probabilities = record.probabilities;
   if (probabilities === null || typeof probabilities !== 'object') return undefined;
-  let best;
-  for (const [choice, value] of Object.entries(probabilities)) {
+  let best: { choice: string; probability: number } | undefined;
+  for (const [choice, value] of Object.entries(probabilities as Record<string, unknown>)) {
     const probability = Number(value);
     if (!Number.isFinite(probability)) continue;
     if (best === undefined || probability > best.probability) best = { choice, probability };
@@ -123,12 +147,10 @@ function choiceOf(answer) {
  * Rules run in order and the first one that fires wins, so a duplicate is a
  * duplicate even when the entry is otherwise well written.
  *
- * @param {object} answers - `{durabilidade, duplicata, acionabilidade, promocao}`
- * @returns {{verdict: string, confidence: number, decisive: string|undefined, missing: string[]}}
  */
-export function composeVerdict(answers) {
-  const read = {};
-  const missing = [];
+export function composeVerdict(answers: Record<string, unknown> | undefined | null): ComposedVerdict {
+  const read: Record<string, ChoiceAnswer> = {};
+  const missing: string[] = [];
   for (const name of Object.keys(FAST_QUESTIONS)) {
     const value = choiceOf(answers?.[name]);
     if (value === undefined) missing.push(name);
@@ -138,10 +160,11 @@ export function composeVerdict(answers) {
     return { verdict: 'needs-evidence', confidence: 0, decisive: undefined, missing };
   }
 
-  const durability = read.durabilidade;
-  const duplicate = read.duplicata;
-  const actionable = read.acionabilidade;
-  const promotion = read.promocao;
+  // The missing check above guarantees every question was read.
+  const durability = read.durabilidade as ChoiceAnswer;
+  const duplicate = read.duplicata as ChoiceAnswer;
+  const actionable = read.acionabilidade as ChoiceAnswer;
+  const promotion = read.promocao as ChoiceAnswer;
 
   if (durability.choice === 'ruido') {
     return { verdict: 'deny', confidence: durability.confidence, decisive: 'durabilidade', missing };

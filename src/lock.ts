@@ -16,30 +16,41 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Options accepted by `withLock`. */
+export interface WithLockOptions {
+  timeoutMs?: number;
+  staleMs?: number;
+}
+
 /** A lock that could not be acquired before the deadline. */
 export class LockError extends Error {
-  /** @param {string} message */
-  constructor(message, code = 'busy') {
+  readonly code: string;
+
+  constructor(message: string, code: string = 'busy') {
     super(message);
     this.name = 'LockError';
     this.code = code;
   }
 }
 
-/** @param {number} ms */
-function sleep(ms) {
+/** Sleep synchronously for `ms` milliseconds. */
+function sleep(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** The `code` property of a thrown value, when it carries one. */
+function errorCode(error: unknown): unknown {
+  if (error !== null && typeof error === 'object' && 'code' in error) {
+    // Node fs errors carry a string `code`; read it without trusting the shape.
+    return (error as { code?: unknown }).code;
+  }
+  return undefined;
 }
 
 /**
  * Run one callback while holding the lock for `file`.
- *
- * @param {string} file - the file the callback will write.
- * @param {() => any} fn
- * @param {{timeoutMs?: number, staleMs?: number}} [options]
- * @returns {any}
  */
-export function withLock(file, fn, options = {}) {
+export function withLock<T>(file: string, fn: () => T, options: WithLockOptions = {}): T {
   const timeoutMs = Math.max(1, Number(options.timeoutMs ?? 250));
   const staleMs = Math.max(1, Number(options.staleMs ?? 30000));
   const lock = `${file}.lock`;
@@ -56,11 +67,11 @@ export function withLock(file, fn, options = {}) {
         try {
           fs.unlinkSync(lock);
         } catch (error) {
-          if (error?.code !== 'ENOENT') throw error;
+          if (errorCode(error) !== 'ENOENT') throw error;
         }
       }
     } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
+      if (errorCode(error) !== 'EEXIST') throw error;
       let stale = false;
       try {
         const stat = fs.statSync(lock);

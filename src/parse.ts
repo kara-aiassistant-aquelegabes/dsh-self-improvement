@@ -21,6 +21,8 @@
  * @module dsh-self-improvement/parse
  */
 
+import type { ParsedBlock } from './types.js';
+
 /** Entry ids look like LRN-20261204-001 or ERR-20261204-A3F. */
 export const ID_PATTERN = /^[A-Z]{3}-\d{8}-[A-Z0-9]{3}$/;
 
@@ -71,14 +73,14 @@ export const FIELD_ORDER = [
 ];
 
 /** Also "see also", "See  Also" and "see_also". */
-export function normalizeFieldName(name) {
+export function normalizeFieldName(name: string): string {
   return name.trim().toLowerCase().replace(/[\s_]+/g, '-');
 }
 
 /** Canonical section names, in render order. */
 export const SECTION_ORDER = ['summary', 'details', 'action', 'resolution', 'judge'];
 
-const SECTION_LABEL = {
+const SECTION_LABEL: Record<string, string> = {
   summary: 'Summary',
   details: 'Details',
   action: 'Action',
@@ -86,7 +88,7 @@ const SECTION_LABEL = {
   judge: 'Judge',
 };
 
-const FIELD_LABEL = {
+const FIELD_LABEL: Record<string, string> = {
   logged: 'Logged',
   type: 'Type',
   memory: 'Memory',
@@ -122,39 +124,43 @@ const FIELD_LABEL = {
 /** A value the store renders for "nothing here". */
 export const EMPTY = '—';
 
+/** A whole document split into preamble, blocks and trailing text. */
+export interface ParsedDocument {
+  preamble: string;
+  blocks: ParsedBlock[];
+  trailing: string;
+}
+
 /**
  * Split a whole document into its preamble and its blocks.
- *
- * @param {string} text - file contents.
- * @returns {{preamble: string, blocks: Array<object>, trailing: string}}
  */
-export function parseDocument(text) {
+export function parseDocument(text: string): ParsedDocument {
   const source = typeof text === 'string' ? text : '';
   const cut = source.indexOf(TRAILER);
   const body = cut >= 0 ? source.slice(0, cut) : source;
   const trailing = cut >= 0 ? source.slice(cut) : '';
   const lines = body.split('\n');
-  const starts = [];
+  const starts: number[] = [];
   for (let i = 0; i < lines.length; i += 1) {
-    if (BLOCK_START.test(lines[i])) starts.push(i);
+    if (BLOCK_START.test(lines[i] ?? '')) starts.push(i);
   }
   if (starts.length === 0) {
     return { preamble: body, blocks: [], trailing };
   }
   const preamble = lines.slice(0, starts[0]).join('\n');
-  const blocks = [];
+  const blocks: ParsedBlock[] = [];
   for (let n = 0; n < starts.length; n += 1) {
     const from = starts[n];
     const to = n + 1 < starts.length ? starts[n + 1] : lines.length;
     // A block owns its content, not the blank lines after it. Trimming them
     // keeps a note a person left between two entries outside both blocks, so
     // rewriting one entry cannot swallow the note.
-    let last = to - 1;
-    while (last > from && lines[last].trim().length === 0) last -= 1;
+    let last = (to ?? lines.length) - 1;
+    while (last > (from ?? 0) && (lines[last] ?? '').trim().length === 0) last -= 1;
     blocks.push(parseBlock(lines.slice(from, last + 1).join('\n')));
   }
   const lastBlock = blocks[blocks.length - 1];
-  const end = starts[starts.length - 1] + lastBlock.raw.split('\n').length;
+  const end = (starts[starts.length - 1] ?? 0) + (lastBlock?.raw.split('\n').length ?? 0);
   const tail = lines.slice(end).join('\n');
   return { preamble, blocks, trailing: `${tail}${trailing}` };
 }
@@ -164,59 +170,54 @@ export function parseDocument(text) {
  *
  * Unknown lines are kept in `extra` so a rewrite can put them back instead of
  * silently dropping a field the user added by hand.
- *
- * @param {string} raw - block text, from the id line to the end.
- * @returns {object}
  */
-export function parseBlock(raw) {
+export function parseBlock(raw: string): ParsedBlock {
   const lines = String(raw).split('\n');
   const head = BLOCK_START.exec(lines[0] ?? '');
-  const block = {
-    id: head ? head[1] : '',
-    type: head ? head[2] : '',
+  const block: ParsedBlock = {
+    id: head?.[1] ?? '',
+    type: head?.[2] ?? '',
     fields: {},
     sections: {},
     extra: [],
     raw: String(raw),
     malformed: head === null,
   };
-  let section = null;
+  let section: string | null = null;
   for (let i = 1; i < lines.length; i += 1) {
-    const line = lines[i];
+    const line = lines[i] ?? '';
     const sectionMatch = SECTION_START.exec(line);
     if (sectionMatch !== null) {
-      section = normalizeFieldName(sectionMatch[1]);
+      section = normalizeFieldName(sectionMatch[1] ?? '');
       if (block.sections[section] === undefined) block.sections[section] = '';
       continue;
     }
     if (section !== null) {
-      block.sections[section] += (block.sections[section].length > 0 ? '\n' : '') + line;
+      const current = block.sections[section] ?? '';
+      block.sections[section] = current + (current.length > 0 ? '\n' : '') + line;
       continue;
     }
     const fieldMatch = FIELD_LINE.exec(line);
     if (fieldMatch !== null) {
-      const key = normalizeFieldName(fieldMatch[1]);
-      block.fields[key] = fieldMatch[2].trim();
+      const key = normalizeFieldName(fieldMatch[1] ?? '');
+      block.fields[key] = (fieldMatch[2] ?? '').trim();
       continue;
     }
     if (line.trim().length > 0) block.extra.push(line);
   }
   for (const key of Object.keys(block.sections)) {
-    block.sections[key] = block.sections[key].replace(/\s+$/, '');
+    block.sections[key] = (block.sections[key] ?? '').replace(/\s+$/, '');
   }
   return block;
 }
 
 /**
  * Build the canonical text for one entry.
- *
- * @param {object} entry - `{id, type, fields, sections}`.
- * @returns {string} block text without a leading or trailing blank line.
  */
-export function renderEntry(entry) {
+export function renderEntry(entry: ParsedBlock): string {
   const fields = entry.fields ?? {};
   const sections = entry.sections ?? {};
-  const out = [`## [${entry.id}] ${entry.type}`, ''];
+  const out: string[] = [`## [${entry.id}] ${entry.type}`, ''];
   for (const key of FIELD_ORDER) {
     const value = fields[key];
     if (value === undefined || value === null || String(value).length === 0) {
@@ -242,19 +243,14 @@ export function renderEntry(entry) {
 }
 
 /** A field is one line by construction; a newline in a value would corrupt it. */
-function oneLine(value) {
+function oneLine(value: unknown): string {
   return String(value).replace(/\s*\n\s*/g, ' ').trim();
 }
 
 /**
  * Replace one block inside a document, leaving every other byte alone.
- *
- * @param {string} text - current file contents.
- * @param {string} id - entry id to replace.
- * @param {string} rendered - new block text.
- * @returns {string|null} the new document, or null when the id is absent.
  */
-export function replaceBlock(text, id, rendered) {
+export function replaceBlock(text: string, id: string, rendered: string): string | null {
   const { blocks } = parseDocument(text);
   const target = blocks.find((block) => block.id === id);
   if (target === undefined) return null;
@@ -265,11 +261,8 @@ export function replaceBlock(text, id, rendered) {
 
 /**
  * Remove one block, keeping the rest of the file intact.
- *
- * @param {string} text @param {string} id
- * @returns {string|null}
  */
-export function removeBlock(text, id) {
+export function removeBlock(text: string, id: string): string | null {
   const { blocks } = parseDocument(text);
   const target = blocks.find((block) => block.id === id);
   if (target === undefined) return null;
@@ -287,10 +280,7 @@ export function removeBlock(text, id) {
 
 /**
  * The header a fresh store file starts with.
- *
- * @param {string} title @param {string} purpose
- * @returns {string}
  */
-export function fileHeader(title, purpose) {
+export function fileHeader(title: string, purpose: string): string {
   return `# ${title}\n\n${purpose}\n\n<!-- Entries below are appended by the self-improvement plugin. Editing by hand is supported: keep the "## [ID] type" heading and the "- Key: value" lines intact. Notes typed below the marker at the bottom of this file are never touched. -->\n\n${TRAILER}\n`;
 }

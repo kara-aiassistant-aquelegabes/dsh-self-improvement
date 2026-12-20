@@ -20,44 +20,129 @@ import { dateAfter, dateStamp, daysBetween, nowIso } from './ids.js';
 import { agentsSnippet, findRuleLine, ruleLine, rulePresent, ruleProblem } from './rules.js';
 import { withLock } from './lock.js';
 import { LIMITS } from './config-loader.js';
+import type { EntryPatch, EntryRow, LoggerLike, StoreLike } from './types.js';
+
+/** Plugin configuration fields the sweep reads. */
+export interface SweepConfigLike {
+  promotion?: {
+    autoApply?: boolean;
+    agentsFile?: string;
+    maxPerRun?: number | string;
+    windowDays?: number | string;
+    minTasks?: number | string;
+    reviewAfterDays?: number | string;
+  };
+  autoResolve?: {
+    enabled?: boolean;
+    afterDays?: number | string;
+  };
+}
+
+/** A promotion record, as `applyPromotion` reads it. */
+export interface PromotionRecordLike {
+  id: string;
+  state?: string;
+  summary?: string;
+  seeAlso?: string;
+}
+
+/** File written by one apply path. */
+export interface WrittenFile {
+  path: string;
+  created: boolean;
+  backup?: string | undefined;
+}
+
+/** Options accepted by `applyPromotion`. */
+export interface ApplyPromotionOptions {
+  kind?: 'agents' | 'skill' | 'scoped';
+  path?: string;
+  snippet?: string;
+  rule?: string;
+  entryId?: string;
+  config?: SweepConfigLike;
+  automated?: boolean;
+  decidedBy?: string;
+  logger?: LoggerLike;
+  onApplied?: (context: { promo: PromotionRecordLike; entry: EntryRow; written: WrittenFile }) => void;
+}
+
+/** Result of `applyPromotion`. */
+export interface ApplyPromotionResult {
+  ok: boolean;
+  applied: boolean;
+  created: boolean;
+  alreadyPresent: boolean;
+  state: string;
+  review: string | null;
+  problem?: string;
+  writeFailed?: boolean;
+}
+
+/** Options accepted by `sweep`. */
+export interface SweepOptions {
+  config?: SweepConfigLike;
+  dshHome?: string;
+  logger?: LoggerLike;
+  onApplied?: ApplyPromotionOptions['onApplied'];
+}
+
+/** Result of `sweep`. */
+export interface SweepResult {
+  resolved: number;
+  applied: number;
+  skipped: number;
+  refused: number;
+  path: string;
+}
+
+/** The message of an unknown thrown value, as the original `error?.message ?? error` read it. */
+function errorMessage(error: unknown): string {
+  if (error !== null && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (message !== null && message !== undefined) return String(message);
+  }
+  return String(error);
+}
+
+/** The `code` of an unknown thrown value (`ENOENT` and friends). */
+function errorCode(error: unknown): string | undefined {
+  if (error !== null && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
 
 /** Backups of the agents file kept beside it, newest last. */
 export const AGENTS_BACKUPS_KEPT = LIMITS.backups.agentsKept;
 
 /** Promotion states a sweep may act on. `applied` and `rejected` are settled. */
-const OPEN_STATES = ['pending', 'proposed', 'approved'];
+const OPEN_STATES: string[] = ['pending', 'proposed', 'approved'];
 
 /**
  * The agents file a sweep writes, or `''` when automatic application is off.
- *
- * @param {object} config - plugin configuration.
- * @param {string} dshHome
- * @returns {string}
  */
-export function agentsTargetOf(config, dshHome) {
+export function agentsTargetOf(config: SweepConfigLike | undefined | null, dshHome: string): string {
   const promotion = config?.promotion ?? {};
   if (promotion.autoApply !== true) return '';
   const configured = String(promotion.agentsFile ?? '').trim();
   return configured.length > 0 ? path.resolve(configured) : path.join(dshHome, 'AGENTS.md');
 }
 
-/** @param {string} file @returns {string} */
-function readOrEmpty(file) {
+function readOrEmpty(file: string): string {
   try {
     return fs.readFileSync(file, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return '';
+    if (errorCode(error) === 'ENOENT') return '';
     throw error;
   }
 }
 
 /**
  * Keep the newest backups of the agents file and drop the rest.
- *
- * @param {string} target
- * @param {object} [logger]
  */
-function pruneBackups(target, logger) {
+function pruneBackups(target: string, logger?: LoggerLike): void {
   const dir = path.dirname(target);
   const base = `${path.basename(target)}.bak-`;
   let names;
@@ -71,24 +156,22 @@ function pruneBackups(target, logger) {
     try {
       fs.unlinkSync(path.join(dir, name));
     } catch (error) {
-      logger?.warn?.(`could not prune ${name}: ${error?.message ?? error}`);
+      logger?.warn?.(`could not prune ${name}: ${errorMessage(error)}`);
     }
   }
 }
 
 /**
  * Keep the previous file beside the target.
- *
- * @param {string} target @param {string} current @param {object} [logger]
  */
-function backupFile(target, current, logger) {
+function backupFile(target: string, current: string, logger?: LoggerLike): string | undefined {
   if (current.length === 0) return undefined;
   const backup = `${target}.bak-${nowIso().replace(/[:.]/g, '-')}`;
   try {
     fs.writeFileSync(backup, current, 'utf8');
     return backup;
   } catch (error) {
-    logger?.warn?.(`could not back up ${target}: ${error?.message ?? error}`);
+    logger?.warn?.(`could not back up ${target}: ${errorMessage(error)}`);
     return undefined;
   }
 }
@@ -98,10 +181,8 @@ function backupFile(target, current, logger) {
  *
  * Every session reads this file at startup: a half-written file breaks the next
  * conversation, not just this plugin.
- *
- * @param {string} target @param {string} next
  */
-function writeAtomic(target, next) {
+function writeAtomic(target: string, next: string): void {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const temp = `${target}.tmp-${process.pid}-${Date.now()}`;
   fs.writeFileSync(temp, next, 'utf8');
@@ -118,11 +199,8 @@ function writeAtomic(target, next) {
  * maintained file dates its section: `## Learned rules (applied 2026-12-12)`.
  * Matching the bare form only would miss that heading and append a second,
  * duplicate section at the end of the file every session reads.
- *
- * @param {string} current @param {string} snippet
- * @returns {string}
  */
-function insertRule(current, snippet) {
+function insertRule(current: string, snippet: string): string {
   const heading = /^##[ \t]+(?:Regras aprendidas|Learned rules)(?:[ \t]*\([^)\n]*\))?[ \t]*$/im.exec(current);
   if (heading !== null) {
     const headingEnd = heading.index + heading[0].length;
@@ -143,12 +221,14 @@ function insertRule(current, snippet) {
 
 /**
  * Insert one rule in the learned-rules section and read it back.
- *
- * @param {string} target @param {string} snippet @param {string} rule @param {string} entryId
- * @param {object} [logger]
- * @returns {{path: string, created: boolean}}
  */
-function insertUnderHeadingRaw(target, snippet, rule, entryId, logger) {
+function insertUnderHeadingRaw(
+  target: string,
+  snippet: string,
+  rule: string,
+  entryId: string,
+  logger?: LoggerLike,
+): WrittenFile {
   const current = readOrEmpty(target);
   if (rulePresent(current, rule)) return { path: target, created: false };
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -162,11 +242,12 @@ function insertUnderHeadingRaw(target, snippet, rule, entryId, logger) {
 /**
  * Remove one bullet from an agents file, with the same backup and atomic write
  * the apply path uses. A missing line is reported, never treated as success.
- *
- * @param {string} target @param {string} rule @param {object} [logger]
- * @returns {{path: string, changed: boolean, reason?: string}}
  */
-export function removeRuleRaw(target, rule, logger) {
+export function removeRuleRaw(
+  target: string,
+  rule: string,
+  logger?: LoggerLike,
+): { path: string; changed: boolean; reason?: string } {
   const current = readOrEmpty(target);
   const found = findRuleLine(current, rule);
   if (found === undefined) return { path: target, changed: false, reason: 'the rule line was not found' };
@@ -179,17 +260,23 @@ export function removeRuleRaw(target, rule, logger) {
   return { path: target, changed: true };
 }
 
-export function removeRule(target, rule, logger) {
+export function removeRule(
+  target: string,
+  rule: string,
+  logger?: LoggerLike,
+): { path: string; changed: boolean; reason?: string } {
   return withLock(target, () => removeRuleRaw(target, rule, logger));
 }
 
 /**
  * Replace the rule text of one bullet, keeping its indentation and provenance.
- *
- * @param {string} target @param {string} oldRule @param {string} newRule @param {object} [logger]
- * @returns {{path: string, changed: boolean, reason?: string}}
  */
-export function replaceRuleRaw(target, oldRule, newRule, logger) {
+export function replaceRuleRaw(
+  target: string,
+  oldRule: string,
+  newRule: unknown,
+  logger?: LoggerLike,
+): { path: string; changed: boolean; reason?: string } {
   const current = readOrEmpty(target);
   const found = findRuleLine(current, oldRule);
   if (found === undefined) return { path: target, changed: false, reason: 'the rule line was not found' };
@@ -203,21 +290,29 @@ export function replaceRuleRaw(target, oldRule, newRule, logger) {
   return { path: target, changed: true };
 }
 
-function insertUnderHeading(target, snippet, rule, entryId, logger) {
+function insertUnderHeading(
+  target: string,
+  snippet: string,
+  rule: string,
+  entryId: string,
+  logger?: LoggerLike,
+): WrittenFile {
   return withLock(target, () => insertUnderHeadingRaw(target, snippet, rule, entryId, logger));
 }
 
-export function replaceRule(target, oldRule, newRule, logger) {
+export function replaceRule(
+  target: string,
+  oldRule: string,
+  newRule: unknown,
+  logger?: LoggerLike,
+): { path: string; changed: boolean; reason?: string } {
   return withLock(target, () => replaceRuleRaw(target, oldRule, newRule, logger));
 }
 
 /**
  * Flatten text to the characters that carry meaning, for a presence check.
- *
- * @param {string} text
- * @returns {string}
  */
-function flat(text) {
+function flat(text: unknown): string {
   return String(text ?? '')
     .toLowerCase()
     .replace(/[\u2014\u2013]/g, ',')
@@ -233,12 +328,8 @@ function flat(text) {
  * carries the rule counts as present; an existing file with a different rule is
  * refused, because replacing a skill the person may have written is not a
  * promotion.
- *
- * @param {string} target @param {string} snippet @param {string} rule @param {string} entryId
- * @param {object} [logger]
- * @returns {{path: string, created: boolean}}
  */
-function writeSkillRaw(target, snippet, rule, entryId, logger) {
+function writeSkillRaw(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile {
   const current = readOrEmpty(target);
   if (current.length > 0) {
     if (flat(current).includes(flat(rule))) return { path: target, created: false };
@@ -252,19 +343,21 @@ function writeSkillRaw(target, snippet, rule, entryId, logger) {
   return { path: target, created: true };
 }
 
-function writeSkill(target, snippet, rule, entryId, logger) {
+function writeSkill(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile {
   return withLock(target, () => writeSkillRaw(target, snippet, rule, entryId, logger));
 }
 
 /**
  * Create one scoped rule file. The file carries its own path globs, so it is
  * written whole and never appended to.
- *
- * @param {string} target @param {string} snippet @param {string} rule @param {string} entryId
- * @param {object} [logger]
- * @returns {{path: string, created: boolean}}
  */
-function writeScopedRuleRaw(target, snippet, rule, entryId, logger) {
+function writeScopedRuleRaw(
+  target: string,
+  snippet: string,
+  rule: string,
+  entryId: string,
+  logger?: LoggerLike,
+): WrittenFile {
   const current = readOrEmpty(target);
   if (current.length > 0) {
     if (current.includes(String(rule).trim())) return { path: target, created: false };
@@ -278,7 +371,7 @@ function writeScopedRuleRaw(target, snippet, rule, entryId, logger) {
   return { path: target, created: true };
 }
 
-function writeScopedRule(target, snippet, rule, entryId, logger) {
+function writeScopedRule(target: string, snippet: string, rule: string, entryId: string, logger?: LoggerLike): WrittenFile {
   return withLock(target, () => writeScopedRuleRaw(target, snippet, rule, entryId, logger));
 }
 
@@ -292,27 +385,25 @@ function writeScopedRule(target, snippet, rule, entryId, logger) {
  * choose another target. A rule that fails the bar, or an entry that is gone,
  * closes the promotion as `rejected` with the reason.
  *
- * @param {object} store
- * @param {object} promo - promotion row from the store.
- * @param {object} options
- * @param {'agents'|'skill'|'scoped'} options.kind
- * @param {string} options.path - exact file to write.
- * @param {string} options.snippet - exact text built by the caller.
- * @param {string} [options.rule] - rule line; defaults to the promotion summary.
- * @param {string} [options.entryId] - source entry; defaults to `seeAlso`.
- * @param {object} [options.config]
- * @param {boolean} [options.automated] - use the maintenance pass wording.
- * @param {string} [options.decidedBy] - `agent`, `auto-apply`, or the judge label.
- * @param {object} [options.logger]
- * @returns {{ok: boolean, applied: boolean, created: boolean, alreadyPresent: boolean, state: string, review: string|null, problem?: string, writeFailed?: boolean}}
  */
-export function applyPromotion(store, promo, options = {}) {
-  const config = options.config ?? {};
+export function applyPromotion(
+  store: StoreLike,
+  promo: PromotionRecordLike,
+  options: ApplyPromotionOptions = {},
+): ApplyPromotionResult {
+  const config: SweepConfigLike = options.config ?? {};
   const logger = options.logger;
   const automated = options.automated === true;
   const decidedBy = String(options.decidedBy ?? 'agent');
   const target = String(options.path ?? '').trim();
-  const base = { ok: false, applied: false, created: false, alreadyPresent: false, state: String(promo?.state ?? ''), review: null };
+  const base: ApplyPromotionResult = {
+    ok: false,
+    applied: false,
+    created: false,
+    alreadyPresent: false,
+    state: String(promo?.state ?? ''),
+    review: null,
+  };
   if (target.length === 0) {
     return { ...base, problem: 'the promotion has no target path' };
   }
@@ -339,14 +430,14 @@ export function applyPromotion(store, promo, options = {}) {
     });
     return { ...base, state: 'rejected', problem };
   }
-  let written;
+  let written: WrittenFile;
   try {
-    if (options.kind === 'skill') written = writeSkill(target, options.snippet, rule, entry.id, logger);
-    else if (options.kind === 'scoped') written = writeScopedRule(target, options.snippet, rule, entry.id, logger);
-    else written = insertUnderHeading(target, options.snippet, rule, entry.id, logger);
+    if (options.kind === 'skill') written = writeSkill(target, options.snippet as string, rule, entry.id, logger);
+    else if (options.kind === 'scoped') written = writeScopedRule(target, options.snippet as string, rule, entry.id, logger);
+    else written = insertUnderHeading(target, options.snippet as string, rule, entry.id, logger);
   } catch (error) {
-    logger?.warn?.(`${automated ? 'automatic application' : 'application'} stopped at ${promo.id}: ${error?.message ?? error}`);
-    return { ...base, problem: String(error?.message ?? error), writeFailed: true };
+    logger?.warn?.(`${automated ? 'automatic application' : 'application'} stopped at ${promo.id}: ${errorMessage(error)}`);
+    return { ...base, problem: errorMessage(error), writeFailed: true };
   }
   const stamped = nowIso();
   const review = dateAfter(Number(config?.promotion?.reviewAfterDays ?? 30));
@@ -357,9 +448,9 @@ export function applyPromotion(store, promo, options = {}) {
     : automated
       ? `Already present in the file, recorded on ${stamped}.`
       : `Already present in the target, recorded on ${stamped} by ${decidedBy}.`;
-  const promoPatch = { state: 'applied', path: written.path, decided: stamped, review, resolution };
+  const promoPatch: EntryPatch = { state: 'applied', path: written.path, decided: stamped, review, resolution };
   if (!automated) promoPatch.decidedBy = decidedBy;
-  const entryPatch = {
+  const entryPatch: EntryPatch = {
     status: 'promoted',
     resolution: automated ? `Promoted automatically on ${stamped}.` : `Promoted on ${stamped} by ${decidedBy}.`,
   };
@@ -374,15 +465,15 @@ export function applyPromotion(store, promo, options = {}) {
       if (written.created === true && written.backup !== undefined) fs.copyFileSync(written.backup, target);
       else if (written.created === true) fs.rmSync(target, { force: true });
     } catch (rollbackError) {
-      logger?.warn?.(`could not restore ${target}: ${rollbackError?.message ?? rollbackError}`);
+      logger?.warn?.(`could not restore ${target}: ${errorMessage(rollbackError)}`);
     }
-    logger?.warn?.(`application rolled back for ${promo.id}: ${error?.message ?? error}`);
-    return { ...base, problem: String(error?.message ?? error), writeFailed: true };
+    logger?.warn?.(`application rolled back for ${promo.id}: ${errorMessage(error)}`);
+    return { ...base, problem: errorMessage(error), writeFailed: true };
   }
   try {
     options.onApplied?.({ promo, entry, written });
   } catch (error) {
-    logger?.warn?.(`post-apply hook failed for ${promo.id}: ${error?.message ?? error}`);
+    logger?.warn?.(`post-apply hook failed for ${promo.id}: ${errorMessage(error)}`);
   }
   return { ok: true, applied: written.created, created: written.created, alreadyPresent: !written.created, state: 'applied', review };
 }
@@ -394,11 +485,11 @@ export function applyPromotion(store, promo, options = {}) {
  * and only the append-at-the-end writer. A promotion whose rule fails the bar is
  * closed as rejected with the reason instead of sitting in the pending list.
  *
- * @param {object} store
- * @param {object} options
- * @returns {{applied: number, skipped: number, refused: number, path: string}}
  */
-function applyPromotions(store, options) {
+function applyPromotions(
+  store: StoreLike,
+  options: { target: string; config?: SweepConfigLike; logger?: LoggerLike; onApplied?: ApplyPromotionOptions['onApplied'] },
+): { applied: number; skipped: number; refused: number; path: string } {
   const { target, config, logger, onApplied } = options;
   const report = { applied: 0, skipped: 0, refused: 0, path: target };
   if (target.length === 0) return report;
@@ -442,11 +533,8 @@ function applyPromotions(store, options) {
  * sighting past `afterDays`, and a repeat that never crossed the day threshold
  * and sat out the whole window. Anything a live promotion covers is left alone.
  *
- * @param {object} store
- * @param {object} options
- * @returns {number}
  */
-function resolveAged(store, options) {
+function resolveAged(store: StoreLike, options: { config?: SweepConfigLike }): number {
   const { config } = options;
   const auto = config?.autoResolve ?? {};
   if (auto.enabled !== true) return 0;
@@ -460,7 +548,7 @@ function resolveAged(store, options) {
     if (store.promotionFor(row.pattern) !== undefined) continue;
     const age = daysBetween(row.last || row.first || '', today);
     if (!Number.isFinite(age)) continue;
-    let why;
+    let why: string | undefined;
     if (row.count === 1 && age >= afterDays) {
       why = `${age} days passed without a repeat`;
     } else if (row.count >= 2 && row.tasks < minTasks && age >= windowDays) {
@@ -480,11 +568,8 @@ function resolveAged(store, options) {
 /**
  * Run one maintenance pass: close stale entries, then apply rules.
  *
- * @param {object} store
- * @param {{config: object, dshHome: string, logger?: object}} options
- * @returns {{resolved: number, applied: number, skipped: number, refused: number, path: string}}
  */
-export function sweep(store, options) {
+export function sweep(store: StoreLike, options: SweepOptions): SweepResult {
   const config = options?.config ?? {};
   const target = agentsTargetOf(config, options?.dshHome ?? '');
   const resolved = resolveAged(store, { config });

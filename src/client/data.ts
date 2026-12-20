@@ -1,8 +1,8 @@
 /** Shared constants, dictionaries, styles and text helpers for the panel. */
-import { en } from './locales/en.js';
-import { pt } from './locales/pt.js';
-import { es } from './locales/es.js';
-import { zh } from './locales/zh.js';
+import type * as React from 'react';
+import { en, pt, es, zh } from './locales.js';
+
+export { dictionaries } from './locales.js';
 
 export const NS = 'self-improvement';
 export const PANEL_ID = 'self-improvement';
@@ -10,23 +10,26 @@ export const PACKAGE_NAME = 'dsh-self-improvement';
 export const BASE = '/self-improvement';
 
 /** Host locale ids served by the plugin's dictionaries. */
-export const LOCALE_IDS = Object.freeze(['en', 'pt', 'es', 'zh']);
-
-/** Dictionaries registered with the host locale service. */
-export const dictionaries = Object.freeze({ en, pt, es, zh });
+export const LOCALE_IDS: readonly string[] = Object.freeze(['en', 'pt', 'es', 'zh']);
 
 export { en, pt, es, zh };
 
 /** One dictionary lookup with `{name}` interpolation. */
-export function translate(dictionary, key, vars) {
+export function translate(
+  dictionary: Record<string, string>,
+  key: string,
+  vars?: Record<string, string | number>,
+): string {
   let text = dictionary[key] ?? en[key] ?? key;
   if (vars !== undefined && vars !== null && typeof vars === 'object') {
-    text = text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] !== undefined ? String(vars[name]) : match));
+    text = text.replace(/\{(\w+)\}/g, (match: string, name: string) =>
+      vars[name] !== undefined ? String(vars[name]) : match,
+    );
   }
   return text;
 }
 
-export const styles = {
+export const styles: Record<string, React.CSSProperties> = {
   page: {
     boxSizing: 'border-box',
     height: '100%',

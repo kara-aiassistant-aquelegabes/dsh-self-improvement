@@ -19,11 +19,16 @@
 
 import { StoreError } from './store.js';
 import { LOG_FILE, writeJudgeConfig } from './judge/settings.js';
+import type { JudgeFileConfig } from './judge/settings.js';
 import { DEFAULT_PROMPT } from './judge/prompt.js';
+import type { RuleReviewItem } from './judge/prompt.js';
+import type { ReviewRulesResult as JudgeReviewRulesResult } from './judge/index.js';
 import { applyAccepted, judgeEligible, keepApplied, retireApplied, reviewCandidates, reviseApplied } from './review.js';
 import { clusterEntries } from './consolidate.js';
 import { exportRulesetPolicy, readRulesetReport, reportSummary, rulesetFreshness, rulesetPaths } from './ruleset.js';
 import { LIMITS } from './config-loader.js';
+import type { ConfigShape, EntryPatch, LoggerLike, StoreLike } from './types.js';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -33,13 +38,70 @@ export const PREFIX = '/self-improvement';
 /** Bodies are a handful of fields; anything larger is a mistake or an attack. */
 const MAX_BODY_BYTES = LIMITS.route.maxBodyBytes;
 
+/** Judge config file shape the route reads and rewrites. */
+export type JudgeConfigFile = JudgeFileConfig;
+
+/** Result of a judge rule review pass, as the judge engine reports it. */
+export type ReviewRulesResult = JudgeReviewRulesResult;
+
+/** Result of one judge run. */
+export interface JudgeRunResult {
+  busy?: boolean;
+  ok?: boolean;
+  problem?: string;
+}
+
+/** Judge surface the routes call. */
+export interface RouteJudge {
+  config(): { config: JudgeFileConfig; source: string; problem?: string };
+  resolveModels(config: unknown): { models: unknown[]; source: string };
+  status?: () => object;
+  probeFast(fast: unknown): Promise<unknown>;
+  start?(request: { ids?: string[]; limit?: number; force?: boolean }): Promise<JudgeRunResult>;
+  judge(request: { ids?: string[]; limit?: number; force?: boolean }): Promise<JudgeRunResult>;
+  reviewRules?(request: { items?: RuleReviewItem[] }): Promise<JudgeReviewRulesResult>;
+}
+
+/** Dependencies for `createRouteHandler`. */
+export interface RouteDeps {
+  store: StoreLike;
+  config?: ConfigShape | (() => ConfigShape);
+  version: string;
+  dshHome?: string;
+  languages?: string[];
+  logger?: LoggerLike;
+  health?: () => Record<string, unknown>;
+  judge?: RouteJudge;
+  judgeModels?: () => Promise<unknown[]> | unknown[];
+  defaultModel?: () => unknown;
+  workspaceRoots?: () => string[];
+  setLanguage?: (value: string) => Promise<string>;
+  setMode?: (value: string) => Promise<string>;
+  setConfig?: (patch: Record<string, unknown>) => Promise<unknown>;
+  onApplied?: () => void;
+}
+
+/** Resolve the effective configuration from a function or a plain object. */
+function configOf(deps: RouteDeps): ConfigShape {
+  if (typeof deps.config === 'function') return deps.config();
+  // A missing object reads as an empty configuration; every access below is
+  // optional-chained, exactly as the untyped handler behaved.
+  return deps.config ?? ({} as ConfigShape);
+}
+
+/** Read one string field from a JSON body, or undefined when absent or not a string. */
+function strField(body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
 /**
  * The last few judgment lines, for the panel's "what happened" line.
  *
  * @param {string} dir @param {number} count
  * @returns {Array<object>}
  */
-export function readJudgeLog(dir, count = 6) {
+export function readJudgeLog(dir: string, count = 6): unknown[] {
   try {
     const text = fs.readFileSync(path.join(dir, LOG_FILE), 'utf8').trimEnd();
     if (text.length === 0) return [];
@@ -48,7 +110,7 @@ export function readJudgeLog(dir, count = 6) {
       .slice(-Math.max(1, count))
       .map((line) => {
         try {
-          return JSON.parse(line);
+          return JSON.parse(line) as unknown;
         } catch {
           return { raw: line.slice(0, 200) };
         }
@@ -70,9 +132,9 @@ export function readJudgeLog(dir, count = 6) {
  * @param {(patch: object) => Promise<object>} [deps.setConfig]
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
  */
-export function createRouteHandler(deps) {
-  return async function handler(req, res) {
-    let url;
+export function createRouteHandler(deps: RouteDeps): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  return async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    let url: URL;
     try {
       url = new URL(req.url ?? '/', 'http://localhost');
     } catch {
@@ -94,7 +156,7 @@ export function createRouteHandler(deps) {
 /**
  * @param {URL} url @param {object} res @param {object} deps
  */
-async function get(url, res, deps) {
+async function get(url: URL, res: ServerResponse, deps: RouteDeps): Promise<void> {
   const route = url.pathname.slice(PREFIX.length);
   const params = url.searchParams;
   try {
@@ -108,7 +170,7 @@ async function get(url, res, deps) {
     }
     if (route === '/summary') {
       const stats = deps.store.stats();
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
       // The intervention queue: pending entries plus promotions a person still
       // has to approve. Everything else was settled by the judge or by hand.
       const promotionsWaiting = deps.store
@@ -138,16 +200,18 @@ async function get(url, res, deps) {
       });
     }
     if (route === '/consolidate') {
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
+      const thresholdRaw = params.get('threshold');
+      const limitRaw = params.get('limit');
       return send(res, 200, clusterEntries(deps.store, config, {
-        threshold: params.get('threshold') ?? undefined,
+        threshold: thresholdRaw === null ? undefined : Number(thresholdRaw),
         area: params.get('area') ?? undefined,
         scope: params.get('scope') ?? undefined,
-        limit: params.get('limit') ?? undefined,
+        limit: limitRaw === null ? undefined : Number(limitRaw),
       }));
     }
     if (route === '/ruleset') {
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
       if (config.ruleset?.enabled === false) return send(res, 200, { enabled: false, available: false });
       const paths = rulesetPaths(deps.dshHome ?? '');
       const read = readRulesetReport(paths.report);
@@ -162,14 +226,14 @@ async function get(url, res, deps) {
       });
     }
     if (route === '/review') {
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
       if (config.review?.enabled === false) {
         return send(res, 200, { enabled: false, items: [], summary: { total: 0, due: 0, duplicate: 0, missing: 0, stale: 0, private: 0, approved: 0 } });
       }
       if (typeof deps.dshHome !== 'string' || deps.dshHome.length === 0) {
         return send(res, 501, { error: { code: 'unsupported', message: 'the review needs the DSH home to resolve target paths' } });
       }
-      const review = reviewCandidates(deps.store, { config, dshHome: deps.dshHome, allowedRoots: typeof deps.workspaceRoots === 'function' ? deps.workspaceRoots() : [] });
+      const review = reviewCandidates(deps.store, { config, dshHome: deps.dshHome ?? '', allowedRoots: typeof deps.workspaceRoots === 'function' ? deps.workspaceRoots() : [] });
       return send(res, 200, { enabled: true, ...review });
     }
     if (route === '/entries') {
@@ -201,7 +265,7 @@ async function get(url, res, deps) {
         return send(res, 503, { error: { code: 'unsupported', message: 'the judge is not mounted in this composition' } });
       }
       const read = deps.judge.config();
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
       const models = await (typeof deps.judgeModels === 'function' ? deps.judgeModels() : Promise.resolve([]));
       const resolved = deps.judge.resolveModels(read.config);
       return send(res, 200, {
@@ -227,9 +291,9 @@ async function get(url, res, deps) {
 /**
  * @param {URL} url @param {object} req @param {object} res @param {object} deps
  */
-async function post(url, req, res, deps) {
+async function post(url: URL, req: IncomingMessage, res: ServerResponse, deps: RouteDeps): Promise<void> {
   const route = url.pathname.slice(PREFIX.length);
-  let body;
+  let body: Record<string, unknown>;
   try {
     body = await readJson(req);
   } catch (error) {
@@ -242,17 +306,17 @@ async function post(url, req, res, deps) {
       if (id.length === 0) return send(res, 400, { error: { code: 'bad-body', message: 'id is required' } });
       if (body.op === 'delete') return send(res, 200, deps.store.remove(id));
       const updated = deps.store.update(id, {
-        status: body.status,
-        priority: body.priority,
-        area: body.area,
-        memory: body.memory,
-        quote: body.quote,
-        session: body.session,
-        tags: body.tags,
-        summary: body.summary,
-        details: body.details,
-        action: body.action,
-        resolution: body.resolution,
+        status: strField(body, 'status'),
+        priority: strField(body, 'priority'),
+        area: strField(body, 'area'),
+        memory: strField(body, 'memory'),
+        quote: strField(body, 'quote'),
+        session: strField(body, 'session'),
+        tags: strField(body, 'tags'),
+        summary: strField(body, 'summary'),
+        details: strField(body, 'details'),
+        action: strField(body, 'action'),
+        resolution: strField(body, 'resolution'),
       });
       return send(res, 200, { id: updated.id, status: updated.fields.status, priority: updated.fields.priority });
     }
@@ -264,7 +328,7 @@ async function post(url, req, res, deps) {
       if (row === undefined || row.type !== 'promotion') {
         return send(res, 404, { error: { code: 'not-found', message: `no promotion ${id}` } });
       }
-      const patch = { resolution: typeof body.note === 'string' ? body.note : undefined };
+      const patch: EntryPatch = { resolution: typeof body.note === 'string' ? body.note : undefined };
       if (decision === 'approve') {
         patch.state = 'approved';
         patch.decided = new Date().toISOString();
@@ -282,7 +346,7 @@ async function post(url, req, res, deps) {
     }
     if (route === '/consolidate') {
       const canonical = String(body.canonical ?? '');
-      const ids = Array.isArray(body.ids) ? body.ids : [];
+      const ids = Array.isArray(body.ids) ? body.ids.filter((value): value is string => typeof value === 'string') : [];
       if (canonical.length === 0 || ids.length === 0) {
         return send(res, 400, { error: { code: 'bad-body', message: 'canonical and ids are required' } });
       }
@@ -297,7 +361,7 @@ async function post(url, req, res, deps) {
       }
     }
     if (route === '/ruleset/export') {
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
       if (config.ruleset?.enabled === false) return send(res, 200, { enabled: false, written: false });
       if (typeof deps.dshHome !== 'string' || deps.dshHome.length === 0) {
         return send(res, 501, { error: { code: 'unsupported', message: 'the export needs the DSH home' } });
@@ -306,13 +370,13 @@ async function post(url, req, res, deps) {
       return send(res, 200, exportRulesetPolicy(deps.dshHome, deps.store, deps.logger, { onlyChecked }));
     }
     if (route === '/review') {
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
       if (config.review?.enabled === false) {
         return send(res, 501, { error: { code: 'unsupported', message: 'the accepted-rule review is disabled' } });
       }
       const id = String(body.id ?? '');
       if (id.length === 0) return send(res, 400, { error: { code: 'bad-body', message: 'id is required' } });
-      const review = reviewCandidates(deps.store, { config, dshHome: deps.dshHome, allowedRoots: typeof deps.workspaceRoots === 'function' ? deps.workspaceRoots() : [] });
+      const review = reviewCandidates(deps.store, { config, dshHome: deps.dshHome ?? '', allowedRoots: typeof deps.workspaceRoots === 'function' ? deps.workspaceRoots() : [] });
       const item = review.items.find((entry) => entry.id === id);
       if (item === undefined) return send(res, 404, { error: { code: 'not-found', message: `no accepted rule ${id}` } });
       const decision = String(body.decision ?? '');
@@ -321,15 +385,15 @@ async function post(url, req, res, deps) {
         if (!['helped', 'neutral', 'hurt'].includes(verdict)) {
           return send(res, 400, { error: { code: 'bad-body', message: 'verdict must be helped, neutral or hurt' } });
         }
-        const kept = keepApplied(deps.store, item, { verdict, note: body.note, config });
+        const kept = keepApplied(deps.store, item, { verdict, note: strField(body, 'note') ?? '', config });
         return send(res, 200, { id, decision, ...kept });
       }
       if (decision === 'retire') {
-        const retired = retireApplied(deps.store, item, { note: body.note, config, logger: deps.logger });
+        const retired = retireApplied(deps.store, item, { note: strField(body, 'note') ?? '', config, logger: deps.logger });
         return send(res, retired.ok ? 200 : 409, retired.ok ? { id, decision, ...retired } : { error: { code: 'review-failed', message: retired.problem } });
       }
       if (decision === 'revise') {
-        const revised = reviseApplied(deps.store, item, { rule: body.rule, note: body.note, config, logger: deps.logger });
+        const revised = reviseApplied(deps.store, item, { rule: strField(body, 'rule') ?? '', note: strField(body, 'note') ?? '', config, logger: deps.logger });
         return send(res, revised.ok ? 200 : 409, revised.ok ? { id, decision, ...revised } : { error: { code: 'review-failed', message: revised.problem } });
       }
       if (decision === 'apply') {
@@ -342,11 +406,11 @@ async function post(url, req, res, deps) {
       if (deps.judge === undefined || typeof deps.judge.reviewRules !== 'function') {
         return send(res, 503, { error: { code: 'unsupported', message: 'the judge is not mounted in this composition' } });
       }
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      const config = configOf(deps);
       if (config.review?.enabled === false) {
         return send(res, 501, { error: { code: 'unsupported', message: 'the accepted-rule review is disabled' } });
       }
-      const candidates = reviewCandidates(deps.store, { config, dshHome: deps.dshHome, allowedRoots: typeof deps.workspaceRoots === 'function' ? deps.workspaceRoots() : [] });
+      const candidates = reviewCandidates(deps.store, { config, dshHome: deps.dshHome ?? '', allowedRoots: typeof deps.workspaceRoots === 'function' ? deps.workspaceRoots() : [] });
       const limit = Math.max(1, Math.min(20, Number(config.review?.maxPerRun ?? 5)));
       const selected = candidates.items.filter(judgeEligible).slice(0, limit);
       if (selected.length === 0) {
@@ -373,13 +437,13 @@ async function post(url, req, res, deps) {
       for (const result of judged.results ?? []) {
         const item = selected.find((entry) => entry.id === result.id);
         if (item === undefined) continue;
-        let applied = undefined;
+        let applied: { ok: boolean; problem?: string } | undefined = undefined;
         if (result.ok === true && auto) {
           if (result.decision === 'keep') applied = keepApplied(deps.store, item, { verdict: 'neutral', note: `Agent review: ${result.reason}`, config });
           else if (result.decision === 'retire') applied = retireApplied(deps.store, item, { note: `Agent review: ${result.reason}`, config, logger: deps.logger });
-          else if (result.decision === 'revise') applied = reviseApplied(deps.store, item, { rule: result.rule, note: `Agent review: ${result.reason}`, config, logger: deps.logger });
+          else if (result.decision === 'revise') applied = reviseApplied(deps.store, item, { rule: result.rule ?? '', note: `Agent review: ${result.reason}`, config, logger: deps.logger });
         }
-        results.push({ ...result, applied: applied?.ok === true, applyProblem: applied?.ok === false ? applied.problem : undefined });
+        results.push({ ...result, applied: applied?.ok === true, applyProblem: applied?.ok === false ? applied.problem : undefined } as Record<string, unknown>);
       }
       return send(res, 200, { ok: true, auto, mode, model: judged.model, results });
     }
@@ -402,8 +466,8 @@ async function post(url, req, res, deps) {
       if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
         return send(res, 400, { error: { code: 'bad-body', message: 'config must be an object' } });
       }
-      await deps.setConfig(patch);
-      const config = typeof deps.config === 'function' ? deps.config() : (deps.config ?? {});
+      await deps.setConfig(patch as Record<string, unknown>);
+      const config = configOf(deps);
       return send(res, 200, { ok: true, config });
     }
     if (route === '/mode') {
@@ -428,11 +492,13 @@ async function post(url, req, res, deps) {
           ...read.config,
           models: body.models ?? read.config.models,
           prompt: body.prompt === undefined ? read.config.prompt : body.prompt,
-          fast: body.fast === undefined ? read.config.fast : { ...read.config.fast, ...body.fast },
-          escalation: body.escalation === undefined ? read.config.escalation : { ...read.config.escalation, ...body.escalation },
-          privacy: body.privacy === undefined ? read.config.privacy : { ...read.config.privacy, ...body.privacy },
+          fast: body.fast === undefined ? read.config.fast : { ...read.config.fast, ...(body.fast as Record<string, unknown>) },
+          escalation: body.escalation === undefined ? read.config.escalation : { ...read.config.escalation, ...(body.escalation as Record<string, unknown>) },
+          privacy: body.privacy === undefined ? read.config.privacy : { ...read.config.privacy, ...(body.privacy as Record<string, unknown>) },
         };
-        const written = writeJudgeConfig(deps.store.dir, next);
+        // The body fields are unvalidated JSON; writeJudgeConfig validates the
+        // whole file and reports the problem, so the cast stays at this edge.
+        const written = writeJudgeConfig(deps.store.dir, next as unknown as JudgeFileConfig);
         if (!written.ok) return send(res, 400, { error: { code: 'invalid', message: written.problem } });
         return send(res, 200, { ok: true, config: written.config });
       }
@@ -447,8 +513,10 @@ async function post(url, req, res, deps) {
         return send(res, 200, result);
       }
       if (op === 'run') {
-        const run = typeof deps.judge.start === 'function' ? deps.judge.start.bind(deps.judge) : deps.judge.judge.bind(deps.judge);
-        const result = await run({ ids: body.ids, limit: body.limit, force: body.force === true });
+        // Body fields are unvalidated JSON; the judge validates ids and limit
+        // again before spending a model call.
+        const request = { ids: body.ids as string[] | undefined, limit: body.limit as number | undefined, force: body.force === true };
+        const result = deps.judge.start !== undefined ? await deps.judge.start(request) : await deps.judge.judge(request);
         if (result.busy === true) {
           return send(res, 409, { error: { code: 'busy', message: 'a judgment is already running' } });
         }
@@ -471,9 +539,9 @@ async function post(url, req, res, deps) {
  * @param {object} req
  * @returns {Promise<object>}
  */
-function readJson(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
+function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise<Record<string, unknown>>((resolve, reject) => {
+    const chunks: Buffer[] = [];
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
@@ -488,11 +556,11 @@ function readJson(req) {
       const text = Buffer.concat(chunks).toString('utf8').trim();
       if (text.length === 0) return resolve({});
       try {
-        const value = JSON.parse(text);
+        const value = JSON.parse(text) as unknown;
         if (value === null || typeof value !== 'object' || Array.isArray(value)) {
           return reject(new Error('body must be a JSON object'));
         }
-        return resolve(value);
+        return resolve(value as Record<string, unknown>);
       } catch {
         return reject(new Error('body is not valid JSON'));
       }
@@ -504,19 +572,19 @@ function readJson(req) {
 /**
  * @param {object} res @param {unknown} error @param {object} [logger]
  */
-function fail(res, error, logger) {
+function fail(res: ServerResponse, error: unknown, logger?: LoggerLike): void {
   if (error instanceof StoreError) {
     const status = error.code === 'missing' ? 404 : error.code === 'limit' ? 413 : 400;
     return send(res, status, { error: { code: error.code, message: error.message } });
   }
-  logger?.warn?.(`route failed: ${error?.message ?? error}`);
+  logger?.warn?.(`route failed: ${error instanceof Error ? error.message : String(error)}`);
   return send(res, 500, { error: { code: 'internal', message: 'the store could not be read' } });
 }
 
 /**
  * @param {object} res @param {number} status @param {object} payload
  */
-function send(res, status, payload) {
+function send(res: ServerResponse, status: number, payload: unknown): void {
   const body = JSON.stringify(payload);
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -532,7 +600,7 @@ function send(res, status, payload) {
  * @param {object} req
  * @returns {boolean}
  */
-function trusted(req) {
+function trusted(req: IncomingMessage): boolean {
   const site = req.headers['sec-fetch-site'];
   if (typeof site === 'string' && site.toLowerCase() === 'cross-site') return false;
   const origin = req.headers.origin;

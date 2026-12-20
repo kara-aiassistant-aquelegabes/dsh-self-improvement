@@ -28,9 +28,297 @@ import {
   buildUserMessage,
 } from './prompt.js';
 import { FAST_QUESTIONS, buildFastState, composeVerdict } from './questions.js';
+import type { JudgeLlmService } from './llm.js';
+import type { AskFastResult, FastTransportConfig, NormalizedAnswer } from './fast.js';
+import type { JudgeFileConfig } from './settings.js';
+import type { ComposedVerdict, FastQuestionSpec } from './questions.js';
+import type { PatternSummary, PriorScreen, RuleReviewItem } from './prompt.js';
+import type { ConfigShape, EntryPatch, EntryRow, LoggerLike, StoreEntry, StoreLike } from '../types.js';
+
+/** One text judge outcome, as `aggregate` reads it and `judgeWithModel` returns it. */
+export interface JudgeOutcomeInput {
+  ok: boolean;
+  verdict?: string;
+  confidence?: number;
+  reason?: string;
+  rule?: string;
+  target?: string;
+  model?: string;
+  problem?: string;
+  finish?: string;
+  attempts?: number;
+  textChars?: number;
+  raw?: string;
+}
+
+/** Aggregated verdict returned to `applyVerdict` and the run report. */
+export interface AggregateResult {
+  verdict: string;
+  confidence: number;
+  reason: string;
+  rule?: string;
+  target?: string;
+  judges: string[];
+  dissent: string[];
+  failed: boolean;
+}
+
+/** Verdict shape `applyVerdict` accepts, from either stage. */
+export interface VerdictLike {
+  failed?: boolean;
+  verdict: string;
+  confidence: number;
+  reason: string;
+  rule?: string;
+  target?: string;
+  judges?: string[];
+  dissent?: string[];
+}
+
+/** Escalation inputs accepted by `shouldEscalate`. */
+export interface EscalationConfigLike {
+  fast?: { enabled?: boolean };
+  escalation?: {
+    applyAbove?: number;
+    escalateBelow?: number;
+    alwaysForPromote?: boolean;
+    escalateWhenUnsure?: boolean;
+  };
+}
+
+/** Options accepted by `shouldEscalate`. */
+export interface ShouldEscalateOptions {
+  fast?: { verdict?: string; confidence?: number } | null;
+  config: EscalationConfigLike;
+  force?: boolean;
+}
+
+/** One model stage 2 will call. */
+export interface JudgeModelSelection {
+  provider: string;
+  id: string;
+  reasoningEffort?: string;
+}
+
+/** The DSH default model selection, as `defaultModelOf` returns it. */
+export interface DefaultModelSelection {
+  provider: string;
+  model: string;
+  reasoningEffort?: string;
+}
+
+/** Limits read from the plugin `judge` block on every run. */
+export interface PluginJudgeLimits {
+  enabled: boolean;
+  maxEntriesPerRun: number;
+  maxOutputTokens: number;
+  timeoutMs: number;
+  maxAgentsChars: number;
+  minConfidenceToApply: number;
+}
+
+/** One judged entry in a run report. */
+export interface JudgedEntry {
+  id: string;
+  verdict: string;
+  confidence: number;
+  applied: boolean;
+  awaiting: boolean;
+  status: string;
+  promotion: string | null;
+  promotionState: string | null;
+  refused: string | null;
+  failed: boolean;
+  decidedBy: string;
+  reason: string;
+}
+
+/** Request accepted by `judge` and `start`. */
+export interface JudgeRequest {
+  ids?: string[];
+  limit?: number;
+  force?: boolean;
+  sessionId?: string;
+}
+
+/** Run state exposed to the panel. */
+export interface JudgeStatus {
+  running: boolean;
+  startedAt: number | null;
+  finishedAt: number | null;
+  lastResult: JudgeRunResult | null;
+}
+
+/** Result of one `judge` or `start` run. */
+export interface JudgeRunResult {
+  ok: boolean;
+  busy?: boolean;
+  problem?: string;
+  judged?: JudgedEntry[];
+  skipped?: { id: string; reason: string }[];
+  errors?: { id: string; stage?: string; problem: string }[];
+  cost?: { fast: number; escalations: number; generations: number };
+  models?: string[];
+  modelSource?: string;
+  configProblem?: string | null;
+  elapsedMs?: number;
+  startedAt?: number | null;
+  finishedAt?: number | null;
+  started?: boolean;
+  running?: boolean;
+  max?: number;
+  status?: JudgeStatus;
+}
+
+/** One rule-review outcome. */
+export interface ReviewRuleResult {
+  id: string | undefined;
+  ok: boolean;
+  decision?: string;
+  confidence?: number;
+  reason?: string;
+  rule?: string;
+  model: string;
+  problem?: string;
+}
+
+/** Result of `reviewRules`. */
+export interface ReviewRulesResult {
+  ok: boolean;
+  results?: ReviewRuleResult[];
+  model?: string;
+  problem?: string;
+}
+
+/** Request accepted by `judgeInvestigation`. */
+export interface JudgeInvestigationRequest {
+  investigation?: string;
+  provider?: string;
+  model?: string;
+  case?: { tool?: string; signature?: string; count?: number | string };
+  sessionId?: string;
+}
+
+/** Result of `judgeInvestigation`. */
+export interface JudgeInvestigationResult {
+  ok: boolean;
+  verdict?: string;
+  confidence?: number;
+  reason?: string;
+  question?: string;
+  model?: string;
+  problem?: string;
+}
+
+/** Result of `probeFast`. */
+export interface ProbeFastResult {
+  ok: boolean;
+  model?: string;
+  latencyMs?: number;
+  status: number;
+  answers?: Record<string, NormalizedAnswer>;
+  auth?: { source: string; header: string } | null;
+  problem?: string;
+  body?: string;
+}
+
+/** One queued automatic judgment. */
+export interface AutoQueueItem {
+  id: string;
+  sessionId?: string;
+}
+
+/** Dependencies accepted by `createJudge`. */
+export interface JudgeDeps {
+  store: StoreLike;
+  configOf: () => ConfigShape | undefined | null;
+  dshHome: string;
+  llmOf?: () => JudgeLlmService | undefined;
+  defaultModelOf?: () => DefaultModelSelection | undefined | null;
+  resolveCredential?: (name: string) => Promise<string | undefined>;
+  scrub?: (text: string) => string;
+  fetchImpl?: typeof fetch;
+  logger?: LoggerLike;
+  onAutoResult?: (item: AutoQueueItem, result: JudgeRunResult) => void;
+}
+
+/** The judge engine `createJudge` returns. */
+export interface JudgeEngine {
+  judge(request?: JudgeRequest): Promise<JudgeRunResult>;
+  start(request?: JudgeRequest): Promise<JudgeRunResult>;
+  status(): JudgeStatus;
+  reviewRules(request?: { items?: RuleReviewItem[] }): Promise<ReviewRulesResult>;
+  judgeInvestigation(request?: JudgeInvestigationRequest): Promise<JudgeInvestigationResult>;
+  probeFast(override?: FastTransportConfig): Promise<ProbeFastResult>;
+  config(): import('./settings.js').ReadJudgeConfigResult;
+  resolveModels(config: JudgeFileConfig): { models: JudgeModelSelection[]; source: string };
+  pendingEntries(limit?: number): EntryRow[];
+  entryOf(id: unknown): StoreEntry | undefined;
+  queue(id: string, sessionId?: string): { queued: boolean; reason?: string };
+  autoState(): { pending: number; draining: boolean };
+}
+
+/** Stage-1 result carried into escalation and the prior screen. */
+export interface FastStageResult extends ComposedVerdict {
+  model: string;
+  latencyMs: number;
+  answers: Record<string, NormalizedAnswer>;
+}
+
+/** Provider catalogue entry returned by `listJudgeModels`. */
+export interface JudgeProviderCatalog {
+  id: string;
+  name: string;
+  models: { id: string; name: string }[];
+  problem?: string;
+}
+
+/** One provider in the host model catalogue. Host boundary shape. */
+export interface JudgeProviderInfo {
+  id: string;
+  name?: string;
+}
+
+/** One model in the host model catalogue. Host boundary shape. */
+export interface JudgeModelInfo {
+  id: string;
+  name?: string;
+}
+
+/** The harness `llm` catalogue surface `listJudgeModels` calls. Host boundary. */
+export interface JudgeCatalogService {
+  listProviders?: () => JudgeProviderInfo[];
+  listModels?: (providerId: string) => Promise<JudgeModelInfo[] | undefined> | JudgeModelInfo[] | undefined;
+}
+
+/** The message of an unknown thrown value, as the original `error?.message ?? error` read it. */
+function errorMessage(error: unknown): string {
+  if (error !== null && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (message !== null && message !== undefined) return String(message);
+  }
+  return String(error);
+}
+
+/** The `status` of an unknown thrown value, when it carries one. */
+function errorStatus(error: unknown): unknown {
+  if (error !== null && typeof error === 'object' && 'status' in error) {
+    return (error as { status?: unknown }).status;
+  }
+  return undefined;
+}
+
+/** The `body` of an unknown thrown value, when it is a string. */
+function errorBody(error: unknown): string | undefined {
+  if (error !== null && typeof error === 'object' && 'body' in error) {
+    const body = (error as { body?: unknown }).body;
+    return typeof body === 'string' ? body : undefined;
+  }
+  return undefined;
+}
 
 /** Priority order used when picking which pending entries to judge first. */
-const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
 /**
  * Aggregate several text judges into one verdict.
@@ -39,12 +327,10 @@ const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
  * that failed does not vote, and a run where fewer than half answered is not a
  * decision at all.
  *
- * @param {Array<{ok: boolean, verdict?: string, confidence?: number, reason?: string, rule?: string, target?: string, model?: string, problem?: string}>} results
- * @returns {{verdict: string, confidence: number, reason: string, rule?: string, target?: string, judges: string[], dissent: string[]}}
  */
-export function aggregate(results) {
+export function aggregate(results: JudgeOutcomeInput[]): AggregateResult {
   const all = Array.isArray(results) ? results : [];
-  const ok = all.filter((item) => item.ok === true && VERDICTS.includes(item.verdict));
+  const ok = all.filter((item) => item.ok === true && item.verdict !== undefined && VERDICTS.includes(item.verdict));
   const failed = all.filter((item) => item.ok !== true);
   if (all.length === 0) {
     return { verdict: 'needs-evidence', confidence: 0, reason: 'no judge answered', judges: [], dissent: [], failed: true };
@@ -70,13 +356,13 @@ export function aggregate(results) {
     };
   }
 
-  const byVerdict = new Map();
+  const byVerdict = new Map<string, { verdict: string; items: JudgeOutcomeInput[] }>();
   for (const item of ok) {
-    const bucket = byVerdict.get(item.verdict) ?? { verdict: item.verdict, items: [] };
+    const bucket = byVerdict.get(item.verdict as string) ?? { verdict: item.verdict as string, items: [] as JudgeOutcomeInput[] };
     bucket.items.push(item);
-    byVerdict.set(item.verdict, bucket);
+    byVerdict.set(item.verdict as string, bucket);
   }
-  let winner;
+  let winner: { bucket: { verdict: string; items: JudgeOutcomeInput[] }; count: number; mean: number } | undefined;
   for (const bucket of byVerdict.values()) {
     const mean = bucket.items.reduce((sum, item) => sum + Number(item.confidence ?? 0), 0) / bucket.items.length;
     const score = { bucket, count: bucket.items.length, mean };
@@ -89,11 +375,13 @@ export function aggregate(results) {
     }
   }
 
-  const items = winner.bucket.items;
+  // `ok` is non-empty here, so a winner was picked.
+  const winning = winner as { bucket: { verdict: string; items: JudgeOutcomeInput[] } };
+  const items = winning.bucket.items;
   const confidence = items.reduce((sum, item) => sum + Number(item.confidence ?? 0), 0) / items.length;
-  const primary = items[0];
+  const primary = items[0] as JudgeOutcomeInput;
   const dissent = ok
-    .filter((item) => item.verdict !== winner.bucket.verdict)
+    .filter((item) => item.verdict !== winning.bucket.verdict)
     .map((item) => `${item.model ?? 'judge'}: ${item.verdict} (${item.reason ?? ''})`.trim());
 
   const reason =
@@ -101,8 +389,8 @@ export function aggregate(results) {
       ? String(primary.reason ?? '').trim()
       : `${String(primary.reason ?? '').trim()}${dissent.length > 0 ? ` | dissent: ${dissent.join(' ; ').slice(0, 400)}` : ''}`;
 
-  const result = {
-    verdict: winner.bucket.verdict,
+  const result: AggregateResult = {
+    verdict: winning.bucket.verdict,
     confidence,
     reason,
     judges: items.map((item) => item.model ?? '').filter(Boolean),
@@ -120,13 +408,8 @@ export function aggregate(results) {
 /**
  * Whether stage 2 has to run.
  *
- * @param {object} options
- * @param {object|undefined} options.fast - composed stage-1 verdict.
- * @param {object} options.config - judge configuration.
- * @param {boolean} [options.force]
- * @returns {boolean}
  */
-export function shouldEscalate({ fast, config, force }) {
+export function shouldEscalate({ fast, config, force }: ShouldEscalateOptions): boolean {
   if (force === true) return true;
   if (fast === undefined || fast === null) return true;
   if (config?.fast?.enabled !== true) return true;
@@ -141,29 +424,20 @@ export function shouldEscalate({ fast, config, force }) {
 /**
  * Build the judge.
  *
- * @param {object} deps
- * @param {object} deps.store
- * @param {() => object} deps.configOf - plugin configuration.
- * @param {string} deps.dshHome
- * @param {() => object|undefined} deps.llmOf - the harness llm service, when mounted.
- * @param {() => {provider: string, model: string, reasoningEffort?: string}|undefined} deps.defaultModelOf
- * @param {(name: string) => Promise<string|undefined>} [deps.resolveCredential]
- * @param {(text: string) => string} [deps.scrub] - redacts secrets before a raw snippet reaches the judge log.
- * @param {typeof fetch} [deps.fetchImpl]
- * @param {object} [deps.logger]
  */
-export function createJudge(deps) {
+export function createJudge(deps: JudgeDeps): JudgeEngine {
   const { store, configOf, dshHome } = deps;
   const logger = deps.logger;
-  const scrubText = typeof deps.scrub === 'function' ? deps.scrub : (text) => String(text ?? '');
-  const rawSnippet = (text) => (typeof text === 'string' && text.length > 0 ? scrubText(text).slice(0, 500) : undefined);
+  const scrubText: (text: string) => string = typeof deps.scrub === 'function' ? deps.scrub : (text) => String(text ?? '');
+  const rawSnippet = (text: unknown): string | undefined =>
+    typeof text === 'string' && text.length > 0 ? scrubText(text).slice(0, 500) : undefined;
   let running = false;
-  let startedAt;
-  let finishedAt;
-  let lastResult;
+  let startedAt: number | undefined;
+  let finishedAt: number | undefined;
+  let lastResult: JudgeRunResult | undefined;
 
-  function pluginsLimits() {
-    const config = configOf() ?? {};
+  function pluginsLimits(): PluginJudgeLimits {
+    const config = configOf() ?? ({} as ConfigShape);
     const judge = config.judge ?? {};
     return {
       enabled: judge.enabled !== false,
@@ -182,10 +456,8 @@ export function createJudge(deps) {
   /**
    * The models stage 2 will call: the configured list, or the DSH default.
    *
-   * @param {object} config
-   * @returns {{models: Array<{provider: string, id: string, reasoningEffort?: string}>, source: string}}
    */
-  function resolveModels(config) {
+  function resolveModels(config: JudgeFileConfig): { models: JudgeModelSelection[]; source: string } {
     if (Array.isArray(config.models) && config.models.length > 0) {
       return { models: config.models.map((model) => ({ provider: model.provider, id: model.id })), source: 'configured' };
     }
@@ -199,7 +471,7 @@ export function createJudge(deps) {
     return { models: [], source: 'none' };
   }
 
-  function agentsExcerpt(maxChars) {
+  function agentsExcerpt(maxChars: number): string {
     if (!Number.isFinite(maxChars) || maxChars <= 0) return '';
     try {
       const text = fs.readFileSync(path.join(dshHome, 'AGENTS.md'), 'utf8');
@@ -209,7 +481,7 @@ export function createJudge(deps) {
     }
   }
 
-  function patternsOf() {
+  function patternsOf(): PatternSummary[] {
     try {
       return store.stats().patterns ?? [];
     } catch {
@@ -224,12 +496,12 @@ export function createJudge(deps) {
    * a person. In agent mode the same verdict is applied through the shared
    * writer, and only a rule that could not be written is handed back.
    *
-   * @param {object} row - entry row.
-   * @param {object} result - aggregated verdict.
-   * @param {object} options - `{config, limits, decidedBy, judgeLabel}`
-   * @returns {{applied: boolean, status: string, promotion?: string, promotionState?: string, awaiting: boolean, refused?: string}}
    */
-  function applyVerdict(row, result, options) {
+  function applyVerdict(
+    row: EntryRow | StoreEntry,
+    result: VerdictLike,
+    options: { config?: unknown; limits: PluginJudgeLimits; decidedBy: string; judgeLabel: string },
+  ): { applied: boolean; status: string; promotion?: string; promotionState?: string; awaiting: boolean; refused?: string; failed?: boolean } {
     if (result.failed === true) {
       // Infrastructure failure is not a verdict. The row stays exactly as it
       // was, so the next run retries it and no false "needs-evidence" sticks.
@@ -237,7 +509,17 @@ export function createJudge(deps) {
     }
     const confidence = Number(result.confidence ?? 0);
     const passes = confidence >= options.limits.minConfidenceToApply && result.verdict !== 'needs-evidence';
-    const patch = {
+    const patch: {
+      judged: string;
+      judgement: string;
+      confidence: number;
+      judge: string;
+      decidedBy: string;
+      judgeReason: string;
+      status?: string;
+      resolution?: string;
+      target?: string;
+    } = {
       judged: nowIso(),
       judgement: result.verdict,
       confidence,
@@ -246,10 +528,10 @@ export function createJudge(deps) {
       judgeReason: result.reason,
     };
     let status = row.status;
-    let promotion;
-    let promotionState;
-    let refused;
-    const pluginConfig = typeof configOf === 'function' ? (configOf() ?? {}) : {};
+    let promotion: string | undefined;
+    let promotionState: string | undefined;
+    let refused: string | undefined;
+    const pluginConfig: Partial<ConfigShape> = typeof configOf === 'function' ? (configOf() ?? {}) : {};
     const agentMode = pluginConfig?.promotion?.mode === 'agent';
     if (passes && result.verdict === 'deny') {
       status = 'wont-fix';
@@ -303,11 +585,12 @@ export function createJudge(deps) {
         // promote. Swallowing that leaves the entry approved with no rule
         // anywhere, which reads as settled. It is not, so the failure is
         // recorded and the case is handed back.
-        refused = String(error?.message ?? error);
+        refused = errorMessage(error);
         logger?.warn?.(`promotion could not be proposed for ${row.id}: ${refused}`);
       }
     }
-    store.update(row.id, patch);
+    // The store serializes `confidence` as written; the patch shape is the host boundary.
+    store.update(row.id, patch as unknown as EntryPatch);
     // Manual mode waits for a person on any proposal. Agent mode only awaits
     // when the rule could not be written or the verdict was below the bar.
     const awaiting =
@@ -320,10 +603,8 @@ export function createJudge(deps) {
   /**
    * Judge a batch of entries.
    *
-   * @param {{ids?: string[], limit?: number, force?: boolean, sessionId?: string}} [request]
-   * @returns {Promise<object>}
    */
-  async function judge(request = {}) {
+  async function judge(request: JudgeRequest = {}): Promise<JudgeRunResult> {
     if (running) return { ok: false, busy: true, problem: 'a judgment is already running' };
     const limits = pluginsLimits();
     if (!limits.enabled) return { ok: false, problem: 'the judge is turned off in the plugin settings' };
@@ -331,7 +612,7 @@ export function createJudge(deps) {
     const sessionId = typeof request.sessionId === 'string' ? request.sessionId : undefined;
     const limit = clampInt(request.limit, 1, limits.maxEntriesPerRun, limits.maxEntriesPerRun);
 
-    const rows = [];
+    const rows: (EntryRow | StoreEntry)[] = [];
     if (Array.isArray(request.ids) && request.ids.length > 0) {
       for (const id of request.ids.slice(0, limit)) {
         const row = store.get(id);
@@ -363,9 +644,9 @@ export function createJudge(deps) {
     startedAt = Date.now();
     finishedAt = undefined;
     const started = Date.now();
-    const judged = [];
-    const skipped = [];
-    const errors = [];
+    const judged: JudgedEntry[] = [];
+    const skipped: { id: string; reason: string }[] = [];
+    const errors: { id: string; stage?: string; problem: string }[] = [];
     const cost = { fast: 0, escalations: 0, generations: 0 };
     const excerpt = agentsExcerpt(limits.maxAgentsChars);
     const patterns = patternsOf();
@@ -382,7 +663,7 @@ export function createJudge(deps) {
         }
 
         try {
-          let fastResult;
+          let fastResult: FastStageResult | undefined;
           if (config.fast?.enabled === true) {
             cost.fast += 1;
             try {
@@ -413,23 +694,25 @@ export function createJudge(deps) {
                 entry: row.id,
                 stage: 'fast',
                 result: 'error',
-                problem: String(error?.message ?? error).slice(0, 300),
+                problem: errorMessage(error).slice(0, 300),
               });
-              if (error?.status === 401 || error?.status === 403) {
-                errors.push({ id: row.id, stage: 'fast', problem: `fast judge rejected the credential (${error.status})` });
+              if (errorStatus(error) === 401 || errorStatus(error) === 403) {
+                errors.push({ id: row.id, stage: 'fast', problem: `fast judge rejected the credential (${String(errorStatus(error))})` });
                 continue;
               }
             }
           }
 
-          let result;
-          let decidedBy;
+          let result!: VerdictLike;
+          let decidedBy!: string;
           if (!shouldEscalate({ fast: fastResult, config, force: request.force === true })) {
+            // `shouldEscalate` only declines when a fast result exists.
+            const fast = fastResult as FastStageResult;
             result = {
-              verdict: fastResult.verdict,
-              confidence: fastResult.confidence,
-              reason: `fast judge: ${fastResult.decisive ?? 'answers'}${fastResult.model ? ` (${fastResult.model})` : ''}`,
-              judges: fastResult.model ? [fastResult.model] : [],
+              verdict: fast.verdict,
+              confidence: fast.confidence,
+              reason: `fast judge: ${fast.decisive ?? 'answers'}${fast.model ? ` (${fast.model})` : ''}`,
+              judges: fast.model ? [fast.model] : [],
               dissent: [],
             };
             decidedBy = 'fast';
@@ -439,7 +722,7 @@ export function createJudge(deps) {
               continue;
             }
             cost.escalations += 1;
-            const results = [];
+            const results: JudgeOutcomeInput[] = [];
             for (const model of models.models) {
               cost.generations += 1;
               const outcome = await judgeWithModel({
@@ -514,8 +797,8 @@ export function createJudge(deps) {
             reason: result.reason,
           });
         } catch (error) {
-          logger?.warn?.(`judge failed for ${row.id}: ${error?.message ?? error}`);
-          errors.push({ id: row.id, problem: String(error?.message ?? error).slice(0, 300) });
+          logger?.warn?.(`judge failed for ${row.id}: ${errorMessage(error)}`);
+          errors.push({ id: row.id, problem: errorMessage(error).slice(0, 300) });
         }
       }
     } finally {
@@ -523,7 +806,7 @@ export function createJudge(deps) {
       finishedAt = Date.now();
     }
 
-    const result = {
+    const result: JudgeRunResult = {
       ok: true,
       judged,
       skipped,
@@ -543,7 +826,27 @@ export function createJudge(deps) {
   /**
    * Ask one text model, retrying once when it answers outside the contract.
    */
-  async function judgeWithModel({ row, model, llm, sessionId, prompt, excerpt, patterns, priorScreen, limits }) {
+  async function judgeWithModel({
+    row,
+    model,
+    llm,
+    sessionId,
+    prompt,
+    excerpt,
+    patterns,
+    priorScreen,
+    limits,
+  }: {
+    row: EntryRow | StoreEntry;
+    model: JudgeModelSelection;
+    llm: JudgeLlmService;
+    sessionId?: string;
+    prompt: string;
+    excerpt: string;
+    patterns: PatternSummary[];
+    priorScreen?: PriorScreen | FastStageResult;
+    limits: PluginJudgeLimits;
+  }): Promise<JudgeOutcomeInput> {
     const user = buildUserMessage(row, {
       agentsExcerpt: excerpt,
       patterns,
@@ -554,7 +857,7 @@ export function createJudge(deps) {
     const label = `${model.provider}/${model.id}`;
     let maxTokens = limits.maxOutputTokens;
     let lastProblem = '';
-    let lastFinish;
+    let lastFinish: string | undefined;
     let lastTextChars = 0;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
@@ -589,7 +892,7 @@ export function createJudge(deps) {
         }
         if (lastFinish === 'length') maxTokens = Math.min(8000, maxTokens * 2);
       } catch (error) {
-        lastProblem = String(error?.message ?? error).slice(0, 300);
+        lastProblem = errorMessage(error).slice(0, 300);
         lastFinish = undefined;
         if (attempt === 2) {
           return { ok: false, model: label, problem: lastProblem, finish: lastFinish, attempts: attempt, textChars: lastTextChars };
@@ -602,12 +905,11 @@ export function createJudge(deps) {
   /**
    * One cheap call to prove the fast judge is reachable and understood.
    *
-   * @param {object} [override] - fast configuration to test instead of the saved one.
    */
-  async function probeFast(override) {
+  async function probeFast(override?: FastTransportConfig): Promise<ProbeFastResult> {
     const { config } = judgeFile();
     const fast = override ?? config.fast;
-    const questions = {
+    const questions: Record<string, FastQuestionSpec> = {
       reachable: {
         type: 'choice',
         instructions: 'Did this request reach a model that can answer typed questions?',
@@ -631,17 +933,18 @@ export function createJudge(deps) {
         auth: asked.auth ?? null,
       };
     } catch (error) {
+      const body = errorBody(error);
       return {
         ok: false,
-        status: Number(error?.status) || 0,
-        problem: String(error?.message ?? error).slice(0, 300),
-        body: typeof error?.body === 'string' ? error.body.slice(0, 300) : undefined,
+        status: Number(errorStatus(error)) || 0,
+        problem: errorMessage(error).slice(0, 300),
+        body: body !== undefined ? body.slice(0, 300) : undefined,
       };
     }
   }
 
   /** Promotions a person approved that no session has applied yet. */
-  function pendingEntries(limit) {
+  function pendingEntries(limit?: number): EntryRow[] {
     const rows = store.search({ status: 'pending', limit: 200 }).entries;
     rows.sort(
       (a, b) =>
@@ -653,18 +956,18 @@ export function createJudge(deps) {
     return rows.slice(0, cap);
   }
 
-  function entryOf(id) {
+  function entryOf(id: unknown): StoreEntry | undefined {
     return store.get(String(id));
   }
 
   /** Entries waiting for this automatic run, and the hourly budget window. */
-  const autoQueue = [];
-  const autoWindow = [];
+  const autoQueue: AutoQueueItem[] = [];
+  const autoWindow: number[] = [];
   let draining = false;
 
-  function autoAllowed(maxPerHour) {
+  function autoAllowed(maxPerHour: number): boolean {
     const now = Date.now();
-    while (autoWindow.length > 0 && now - autoWindow[0] > 3_600_000) autoWindow.shift();
+    while (autoWindow.length > 0 && now - (autoWindow[0] as number) > 3_600_000) autoWindow.shift();
     return autoWindow.length < maxPerHour;
   }
 
@@ -675,10 +978,8 @@ export function createJudge(deps) {
    * add seconds to every capture. The result arrives through `onAutoResult` when
    * the queue reaches it.
    *
-   * @param {string} id @param {string} [sessionId]
-   * @returns {{queued: boolean, reason?: string}}
    */
-  function queue(id, sessionId) {
+  function queue(id: string, sessionId?: string): { queued: boolean; reason?: string } {
     const { config } = judgeFile();
     if (config.auto?.enabled === false) return { queued: false, reason: 'automatic judgment is off' };
     // Queue only what can actually be judged: an entry queued with no judge
@@ -702,7 +1003,7 @@ export function createJudge(deps) {
     draining = true;
     try {
       while (autoQueue.length > 0) {
-        const item = autoQueue[0];
+        const item = autoQueue[0] as AutoQueueItem;
         const result = await judge({ ids: [item.id], limit: 1, sessionId: item.sessionId });
         if (result.busy === true) {
           // A person is judging by hand; try again shortly instead of dropping it.
@@ -714,7 +1015,7 @@ export function createJudge(deps) {
           try {
             deps.onAutoResult(item, result);
           } catch (error) {
-            logger?.warn?.(`auto judge callback failed: ${error?.message ?? error}`);
+            logger?.warn?.(`auto judge callback failed: ${errorMessage(error)}`);
           }
         }
       }
@@ -744,13 +1045,11 @@ export function createJudge(deps) {
    * The model calls can take minutes. The route returns as soon as the run is
    * admitted; the panel polls `status()` and reads `lastResult` when it is done.
    *
-   * @param {{ids?: string[], limit?: number, force?: boolean}} [request]
-   * @returns {Promise<object>}
    */
-  async function start(request = {}) {
+  async function start(request: JudgeRequest = {}): Promise<JudgeRunResult> {
     if (running) return { ok: false, busy: true, problem: 'a judgment is already running', status: status() };
     const promise = judge(request);
-    if (running !== true) {
+    if ((running as boolean) !== true) {
       const result = await promise;
       lastResult = result;
       return { ...result, started: false, status: status() };
@@ -760,7 +1059,7 @@ export function createJudge(deps) {
         lastResult = result;
       })
       .catch((error) => {
-        lastResult = { ok: false, problem: String(error?.message ?? error) };
+        lastResult = { ok: false, problem: errorMessage(error) };
       });
     return {
       ok: true,
@@ -776,19 +1075,17 @@ export function createJudge(deps) {
    * Review rules that were already accepted. One text generation per rule; the
    * caller decides whether to apply the decisions or stage them.
    *
-   * @param {{items?: Array<object>}} [request]
-   * @returns {Promise<{ok: boolean, results?: Array<object>, model?: string, problem?: string}>}
    */
-  async function reviewRules(request = {}) {
+  async function reviewRules(request: { items?: RuleReviewItem[] } = {}): Promise<ReviewRulesResult> {
     const { config } = judgeFile();
     const limits = pluginsLimits();
     const { models } = resolveModels(config);
     const llm = typeof deps.llmOf === 'function' ? deps.llmOf() : undefined;
     if (llm === undefined || models.length === 0) return { ok: false, problem: 'no text model is available for the review' };
     const items = Array.isArray(request.items) ? request.items.slice(0, 50) : [];
-    const model = models[0];
+    const model = models[0] as JudgeModelSelection;
     const label = `${model.provider}/${model.id}`;
-    const results = [];
+    const results: ReviewRuleResult[] = [];
     for (const item of items) {
       try {
         const answer = await askJudgeModel({
@@ -802,9 +1099,9 @@ export function createJudge(deps) {
           timeoutMs: limits.timeoutMs,
         });
         const parsed = parseRuleReview(answer.text);
-        results.push(parsed.ok ? { id: item.id, ok: true, ...parsed, model: label } : { id: item.id, ok: false, model: label, problem: parsed.problem });
+        results.push(parsed.ok ? { ...parsed, id: item.id, model: label } : { id: item.id, ok: false, model: label, problem: parsed.problem });
       } catch (error) {
-        results.push({ id: item.id, ok: false, model: label, problem: String(error?.message ?? error).slice(0, 300) });
+        results.push({ id: item.id, ok: false, model: label, problem: errorMessage(error).slice(0, 300) });
       }
     }
     return { ok: true, results, model: label };
@@ -819,10 +1116,8 @@ export function createJudge(deps) {
    * its own provider and model. A failure or a malformed answer is not fatal: it
    * comes back as `{ok: false}` and the caller falls back to the nudge.
    *
-   * @param {{investigation?: string, provider?: string, model?: string, case?: object, sessionId?: string}} [request]
-   * @returns {Promise<{ok: boolean, verdict?: string, confidence?: number, reason?: string, question?: string, model?: string, problem?: string}>}
    */
-  async function judgeInvestigation(request = {}) {
+  async function judgeInvestigation(request: JudgeInvestigationRequest = {}): Promise<JudgeInvestigationResult> {
     const limits = pluginsLimits();
     if (!limits.enabled) return { ok: false, problem: 'the judge is turned off in the plugin settings' };
     const { config } = judgeFile();
@@ -866,17 +1161,17 @@ export function createJudge(deps) {
         ...(parsed.ok ? {} : { raw: rawSnippet(parsed.raw ?? answer.text) }),
       });
       if (!parsed.ok) return { ok: false, model: label, problem };
-      return { ok: true, model: label, ...parsed };
+      return { ...parsed, model: label };
     } catch (error) {
       appendJudgeLog(store.dir, {
         at: nowIso(),
         stage: 'investigation',
         model: label,
         result: 'error',
-        problem: String(error?.message ?? error).slice(0, 300),
+        problem: errorMessage(error).slice(0, 300),
         attempts: 1,
       });
-      return { ok: false, model: label, problem: String(error?.message ?? error).slice(0, 300) };
+      return { ok: false, model: label, problem: errorMessage(error).slice(0, 300) };
     }
   }
 
@@ -903,11 +1198,11 @@ export function createJudge(deps) {
  * judge's own selection fills whatever it leaves empty. An override that keeps
  * the judge's pair also keeps its reasoning effort.
  *
- * @param {{provider: string, id: string, reasoningEffort?: string}|undefined} fallback
- * @param {{provider?: string, model?: string}|undefined} request
- * @returns {{provider: string, id: string, reasoningEffort?: string}|undefined}
  */
-function investigationModel(fallback, request) {
+function investigationModel(
+  fallback: JudgeModelSelection | undefined,
+  request: { provider?: string; model?: string } | undefined,
+): JudgeModelSelection | undefined {
   const provider = String(request?.provider ?? '').trim();
   const id = String(request?.model ?? '').trim();
   if (provider.length === 0 && id.length === 0) return fallback;
@@ -922,54 +1217,50 @@ function investigationModel(fallback, request) {
 /**
  * Ask every registered provider for its catalogue, tolerating one that throws.
  *
- * @param {object|undefined} llm
- * @returns {Promise<Array<{id: string, name: string, models: Array<{id: string, name: string}>, problem?: string}>>}
  */
-export async function listJudgeModels(llm) {
-  if (llm === undefined || typeof llm.listProviders !== 'function') return [];
-  let providers = [];
+export async function listJudgeModels(llm: JudgeCatalogService | undefined | null): Promise<JudgeProviderCatalog[]> {
+  if (llm === undefined || llm === null || typeof llm.listProviders !== 'function') return [];
+  let providers: JudgeProviderInfo[] = [];
   try {
     providers = llm.listProviders();
   } catch {
     return [];
   }
-  const out = [];
+  const out: JudgeProviderCatalog[] = [];
   for (const provider of providers) {
-    const entry = { id: provider.id, name: provider.name ?? provider.id, models: [] };
+    const entry: JudgeProviderCatalog = { id: provider.id, name: provider.name ?? provider.id, models: [] };
     try {
-      const models = await llm.listModels(provider.id);
+      // A missing `listModels` throws here and is reported per provider, as before.
+      const listModels = llm.listModels as (providerId: string) => Promise<JudgeModelInfo[] | undefined>;
+      const models = await listModels(provider.id);
       entry.models = (models ?? []).map((model) => ({ id: model.id, name: model.name ?? model.id }));
     } catch (error) {
-      entry.problem = String(error?.message ?? error).slice(0, 200);
+      entry.problem = errorMessage(error).slice(0, 200);
     }
     out.push(entry);
   }
   return out;
 }
 
-/** @param {string} text @param {string[]|undefined} markers */
-function matchesMarker(text, markers) {
+function matchesMarker(text: string, markers: string[] | undefined): boolean {
   if (!Array.isArray(markers) || markers.length === 0) return false;
   const haystack = String(text ?? '').toLowerCase();
   return markers.some((marker) => marker.length > 0 && haystack.includes(marker.toLowerCase()));
 }
 
-/** @param {unknown} value @param {number} min @param {number} max @param {number} fallback */
-function clampInt(value, min, max, fallback) {
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   const number = Number.parseInt(String(value ?? ''), 10);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(max, Math.max(min, number));
 }
 
-/** @param {unknown} value @param {number} min @param {number} max @param {number} fallback */
-function clampNumber(value, min, max, fallback) {
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(max, Math.max(min, number));
 }
 
-/** @param {unknown} value */
-function round(value) {
+function round(value: unknown): number {
   const number = Number(value);
   return Number.isFinite(number) ? Math.round(number * 100) / 100 : 0;
 }

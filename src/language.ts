@@ -24,7 +24,7 @@ export const DEFAULT_LANGUAGE = 'en';
  * unknown code is used as written, which is what someone who wants Japanese and
  * types `Japanese` expects.
  */
-export const LANGUAGE_NAMES = Object.freeze({
+export const LANGUAGE_NAMES: Readonly<Record<string, string>> = Object.freeze({
   en: 'English',
   'en-US': 'English',
   'en-GB': 'English',
@@ -45,11 +45,8 @@ export const LANGUAGE_NAMES = Object.freeze({
 
 /**
  * The configured language, normalised.
- *
- * @param {unknown} value
- * @returns {string} a non-empty language code or name.
  */
-export function languageOf(value) {
+export function languageOf(value: unknown): string {
   if (typeof value !== 'string') return DEFAULT_LANGUAGE;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : DEFAULT_LANGUAGE;
@@ -57,11 +54,8 @@ export function languageOf(value) {
 
 /**
  * The name used in the instruction, for a code that may not be in the map.
- *
- * @param {unknown} value
- * @returns {string}
  */
-export function languageName(value) {
+export function languageName(value: unknown): string {
   const code = languageOf(value);
   return LANGUAGE_NAMES[code] ?? code;
 }
@@ -72,11 +66,8 @@ export function languageName(value) {
  * Kept to two sentences on purpose: it lands in tool descriptions, which are
  * read on every turn, and a paragraph there costs attention the actual task
  * needs.
- *
- * @param {unknown} value
- * @returns {string}
  */
-export function languageDirective(value) {
+export function languageDirective(value: unknown): string {
   const name = languageName(value);
   return `Write the prose of every entry (summary, details, action, resolution) in ${name}. Keep pattern slugs, ids, keys and tags in ASCII English whatever the language.`;
 }

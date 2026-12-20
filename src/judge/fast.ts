@@ -16,6 +16,70 @@
  * @module dsh-self-improvement/judge/fast
  */
 
+/** One typed question, in the shape both transports accept. */
+export interface FastQuestionSpecLike {
+  type: string;
+  instructions: string;
+  criteria?: Record<string, string>;
+}
+
+/** The `fast` transport configuration. Every field is optional at this boundary. */
+export interface FastTransportConfig {
+  enabled?: boolean;
+  kind?: string;
+  baseURL?: string;
+  path?: string;
+  model?: string;
+  apiKeyEnv?: string;
+  credential?: string;
+  authHeader?: string;
+  authScheme?: string;
+  headers?: Record<string, unknown>;
+  timeoutMs?: number | string;
+}
+
+/** Resolve a credential reference through the harness credential store. */
+export type CredentialResolver = (name: string) => Promise<string | undefined>;
+
+/** One normalized fast-judge answer. */
+export interface NormalizedAnswer {
+  type: 'choice';
+  choice: string;
+  confidence: number;
+  probabilities: Record<string, number>;
+}
+
+/** A resolved shared secret and where it came from. */
+export interface ResolvedSecret {
+  value: string;
+  source: string;
+}
+
+/** Headers and auth provenance for one fast-judge call. */
+export interface AuthHeadersResult {
+  headers: Record<string, string>;
+  auth: { source: string; header: string } | undefined;
+}
+
+/** Options accepted by `askFast`. */
+export interface AskFastOptions {
+  config?: FastTransportConfig;
+  state: string;
+  questions: Record<string, FastQuestionSpecLike>;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+  resolveCredential?: CredentialResolver;
+}
+
+/** Result of `askFast`. */
+export interface AskFastResult {
+  answers: Record<string, NormalizedAnswer>;
+  model: string;
+  latencyMs: number;
+  status: number;
+  auth: { source: string; header: string } | undefined;
+}
+
 /** Defaults per kind. Empty configuration fields fall back to these. */
 export const FAST_DEFAULTS = {
   systemone: {
@@ -32,8 +96,9 @@ export const FAST_DEFAULTS = {
 
 /** Failures the caller has to show rather than swallow. */
 export class FastJudgeError extends Error {
-  /** @param {string} message @param {number} [status] @param {string} [body] */
-  constructor(message, status, body) {
+  readonly status: number | undefined;
+  readonly body: string | undefined;
+  constructor(message: string, status?: number, body?: string) {
     super(message);
     this.name = 'FastJudgeError';
     this.status = status;
@@ -43,11 +108,8 @@ export class FastJudgeError extends Error {
 
 /**
  * The endpoint URL for a configuration.
- *
- * @param {object} config
- * @returns {string}
  */
-export function endpointOf(config) {
+export function endpointOf(config: FastTransportConfig | undefined | null): string {
   const kind = config?.kind === 'openai' ? 'openai' : 'systemone';
   const defaults = FAST_DEFAULTS[kind];
   const base = String(config?.baseURL ?? '').trim() || defaults.baseURL;
@@ -58,22 +120,16 @@ export function endpointOf(config) {
 
 /**
  * Model id for a configuration.
- *
- * @param {object} config
- * @returns {string}
  */
-export function modelOf(config) {
+export function modelOf(config: FastTransportConfig | undefined | null): string {
   const kind = config?.kind === 'openai' ? 'openai' : 'systemone';
   return String(config?.model ?? '').trim() || FAST_DEFAULTS[kind].model;
 }
 
 /**
  * The shared answer shape a chat model is asked for.
- *
- * @param {object} questions
- * @returns {string}
  */
-export function describeQuestions(questions) {
+export function describeQuestions(questions: Record<string, FastQuestionSpecLike>): string {
   const lines = ['QUESTIONS:'];
   for (const [name, spec] of Object.entries(questions)) {
     lines.push(`- ${name} (${spec.type}): ${spec.instructions}`);
@@ -100,39 +156,35 @@ export const OPENAI_SYSTEM = [
 
 /**
  * Strip the wrapper models add even when told not to.
- *
- * @param {string} text @returns {string}
  */
-export function unfence(text) {
+export function unfence(text: unknown): string {
   const trimmed = String(text ?? '').trim();
   const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  return match === null ? trimmed : match[1].trim();
+  return match === null ? trimmed : (match[1] as string).trim();
 }
 
 /**
  * Normalize one answer into `{type, choice, confidence, probabilities}`.
- *
- * @param {unknown} raw
- * @returns {object|undefined}
  */
-export function normalizeAnswer(raw) {
+export function normalizeAnswer(raw: unknown): NormalizedAnswer | undefined {
   if (raw === null || typeof raw !== 'object') return undefined;
-  const confidenceRaw = Number(raw.confidence);
+  const record = raw as Record<string, unknown>;
+  const confidenceRaw = Number(record.confidence);
   let confidence = Number.isFinite(confidenceRaw) ? Math.min(1, Math.max(0, confidenceRaw)) : undefined;
-  const probabilities = {};
-  if (raw.probabilities !== null && typeof raw.probabilities === 'object' && !Array.isArray(raw.probabilities)) {
+  const probabilities: Record<string, number> = {};
+  if (record.probabilities !== null && typeof record.probabilities === 'object' && !Array.isArray(record.probabilities)) {
     let total = 0;
-    for (const [criterion, value] of Object.entries(raw.probabilities)) {
+    for (const [criterion, value] of Object.entries(record.probabilities as Record<string, unknown>)) {
       const probability = Number(value);
       if (!Number.isFinite(probability) || probability < 0) continue;
       probabilities[criterion] = probability;
       total += probability;
     }
     if (total > 0 && total !== 1) {
-      for (const key of Object.keys(probabilities)) probabilities[key] = probabilities[key] / total;
+      for (const key of Object.keys(probabilities)) probabilities[key] = (probabilities[key] as number) / total;
     }
   }
-  let choice = typeof raw.choice === 'string' && raw.choice.length > 0 ? raw.choice : undefined;
+  let choice = typeof record.choice === 'string' && record.choice.length > 0 ? record.choice : undefined;
   let best = 0;
   if (choice === undefined) {
     for (const [criterion, probability] of Object.entries(probabilities)) {
@@ -142,7 +194,7 @@ export function normalizeAnswer(raw) {
       }
     }
   } else if (probabilities[choice] !== undefined) {
-    best = probabilities[choice];
+    best = probabilities[choice] as number;
   }
   if (choice === undefined) return undefined;
   if (confidence === undefined) confidence = best > 0 ? best : 0.5;
@@ -151,15 +203,13 @@ export function normalizeAnswer(raw) {
 
 /**
  * Normalize a whole answers object against the questions asked.
- *
- * @param {unknown} raw @param {object} questions
- * @returns {Record<string, object>}
  */
-export function normalizeAnswers(raw, questions) {
-  const out = {};
+export function normalizeAnswers(raw: unknown, questions: Record<string, FastQuestionSpecLike>): Record<string, NormalizedAnswer> {
+  const out: Record<string, NormalizedAnswer> = {};
   if (raw === null || typeof raw !== 'object') return out;
+  const record = raw as Record<string, unknown>;
   for (const name of Object.keys(questions)) {
-    const answer = normalizeAnswer(raw[name]);
+    const answer = normalizeAnswer(record[name]);
     if (answer !== undefined) out[name] = answer;
   }
   return out;
@@ -174,12 +224,11 @@ export function normalizeAnswers(raw, questions) {
  * exporting anything. `apiKeyEnv` is a reference name, not only an environment
  * variable, and the direct `process.env` read stays as the last resort for a
  * process whose environment the store does not see.
- *
- * @param {object} config
- * @param {(name: string) => Promise<string|undefined>} [resolveCredential]
- * @returns {Promise<{value: string, source: string}|undefined>}
  */
-export async function resolveSecret(config, resolveCredential) {
+export async function resolveSecret(
+  config: FastTransportConfig | undefined | null,
+  resolveCredential?: CredentialResolver,
+): Promise<ResolvedSecret | undefined> {
   const names = [String(config?.credential ?? '').trim(), String(config?.apiKeyEnv ?? '').trim()].filter(
     (name) => name.length > 0,
   );
@@ -203,15 +252,14 @@ export async function resolveSecret(config, resolveCredential) {
 /**
  * Headers for one call. No secret means no auth header at all, which is what a
  * local endpoint expects.
- *
- * @param {object} config
- * @param {(name: string) => Promise<string|undefined>} [resolveCredential]
- * @returns {Promise<{headers: Record<string, string>, auth: {source: string, header: string}|undefined}>}
  */
-export async function authHeaders(config, resolveCredential) {
-  const headers = { 'content-type': 'application/json' };
+export async function authHeaders(
+  config: FastTransportConfig | undefined | null,
+  resolveCredential?: CredentialResolver,
+): Promise<AuthHeadersResult> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
   const secret = await resolveSecret(config, resolveCredential);
-  let auth;
+  let auth: AuthHeadersResult['auth'];
   if (secret !== undefined) {
     const header = String(config?.authHeader ?? 'Authorization').trim() || 'Authorization';
     const scheme = String(config?.authScheme ?? 'Bearer').trim();
@@ -226,18 +274,9 @@ export async function authHeaders(config, resolveCredential) {
 
 /**
  * Ask the fast judge.
- *
- * @param {object} options
- * @param {object} options.config - `judge.fast` section.
- * @param {string} options.state
- * @param {object} options.questions
- * @param {AbortSignal} [options.signal]
- * @param {typeof fetch} [options.fetchImpl]
- * @param {(name: string) => Promise<string|undefined>} [options.resolveCredential]
- * @returns {Promise<{answers: object, model: string, latencyMs: number, status: number}>}
  */
-export async function askFast(options) {
-  const config = options.config ?? {};
+export async function askFast(options: AskFastOptions): Promise<AskFastResult> {
+  const config: FastTransportConfig = options.config ?? {};
   const kind = config.kind === 'openai' ? 'openai' : 'systemone';
   const fetchImpl = options.fetchImpl ?? fetch;
   const model = modelOf(config);
@@ -268,14 +307,14 @@ export async function askFast(options) {
     throw new FastJudgeError(`fast judge answered ${response.status}`, response.status, text.slice(0, 500));
   }
 
-  let payload;
+  let payload: unknown;
   try {
     payload = JSON.parse(text);
   } catch {
     throw new FastJudgeError('fast judge answered non-JSON', response.status, text.slice(0, 300));
   }
 
-  const rawAnswers = kind === 'systemone' ? payload?.answers : extractChatAnswers(payload);
+  const rawAnswers = kind === 'systemone' ? (payload as { answers?: unknown } | null)?.answers : extractChatAnswers(payload);
   if (rawAnswers === null || typeof rawAnswers !== 'object') {
     throw new FastJudgeError('fast judge answered without an answers object', response.status, text.slice(0, 300));
   }
@@ -284,23 +323,22 @@ export async function askFast(options) {
 
 /**
  * Pull the answers object out of an OpenAI-compatible response.
- *
- * @param {object} payload
- * @returns {unknown}
  */
-export function extractChatAnswers(payload) {
-  const content = payload?.choices?.[0]?.message?.content;
+export function extractChatAnswers(payload: unknown): unknown {
+  const choices = (payload as { choices?: { message?: { content?: unknown } }[] } | null)?.choices;
+  const content = choices?.[0]?.message?.content;
   if (typeof content !== 'string') return undefined;
   const text = unfence(content);
   try {
-    const parsed = JSON.parse(text);
-    return parsed?.answers;
+    const parsed: unknown = JSON.parse(text);
+    return (parsed as { answers?: unknown } | null)?.answers;
   } catch {
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
     if (start < 0 || end <= start) return undefined;
     try {
-      return JSON.parse(text.slice(start, end + 1))?.answers;
+      const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+      return (parsed as { answers?: unknown } | null)?.answers;
     } catch {
       return undefined;
     }

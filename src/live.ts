@@ -14,28 +14,53 @@
  */
 
 import { LIMITS } from './config-loader.js';
+import { readService } from './types.js';
+import type { PluginContext } from './types.js';
+
+/** One entry the settings service describes for a profile entry. */
+interface SettingsEntryLike {
+  readonly ns: string;
+  readonly value: unknown;
+}
+
+/** Settings service shape read through `readService`. */
+interface SettingsServiceLike {
+  describe?: (opts: { redactSecrets: boolean }) => SettingsEntryLike[];
+}
 
 /** Milliseconds a resolved live configuration is reused before re-reading. */
 const TTL_MS = LIMITS.liveConfig.ttlMs;
-const cache = new Map();
+const cache = new Map<string, { at: number; value: unknown }>();
 
-/** @param {unknown} value */
-function isPlainObject(value) {
+/** Whether a value is a plain record the merge descends into. */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/**
- * @param {unknown} base @param {unknown} live
- * @returns {unknown}
- */
-function merge(base, live) {
+/** Merge a live override over the applied base, descending into records. */
+function merge(base: unknown, live: unknown): unknown {
   if (!isPlainObject(base) || !isPlainObject(live)) return live;
-  const result = { ...base };
+  const result: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(live)) {
     if (value === undefined) continue;
     result[key] = merge(base[key], value);
   }
   return result;
+}
+
+/** Unwrap volatile references recursively, keeping plain values as they are. */
+function plainUnknown(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  // A volatile field parses into a stable reference read with `.get()`; the
+  // host shape is not declared, so narrow it structurally before calling.
+  const maybeGetter = value as { get?: unknown };
+  if (typeof maybeGetter.get === 'function') {
+    return plainUnknown((maybeGetter.get as () => unknown).call(value));
+  }
+  if (Array.isArray(value)) return value.map((item: unknown) => plainUnknown(item));
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, child]) => [key, plainUnknown(child)]),
+  );
 }
 
 /**
@@ -45,32 +70,27 @@ function merge(base, live) {
  * value it parses to is a stable reference read with `.get()`. Every consumer in
  * this bundle wants the plain value, so the unwrapping happens once, here, for
  * both the applied configuration and the merged one.
- *
- * @param {unknown} value
- * @returns {unknown}
  */
-export function plain(value) {
-  if (value === null || typeof value !== 'object') return value;
-  if (typeof value.get === 'function') return plain(value.get());
-  if (Array.isArray(value)) return value.map(plain);
-  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, plain(child)]));
+export function plain<T>(value: unknown): T {
+  // Single cast at the boundary: the unwrapped runtime value is whatever the
+  // caller declares as `T`; `plainUnknown` already narrowed the host shapes.
+  return plainUnknown(value) as T;
 }
 
 /**
  * Effective configuration for this plugin.
- *
- * @param {object} ctx - plugin context; `settings` is optional.
- * @param {string} ns - profile entry id.
- * @param {object} fallback - configuration handed to `apply`.
- * @returns {object}
  */
-export function liveConfig(ctx, ns, fallback) {
+export function liveConfig<T>(ctx: PluginContext, ns: string, fallback: T): T {
   const now = Date.now();
   const hit = cache.get(ns);
-  if (hit !== undefined && now - hit.at < TTL_MS) return hit.value;
-  let value = fallback;
+  if (hit !== undefined && now - hit.at < TTL_MS) {
+    // Cache boundary: the stored value is the unwrapped form of some earlier
+    // `fallback`, so the caller's `T` is the only sound reading of it.
+    return hit.value as T;
+  }
+  let value: unknown = fallback;
   try {
-    const settings = typeof ctx.get === 'function' ? ctx.get('settings') : undefined;
+    const settings = readService<SettingsServiceLike>(ctx, 'settings');
     const described = settings?.describe?.({ redactSecrets: true });
     const entry = Array.isArray(described) ? described.find((item) => item.ns === ns) : undefined;
     if (entry?.value !== null && typeof entry?.value === 'object') value = merge(fallback, entry.value);
@@ -78,12 +98,13 @@ export function liveConfig(ctx, ns, fallback) {
     /* settings unavailable: keep the configuration from apply */
   }
   // The cache holds the unwrapped value: a hit must not hand back references.
-  const resolved = plain(value);
+  const resolved: unknown = plainUnknown(value);
   cache.set(ns, { at: now, value: resolved });
-  return resolved;
+  // Same boundary as `plain`: `resolved` is the merged fallback, typed by the caller.
+  return resolved as T;
 }
 
 /** Clear the cache (tests only). */
-export function resetLiveConfig() {
+export function resetLiveConfig(): void {
   cache.clear();
 }

@@ -11,6 +11,7 @@
 
 import fs from 'node:fs';
 import { languageDirective } from './language.js';
+import type { LoggerLike } from './types.js';
 
 /** Provider name shown in logs and used to label the source. */
 export const PROVIDER_NAME = 'self-improvement';
@@ -18,24 +19,39 @@ export const PROVIDER_NAME = 'self-improvement';
 /** A plugin-provided skill ranks below any project copy. */
 const RANK = 50;
 
+/** A validated skill file: frontmatter fields plus the body. */
+export interface SkillFile {
+  name: string;
+  description: string;
+  whenToUse?: string;
+  content: string;
+}
+
+/** Options for `createSkillProvider`. */
+export interface SkillProviderOptions {
+  file: string;
+  logger?: LoggerLike;
+  languageOf?: () => unknown;
+}
+
 /**
  * Parse the small frontmatter subset skill files use.
  *
  * @param {string} raw
  * @returns {{data: Record<string, string>, body: string}}
  */
-export function parseFrontmatter(raw) {
+export function parseFrontmatter(raw: string | null | undefined): { data: Record<string, string>; body: string } {
   const text = String(raw ?? '');
   if (!text.startsWith('---')) return { data: {}, body: text.trim() };
   const end = text.indexOf('\n---', 3);
   if (end < 0) return { data: {}, body: text.trim() };
   const header = text.slice(3, end);
   const body = text.slice(end + 4).replace(/^\n+/, '');
-  const data = {};
+  const data: Record<string, string> = {};
   for (const line of header.split('\n')) {
     const match = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line.trim());
     if (match === null) continue;
-    data[match[1]] = match[2].replace(/^["']|["']$/g, '').trim();
+    data[match[1] as string] = (match[2] as string).replace(/^["']|["']$/g, '').trim();
   }
   return { data, body: body.trim() };
 }
@@ -46,8 +62,8 @@ export function parseFrontmatter(raw) {
  * @param {string} file
  * @returns {{name: string, description: string, whenToUse?: string, content: string}|undefined}
  */
-export function readSkillFile(file) {
-  let raw;
+export function readSkillFile(file: string): SkillFile | undefined {
+  let raw: string;
   try {
     raw = fs.readFileSync(file, 'utf8');
   } catch {
@@ -77,10 +93,15 @@ export function readSkillFile(file) {
  * @param {object} [options.logger]
  * @param {() => unknown} [options.languageOf] - current language setting.
  */
-export function createSkillProvider({ file, logger, languageOf }) {
-  let cached = { mtimeMs: -1, skill: undefined };
+export function createSkillProvider({ file, logger, languageOf }: SkillProviderOptions): {
+  name: string;
+  list(): Promise<unknown[]>;
+  get(): Promise<unknown>;
+} {
+  let cached: { mtimeMs: number; skill: SkillFile | undefined } = { mtimeMs: -1, skill: undefined };
 
-  function load() {
+  /** Load and validate the skill file, re-reading only when it changed. */
+  function load(): SkillFile | undefined {
     let mtimeMs = -1;
     try {
       mtimeMs = fs.statSync(file).mtimeMs;

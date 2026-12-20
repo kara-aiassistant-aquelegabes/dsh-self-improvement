@@ -15,9 +15,61 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { slug } from './store.js';
 import { RULE_MAX_CHARS, agentsSnippet, ruleProblem } from './rules.js';
+import type { RuleSourceEntry } from './rules.js';
 
 /** Destinations a promotion can target. */
 export const TARGETS = ['agents-global', 'agents-project', 'agents-scoped', 'skill'];
+
+/** Where a promotion target lives, given the plugin and workspace context. */
+export interface ResolveTargetContext {
+  dshHome: string;
+  cwd?: string;
+  pattern?: string;
+  agentsFile?: string;
+}
+
+/** The file a promotion target resolves to; scoped and skill targets carry a name. */
+export type ResolvedTarget =
+  | { path: string; kind: 'agents' }
+  | { path: string; kind: 'scoped'; name: string }
+  | { path: string; kind: 'skill'; name: string };
+
+/** The parts of a store entry a proposal document reads. */
+export interface ProposalEntry extends RuleSourceEntry {
+  id?: string;
+  summary?: string;
+  details?: string;
+  action?: string;
+  pattern?: string;
+  area?: string;
+  memory?: string;
+  quote?: string;
+  session?: string;
+  sections?: { details?: string };
+  fields?: { count?: unknown; memory?: string; pattern?: string; id?: string };
+}
+
+/** Context for `buildProposal`: where the target lives and the rule text. */
+export interface BuildProposalContext {
+  dshHome: string;
+  cwd?: string;
+  rule: string;
+  paths?: string | string[];
+  pattern?: string;
+  agentsFile?: string;
+}
+
+/** A built promotion proposal: snippet, target path and application instructions. */
+export interface Proposal {
+  target: string;
+  path: string;
+  paths: string[];
+  exists: boolean;
+  alreadyPresent: boolean;
+  currentHash: string;
+  snippet: string;
+  instructions: string;
+}
 
 // The bar for a rule lives in `rules.js`, because the automatic path applies one
 // and this path only proposes one. Re-exported here so the vocabulary has one
@@ -31,12 +83,8 @@ export { RULE_MAX_CHARS, agentsSnippet, ruleProblem };
  * automatic path writes to `promotion.agentsFile`, and a proposal that named a
  * different file would hand the agent an instruction pointing at a path the
  * plugin does not use.
- *
- * @param {string} target
- * @param {{dshHome: string, cwd: string, pattern: string, agentsFile?: string}} context
- * @returns {{path: string, kind: string}}
  */
-export function resolveTarget(target, context) {
+export function resolveTarget(target: string, context: ResolveTargetContext): ResolvedTarget {
   const dshHome = context.dshHome;
   const cwd = context.cwd ?? process.cwd();
   switch (target) {
@@ -61,11 +109,8 @@ export function resolveTarget(target, context) {
 
 /**
  * Read a target file, treating absence as empty.
- *
- * @param {string} file
- * @returns {string}
  */
-export function readTarget(file) {
+export function readTarget(file: string): string {
   try {
     return fs.readFileSync(file, 'utf8');
   } catch {
@@ -75,21 +120,15 @@ export function readTarget(file) {
 
 /**
  * Stable short hash, so a proposal can be checked against the file it read.
- *
- * @param {string} text
- * @returns {string}
  */
-export function hashOf(text) {
+export function hashOf(text: string): string {
   return crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
 }
 
 /**
  * A whole SKILL.md, for a rule that is too big for one line.
- *
- * @param {object} entry @param {string} rule @param {string} name
- * @returns {string}
  */
-export function skillDocument(entry, rule, name) {
+export function skillDocument(entry: ProposalEntry, rule: string, name: string): string {
   const description = String(rule)
     .replace(/\s*\n\s*/g, ' ')
     .trim()
@@ -123,7 +162,7 @@ situation and log what happened with \`learning_log\`.
 
 ## Example
 
-${String(entry.sections?.details ?? entry.details ?? '').split('\n')[0].trim().slice(0, 600) || 'No example recorded.'}
+${String(entry.sections?.details ?? entry.details ?? '').split('\n')[0]?.trim().slice(0, 600) || 'No example recorded.'}
 
 ## Evidence
 
@@ -135,13 +174,10 @@ ${String(entry.sections?.details ?? entry.details ?? '').split('\n')[0].trim().s
 
 /**
  * Normalize the paths a scoped rule applies to.
- *
- * @param {string|string[]|undefined} value
- * @returns {string[]}
  */
-export function normalizePaths(value) {
+export function normalizePaths(value: string | string[] | null | undefined): string[] {
   const raw = Array.isArray(value) ? value : String(value ?? '').split(/[,\n]/);
-  const out = [];
+  const out: string[] = [];
   for (const item of raw) {
     const clean = String(item ?? '')
       .trim()
@@ -157,11 +193,8 @@ export function normalizePaths(value) {
 
 /**
  * A scoped rule file, with its path globs in the frontmatter.
- *
- * @param {object} entry @param {string} rule @param {string} name @param {string[]} paths
- * @returns {string}
  */
-export function scopedDocument(entry, rule, name, paths) {
+export function scopedDocument(entry: ProposalEntry, rule: string, name: string, paths: string[]): string {
   const description = String(rule)
     .replace(/\s*\n\s*/g, ' ')
     .trim()
@@ -183,12 +216,9 @@ ${String(rule).trim()}
 /**
  * Build the proposal for one entry.
  *
- * @param {object} entry - an entry row from the store.
- * @param {string} target
- * @param {{dshHome: string, cwd: string, rule: string}} context
- * @returns {object}
+ * The entry is an entry row from the store.
  */
-export function buildProposal(entry, target, context) {
+export function buildProposal(entry: ProposalEntry, target: string, context: BuildProposalContext): Proposal {
   const problem = ruleProblem(context.rule);
   if (problem !== undefined) throw new Error(problem);
   const resolved = resolveTarget(target, { ...context, pattern: entry.pattern ?? entry.fields?.pattern ?? '' });

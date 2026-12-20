@@ -16,17 +16,81 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_PROMPT, TARGETS, VERDICTS } from './prompt.js';
 
+/** One configured text judge: a provider and a model id. */
+export interface JudgeModelConfig {
+  provider: string;
+  id: string;
+}
+
+/** The `fast` block of `judge.json`. */
+export interface JudgeFastConfig {
+  enabled: boolean;
+  kind: string;
+  baseURL: string;
+  path: string;
+  model: string;
+  apiKeyEnv: string;
+  credential: string;
+  authHeader: string;
+  authScheme: string;
+  headers: Record<string, string>;
+  timeoutMs: number;
+}
+
+/** The `escalation` block of `judge.json`. */
+export interface JudgeEscalationConfig {
+  applyAbove: number;
+  escalateBelow: number;
+  alwaysForPromote: boolean;
+  escalateWhenUnsure: boolean;
+}
+
+/** The `privacy` block of `judge.json`. */
+export interface JudgePrivacyConfig {
+  guard: boolean;
+  markers: string[];
+}
+
+/** The `auto` block of `judge.json`: automatic judgment and its budget. */
+export interface JudgeAutoConfig {
+  enabled: boolean;
+  maxPerHour: number;
+}
+
+/** The whole `judge.json` configuration after validation. */
+export interface JudgeFileConfig {
+  version: number;
+  fast: JudgeFastConfig;
+  escalation: JudgeEscalationConfig;
+  models: JudgeModelConfig[];
+  prompt: string | null;
+  privacy: JudgePrivacyConfig;
+  auto: JudgeAutoConfig;
+}
+
+/** Result of `validateConfig` and `writeJudgeConfig`. */
+export type ValidateConfigResult =
+  | { ok: true; value: JudgeFileConfig; config?: JudgeFileConfig }
+  | { ok: false; problem: string };
+
+/** Result of `readJudgeConfig`. */
+export interface ReadJudgeConfigResult {
+  config: JudgeFileConfig;
+  problem?: string;
+  source: 'file' | 'defaults';
+}
+
 export const JUDGE_FILE = 'judge.json';
 export const LOG_FILE = 'judge-log.jsonl';
 
 /** Fast-judge transports this build ships. */
-export const FAST_KINDS = ['systemone', 'openai'];
+export const FAST_KINDS: string[] = ['systemone', 'openai'];
 
 /** Longest prompt the panel accepts. */
 export const PROMPT_MAX_CHARS = 20_000;
 
 /** Everything the judge reads when `judge.json` says nothing. */
-export function defaultConfig() {
+export function defaultConfig(): JudgeFileConfig {
   return {
     version: 1,
     fast: {
@@ -55,14 +119,30 @@ export function defaultConfig() {
   };
 }
 
-/** @param {unknown} value @returns {value is Record<string, string>} */
-function isHeaderMap(value) {
+/** The message of an unknown thrown value, as the original `error?.message ?? error` read it. */
+function errorMessage(error: unknown): string {
+  if (error !== null && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (message !== null && message !== undefined) return String(message);
+  }
+  return String(error);
+}
+
+/** The `code` of an unknown thrown value (`ENOENT` and friends). */
+function errorCode(error: unknown): string | undefined {
+  if (error !== null && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
+
+function isHeaderMap(value: unknown): value is Record<string, string> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   return Object.entries(value).every(([key, item]) => typeof key === 'string' && typeof item === 'string');
 }
 
-/** @param {unknown} value @param {number} min @param {number} max */
-function clampNumber(value, min, max) {
+function clampNumber(value: unknown, min: number, max: number): number {
   const number = Number(value);
   if (!Number.isFinite(number)) return min;
   return Math.min(max, Math.max(min, number));
@@ -70,38 +150,35 @@ function clampNumber(value, min, max) {
 
 /**
  * The automatic judgment switch and its hourly budget.
- *
- * @param {unknown} raw @param {{enabled: boolean, maxPerHour: number}} fallback
- * @returns {{enabled: boolean, maxPerHour: number}}
  */
-function autoConfig(raw, fallback) {
-  const input = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+function autoConfig(raw: unknown, fallback: JudgeAutoConfig): JudgeAutoConfig {
+  const input: Record<string, unknown> =
+    raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const maxPerHour = Math.round(clampNumber(input.maxPerHour ?? fallback.maxPerHour, 1, 200));
   return { enabled: input.enabled !== false, maxPerHour };
 }
 
 /**
  * Validate and normalize a whole judge configuration.
- *
- * @param {unknown} input
- * @returns {{ok: true, value: object} | {ok: false, problem: string}}
  */
-export function validateConfig(input) {
+export function validateConfig(input: unknown): ValidateConfigResult {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return { ok: false, problem: 'configuration must be an object' };
   }
+  const root = input as Record<string, unknown>;
   const defaults = defaultConfig();
 
-  const models = input.models ?? defaults.models;
+  const models = root.models ?? defaults.models;
   if (!Array.isArray(models) || models.length > 3) {
     return { ok: false, problem: 'models must be a list of at most 3 entries' };
   }
-  const seen = new Set();
-  const cleanModels = [];
+  const seen = new Set<string>();
+  const cleanModels: JudgeModelConfig[] = [];
   for (const model of models) {
     if (model === null || typeof model !== 'object') return { ok: false, problem: 'each model needs provider and id' };
-    const provider = String(model.provider ?? '').trim();
-    const id = String(model.id ?? '').trim();
+    const record = model as Record<string, unknown>;
+    const provider = String(record.provider ?? '').trim();
+    const id = String(record.id ?? '').trim();
     if (provider.length === 0 || id.length === 0) return { ok: false, problem: 'each model needs provider and id' };
     const key = `${provider}/${id}`;
     if (seen.has(key)) continue;
@@ -109,27 +186,28 @@ export function validateConfig(input) {
     cleanModels.push({ provider, id });
   }
 
-  const rawFast = input.fast ?? {};
+  const rawFast = (root.fast ?? {}) as Record<string, unknown>;
   const kind = String(rawFast.kind ?? defaults.fast.kind).trim();
   if (!FAST_KINDS.includes(kind)) return { ok: false, problem: `fast.kind must be one of ${FAST_KINDS.join(', ')}` };
   if (!isHeaderMap(rawFast.headers ?? {})) return { ok: false, problem: 'fast.headers must map names to strings' };
 
-  const rawPrompt = input.prompt;
-  let prompt = null;
+  const rawPrompt: unknown = root.prompt;
+  let prompt: string | null = null;
   if (rawPrompt !== null && rawPrompt !== undefined) {
     if (typeof rawPrompt !== 'string') return { ok: false, problem: 'prompt must be a string or null' };
     if (rawPrompt.length > PROMPT_MAX_CHARS) return { ok: false, problem: `prompt is longer than ${PROMPT_MAX_CHARS} characters` };
     prompt = rawPrompt.length === 0 ? null : rawPrompt;
   }
 
-  const rawPrivacy = input.privacy ?? {};
-  if (!Array.isArray(rawPrivacy.markers ?? [])) return { ok: false, problem: 'privacy.markers must be a list' };
-  const markers = (rawPrivacy.markers ?? [])
+  const rawPrivacy = (root.privacy ?? {}) as Record<string, unknown>;
+  const rawMarkers: unknown = rawPrivacy.markers ?? [];
+  if (!Array.isArray(rawMarkers)) return { ok: false, problem: 'privacy.markers must be a list' };
+  const markers = rawMarkers
     .map((marker) => String(marker).trim())
     .filter((marker) => marker.length > 0 && marker.length <= 200)
     .slice(0, 200);
 
-  const rawEscalation = input.escalation ?? {};
+  const rawEscalation = (root.escalation ?? {}) as Record<string, unknown>;
   const applyAbove = clampNumber(rawEscalation.applyAbove ?? defaults.escalation.applyAbove, 0, 1);
   const escalateBelow = clampNumber(rawEscalation.escalateBelow ?? defaults.escalation.escalateBelow, 0, 1);
   if (escalateBelow > applyAbove) {
@@ -152,7 +230,12 @@ export function validateConfig(input) {
         credential: String(rawFast.credential ?? defaults.fast.credential).trim(),
         authHeader: String(rawFast.authHeader ?? defaults.fast.authHeader).trim(),
         authScheme: String(rawFast.authScheme ?? defaults.fast.authScheme).trim(),
-        headers: Object.fromEntries(Object.entries(rawFast.headers ?? {}).map(([name, value]) => [String(name), String(value)])),
+        headers: Object.fromEntries(
+          Object.entries((rawFast.headers ?? {}) as Record<string, unknown>).map(([name, value]) => [
+            String(name),
+            String(value),
+          ]),
+        ),
         timeoutMs,
       },
       escalation: {
@@ -164,44 +247,41 @@ export function validateConfig(input) {
       models: cleanModels,
       prompt,
       privacy: { guard: rawPrivacy.guard !== false, markers },
-      auto: autoConfig(input.auto, defaults.auto),
+      auto: autoConfig(root.auto, defaults.auto),
     },
   };
 }
 
 /**
  * Read `judge.json`, falling back to defaults when it is missing or broken.
- *
- * @param {string} dir
- * @returns {{config: object, problem?: string, source: 'file'|'defaults'}}
  */
-export function readJudgeConfig(dir) {
+export function readJudgeConfig(dir: string): ReadJudgeConfigResult {
   const file = path.join(dir, JUDGE_FILE);
-  let text;
+  let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { config: defaultConfig(), source: 'defaults' };
-    return { config: defaultConfig(), source: 'defaults', problem: `judge.json is unreadable: ${error?.message ?? error}` };
+    if (errorCode(error) === 'ENOENT') return { config: defaultConfig(), source: 'defaults' };
+    return { config: defaultConfig(), source: 'defaults', problem: `judge.json is unreadable: ${errorMessage(error)}` };
   }
-  let parsed;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    return { config: defaultConfig(), source: 'file', problem: `judge.json is not valid JSON: ${error?.message ?? error}` };
+    return { config: defaultConfig(), source: 'file', problem: `judge.json is not valid JSON: ${errorMessage(error)}` };
   }
-  const checked = validateConfig({ ...defaultConfig(), ...parsed });
+  const checked = validateConfig({ ...defaultConfig(), ...(parsed as Record<string, unknown>) });
   if (!checked.ok) return { config: defaultConfig(), source: 'file', problem: `judge.json was ignored: ${checked.problem}` };
   return { config: checked.value, source: 'file' };
 }
 
 /**
  * Write the whole configuration, atomically, keeping one backup.
- *
- * @param {string} dir @param {unknown} input
- * @returns {{ok: true, config: object} | {ok: false, problem: string}}
  */
-export function writeJudgeConfig(dir, input) {
+export function writeJudgeConfig(
+  dir: string,
+  input: unknown,
+): { ok: true; config: JudgeFileConfig } | { ok: false; problem: string } {
   const checked = validateConfig(input);
   if (!checked.ok) return checked;
   fs.mkdirSync(dir, { recursive: true });
@@ -222,21 +302,16 @@ export function writeJudgeConfig(dir, input) {
 /**
  * The prompt the judge actually uses: the user's text when there is one, the
  * built-in default otherwise.
- *
- * @param {object} config
- * @returns {string}
  */
-export function effectivePrompt(config) {
+export function effectivePrompt(config: { prompt?: unknown } | null | undefined): string {
   const prompt = config?.prompt;
   return typeof prompt === 'string' && prompt.trim().length > 0 ? prompt : DEFAULT_PROMPT;
 }
 
 /**
  * Append one judgment line to the audit log, capping the file size.
- *
- * @param {string} dir @param {object} line
  */
-export function appendJudgeLog(dir, line) {
+export function appendJudgeLog(dir: string, line: unknown): void {
   const file = path.join(dir, LOG_FILE);
   try {
     fs.mkdirSync(dir, { recursive: true });

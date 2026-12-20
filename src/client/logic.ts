@@ -1,5 +1,7 @@
 /** Pure state transitions shared by the panel and the Node tests. */
-export const EMPTY_FILTER = Object.freeze({
+import type { PanelFilter } from './types.js';
+
+export const EMPTY_FILTER: Readonly<PanelFilter> = Object.freeze({
   q: '',
   type: '',
   memory: '',
@@ -10,42 +12,52 @@ export const EMPTY_FILTER = Object.freeze({
   due: false,
 });
 
-export function pageCount(total, pageSize) {
+/** Number of pages for a total under the given page size. */
+export function pageCount(total: number | string, pageSize: number | string): number {
   return Math.max(1, Math.ceil(Math.max(0, Number(total) || 0) / Math.max(1, Number(pageSize) || 1)));
 }
 
-export function clampPage(page, total, pageSize) {
+/** Clamp a page number to the pages that exist. */
+export function clampPage(page: number | string, total: number | string, pageSize: number | string): number {
   return Math.min(Math.max(1, Number(page) || 1), pageCount(total, pageSize));
 }
 
-export function offsetFor(page, pageSize) {
+/** Row offset of a page under the given page size. */
+export function offsetFor(page: number | string, pageSize: number | string): number {
   return (Math.max(1, Number(page) || 1) - 1) * Math.max(1, Number(pageSize) || 1);
 }
 
-export function entriesFilter(patch = {}) {
+/** Entries filter with a patch applied over the empty filter. */
+export function entriesFilter(patch: Partial<PanelFilter> = {}): PanelFilter {
   return { ...EMPTY_FILTER, ...patch };
 }
 
-export function promotionsFilter(patch = {}) {
+/** Promotions filter with a patch applied over the empty filter. */
+export function promotionsFilter(patch: Partial<PanelFilter> = {}): PanelFilter {
   return { ...EMPTY_FILTER, ...patch };
 }
 
-export function isEntriesClean(filter, tab) {
+/** Whether the entries table shows every row unfiltered. */
+export function isEntriesClean(filter: PanelFilter, tab: string): boolean {
   return tab === 'entries' && !filter.q && !filter.type && !filter.memory && !filter.status && !filter.judgement;
 }
 
-export function isPromotionsClean(filter, tab) {
+/** Whether the promotions table shows every row unfiltered. */
+export function isPromotionsClean(filter: PanelFilter, tab: string): boolean {
   return tab === 'promotions' && !filter.q && !filter.state && !filter.verdict && filter.due !== true;
 }
 
-export function isStatusActive(filter, tab, status) {
+/** Whether one entry status is the only active filter. */
+export function isStatusActive(filter: PanelFilter, tab: string, status: string): boolean {
   return tab === 'entries' && filter.status === status && !filter.q && !filter.type && !filter.memory && !filter.judgement;
 }
 
-export function isDueActive(filter, tab) {
+/** Whether the due-only filter is the only active promotions filter. */
+export function isDueActive(filter: PanelFilter, tab: string): boolean {
   return tab === 'promotions' && filter.due === true && !filter.q && !filter.state && !filter.verdict;
 }
 
-export function isVerdictActive(filter, tab, verdict) {
+/** Whether one verdict is the only active promotions filter. */
+export function isVerdictActive(filter: PanelFilter, tab: string, verdict: string): boolean {
   return tab === 'promotions' && filter.verdict === verdict && !filter.q && !filter.state && filter.due !== true;
 }

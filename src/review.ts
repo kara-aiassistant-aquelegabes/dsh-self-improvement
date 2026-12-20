@@ -22,12 +22,78 @@ import { agentsSnippet, normalizePaths, resolveTarget, scopedDocument, skillDocu
 import { ruleCount, rulePresent, ruleProblem } from './rules.js';
 import { applyPromotion, removeRule, replaceRule } from './sweep.js';
 import { slug } from './store.js';
+import type { ConfigShape, EntryRow, LoggerLike, StoreLike } from './types.js';
 
 /** States the review can act on. */
 export const REVIEW_STATES = ['approved', 'applied', 'verified'];
 
-/** @param {string} file @returns {string} */
-function readIfFile(file) {
+/** The source entry summary a review item carries. */
+export interface ReviewEntryRef {
+  id: string;
+  status: string;
+  count: number;
+  last: string;
+  summary: string;
+  action: string;
+}
+
+/** One promotion under review, with its checks and target excerpt. */
+export interface ReviewItem {
+  id: string;
+  pattern: string;
+  rule: string;
+  target: string;
+  path: string;
+  paths: string;
+  pathInferred: boolean;
+  state: string;
+  scope: string;
+  review: string;
+  verdict: string;
+  decided: string;
+  present: boolean;
+  occurrences: number;
+  due: boolean;
+  stale: boolean;
+  private: boolean;
+  quality: string;
+  entry?: ReviewEntryRef;
+  excerpt: string;
+  checks: string[];
+}
+
+/** Counters over a review list. */
+export interface ReviewSummary {
+  total: number;
+  due: number;
+  duplicate: number;
+  missing: number;
+  stale: number;
+  private: number;
+  approved: number;
+}
+
+/** Options shared by the review actions. */
+export interface ReviewActionOptions {
+  note?: string;
+  config?: Partial<ConfigShape>;
+  logger?: LoggerLike;
+}
+
+/** Result of `applyAccepted`, mirroring the sweep writer's report. */
+export interface ApplyAcceptedResult {
+  ok: boolean;
+  applied?: boolean;
+  created?: boolean;
+  alreadyPresent?: boolean;
+  state?: string;
+  review?: string | null;
+  problem?: string;
+  writeFailed?: boolean;
+}
+
+/** Read a file, treating absence or any read failure as empty. */
+function readIfFile(file: string): string {
   try {
     return fs.readFileSync(file, 'utf8');
   } catch {
@@ -35,22 +101,31 @@ function readIfFile(file) {
   }
 }
 
-/** @param {unknown} markers @param {string} text @returns {boolean} */
-function hasMarker(markers, text) {
+/** Whether any marker appears in the text (case-insensitive). */
+function hasMarker(markers: unknown, text: string): boolean {
   if (!Array.isArray(markers) || markers.length === 0) return false;
   const haystack = String(text ?? '').toLowerCase();
-  return markers.some((marker) => typeof marker === 'string' && marker.length > 0 && haystack.includes(marker.toLowerCase()));
+  return markers.some((marker: unknown) => typeof marker === 'string' && marker.length > 0 && haystack.includes(marker.toLowerCase()));
+}
+
+/** The message of a thrown `Error`, for lock-failure reporting. */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Whether a thrown value is the store lock failing to be acquired. */
+function isLockError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'LockError';
 }
 
 /**
  * Resolve the file a promotion wrote, including the legacy rows that predate
  * the stored `path` field.
- *
- * @param {object} row
- * @param {{config: object, dshHome: string}} context
- * @returns {{path: string|undefined, inferred: boolean}}
  */
-export function resolveReviewPath(row, { config, dshHome, allowedRoots = [] }) {
+export function resolveReviewPath(
+  row: EntryRow,
+  { config, dshHome, allowedRoots = [] }: { config?: Partial<ConfigShape>; dshHome: string; allowedRoots?: string[] },
+): { path: string | undefined; inferred: boolean } {
   const target = String(row.target ?? '');
   const stored = typeof row.path === 'string' && row.path.length > 0 ? row.path : undefined;
   const globalPath = resolveTarget('agents-global', {
@@ -93,7 +168,8 @@ export function resolveReviewPath(row, { config, dshHome, allowedRoots = [] }) {
   return { path: undefined, inferred: true };
 }
 
-function canonical(file) {
+/** The real path of a file, falling back to the resolved path when it is absent. */
+function canonical(file: string): string {
   try {
     return fs.realpathSync(file);
   } catch {
@@ -101,7 +177,8 @@ function canonical(file) {
   }
 }
 
-function inside(root, file) {
+/** Whether a file is the root directory or lives under it. */
+function inside(root: string, file: string): boolean {
   const base = canonical(root);
   const target = canonical(file);
   return target === base || target.startsWith(`${base}${path.sep}`);
@@ -109,27 +186,33 @@ function inside(root, file) {
 
 /**
  * Build the review list.
- *
- * @param {object} store
- * @param {{config?: object, dshHome: string, markers?: string[]}} options
- * @returns {{items: Array<object>, summary: object}}
  */
-export function reviewCandidates(store, { config = {}, dshHome, markers, allowedRoots = [] } = {}) {
-  const review = config?.review ?? {};
+export function reviewCandidates(
+  store: StoreLike,
+  { config = {}, dshHome, markers, allowedRoots = [] }: { config?: Partial<ConfigShape>; dshHome: string; markers?: string[]; allowedRoots?: string[] } = {} as {
+    config?: Partial<ConfigShape>;
+    dshHome: string;
+    markers?: string[];
+    allowedRoots?: string[];
+  },
+): { items: ReviewItem[]; summary: ReviewSummary } {
+  const review: Partial<ConfigShape['review']> = config?.review ?? {};
   const includeSkill = review.includeSkill !== false;
   const staleDays = Math.max(1, Number(review.staleDays ?? 90));
-  const privacy = Array.isArray(markers)
+  const privacy: string[] = Array.isArray(markers)
     ? markers
     : (() => {
         try {
-          return readJudgeConfig(store.dir)?.config?.privacy?.markers ?? [];
+          // Boundary: `judge/settings` is untyped JS; its config carries privacy markers.
+          const judge = readJudgeConfig(store.dir) as { config?: { privacy?: { markers?: unknown } } };
+          return Array.isArray(judge?.config?.privacy?.markers) ? (judge.config.privacy.markers as string[]) : [];
         } catch {
           return [];
         }
       })();
   const today = dateStamp();
   const rows = store.search({ type: 'promotion', limit: 500 }).entries ?? [];
-  const items = [];
+  const items: ReviewItem[] = [];
   for (const row of rows) {
     if (!REVIEW_STATES.includes(String(row.state ?? ''))) continue;
     if (row.target === 'skill' && !includeSkill) continue;
@@ -146,7 +229,7 @@ export function reviewCandidates(store, { config = {}, dshHome, markers, allowed
     const due = String(row.review ?? '') !== '' && String(row.review) <= today;
     const age = entry ? daysBetween(String(entry.last || entry.first || ''), today) : Number.POSITIVE_INFINITY;
     const stale = entry === undefined || ['resolved', 'wont-fix'].includes(String(entry.status ?? '')) || (Number.isFinite(age) && age > staleDays);
-    const checks = [];
+    const checks: string[] = [];
     if (resolved.path === undefined) checks.push('target path is unknown');
     else if (targetText.length === 0) checks.push('target file is missing');
     else if (!present) checks.push('rule line is not in the target');
@@ -168,7 +251,8 @@ export function reviewCandidates(store, { config = {}, dshHome, markers, allowed
       scope: row.scope ?? '',
       review: row.review ?? '',
       verdict: row.verdict ?? '',
-      decided: row.decided ?? '',
+      // Boundary: rows carry the persisted `decided` field, which `EntryRow` does not declare.
+      decided: (row as EntryRow & { decided?: string }).decided ?? '',
       present,
       occurrences,
       due,
@@ -203,12 +287,16 @@ export function reviewCandidates(store, { config = {}, dshHome, markers, allowed
 
 /**
  * Keep a rule and record the verdict.
- *
- * @param {object} store @param {object} item
- * @param {{verdict: string, note?: string, config?: object}} options
- * @returns {{ok: boolean, state: string, review: string}}
  */
-export function keepApplied(store, item, { verdict, note, config = {} } = {}) {
+export function keepApplied(
+  store: StoreLike,
+  item: ReviewItem,
+  { verdict, note, config = {} }: { verdict: string; note?: string; config?: Partial<ConfigShape> } = {} as {
+    verdict: string;
+    note?: string;
+    config?: Partial<ConfigShape>;
+  },
+): { ok: boolean; state: string; review: string } {
   const allowed = ['helped', 'neutral', 'hurt'];
   if (!allowed.includes(String(verdict))) throw new Error('verdict must be helped, neutral or hurt');
   const stamped = nowIso();
@@ -225,8 +313,8 @@ export function keepApplied(store, item, { verdict, note, config = {} } = {}) {
   return { ok: true, state, review };
 }
 
-/** @param {string} file @returns {boolean} */
-function retireSkill(file) {
+/** Move a skill file aside as `.retired-<ts>`; whether it existed. */
+function retireSkill(file: string): boolean {
   return withLock(file, () => {
     if (!fs.existsSync(file)) return false;
     const retired = `${file}.retired-${Date.now()}`;
@@ -235,8 +323,8 @@ function retireSkill(file) {
   });
 }
 
-/** @param {string} file @param {string} oldRule @param {string} newRule @returns {boolean} */
-function reviseSkill(file, oldRule, newRule) {
+/** Replace the old rule text inside a skill file, keeping a `.bak-<ts>` copy. */
+function reviseSkill(file: string, oldRule: string, newRule: string): boolean {
   return withLock(file, () => {
     const text = readIfFile(file);
     if (text.length === 0 || !text.includes(oldRule)) return false;
@@ -252,19 +340,19 @@ function reviseSkill(file, oldRule, newRule) {
 /**
  * Retire a rule: remove it from the target with a backup, close the promotion
  * as rejected and close its source entry as resolved.
- *
- * @param {object} store @param {object} item
- * @param {{note?: string, config?: object, logger?: object}} options
- * @returns {{ok: boolean, changed: boolean, problem?: string}}
  */
-export function retireApplied(store, item, { note, config = {}, logger } = {}) {
+export function retireApplied(
+  store: StoreLike,
+  item: ReviewItem,
+  { note, config = {}, logger }: ReviewActionOptions = {},
+): { ok: boolean; changed: boolean; problem?: string } {
   if (!item.path) return { ok: false, changed: false, problem: 'the target path is unknown' };
   let changed = false;
   try {
     if (item.target === 'skill' || item.target === 'agents-scoped') changed = retireSkill(item.path);
     else changed = removeRule(item.path, item.rule, logger).changed;
   } catch (error) {
-    if (error?.name === 'LockError') return { ok: false, changed: false, problem: error.message };
+    if (isLockError(error)) return { ok: false, changed: false, problem: errorMessage(error) };
     throw error;
   }
   const stamped = nowIso();
@@ -282,12 +370,12 @@ export function retireApplied(store, item, { note, config = {}, logger } = {}) {
 
 /**
  * Revise a rule in place, keeping the promotion applied.
- *
- * @param {object} store @param {object} item
- * @param {{rule: string, note?: string, config?: object, logger?: object}} options
- * @returns {{ok: boolean, changed: boolean, problem?: string, rule?: string}}
  */
-export function reviseApplied(store, item, { rule, note, config = {}, logger } = {}) {
+export function reviseApplied(
+  store: StoreLike,
+  item: ReviewItem,
+  { rule, note, config = {}, logger }: { rule: string; note?: string; config?: Partial<ConfigShape>; logger?: LoggerLike },
+): { ok: boolean; changed: boolean; problem?: string; rule?: string } {
   const value = String(rule ?? '').replace(/\s*\n\s*/g, ' ').trim();
   const problem = ruleProblem(value);
   if (problem !== undefined) return { ok: false, changed: false, problem };
@@ -297,7 +385,7 @@ export function reviseApplied(store, item, { rule, note, config = {}, logger } =
     if (item.target === 'skill' || item.target === 'agents-scoped') changed = reviseSkill(item.path, item.rule, value);
     else changed = replaceRule(item.path, item.rule, value, logger).changed;
   } catch (error) {
-    if (error?.name === 'LockError') return { ok: false, changed: false, problem: error.message };
+    if (isLockError(error)) return { ok: false, changed: false, problem: errorMessage(error) };
     throw error;
   }
   if (!changed) return { ok: false, changed: false, problem: 'the rule line was not found in the target' };
@@ -323,12 +411,12 @@ export function reviseApplied(store, item, { rule, note, config = {}, logger } =
 
 /**
  * Apply a promotion that was accepted but never written.
- *
- * @param {object} store @param {object} item
- * @param {{config?: object, logger?: object}} options
- * @returns {object}
  */
-export function applyAccepted(store, item, { config = {}, logger, onApplied } = {}) {
+export function applyAccepted(
+  store: StoreLike,
+  item: ReviewItem,
+  { config = {}, logger, onApplied }: ReviewActionOptions & { onApplied?: (result: unknown) => void } = {},
+): ApplyAcceptedResult {
   if (item.state !== 'approved') return { ok: false, problem: 'only an approved promotion can be applied' };
   if (!item.path) return { ok: false, problem: 'the target path is unknown' };
   const entry = item.entry?.id ? store.get(item.entry.id) : undefined;
@@ -358,10 +446,7 @@ export function applyAccepted(store, item, { config = {}, logger, onApplied } = 
 
 /**
  * Whether the judge may see this item. A private item stays manual.
- *
- * @param {object} item
- * @returns {boolean}
  */
-export function judgeEligible(item) {
+export function judgeEligible(item: ReviewItem): boolean {
   return item.private !== true;
 }

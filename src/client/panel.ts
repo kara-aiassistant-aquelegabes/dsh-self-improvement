@@ -1,5 +1,6 @@
+import type * as React from 'react';
 import { BASE, styles } from './data.js';
-import { createShared } from './shared.js';
+import { createShared, errorMessage, errorName } from './shared.js';
 import {
   EMPTY_FILTER,
   pageCount,
@@ -13,56 +14,89 @@ import {
   isDueActive,
   isVerdictActive,
 } from './logic.js';
+import type {
+  ApiErrorPayload,
+  Cluster,
+  ConsolidateState,
+  EntryDraft,
+  EntryListPayload,
+  JudgeAuto,
+  JudgeConfig,
+  JudgeEscalation,
+  JudgeFast,
+  JudgeModel,
+  JudgePrivacy,
+  JudgeRunResult,
+  JudgeSavePayload,
+  JudgeState,
+  LearningRow,
+  MeterOptions,
+  NumberInputOptions,
+  PanelDeps,
+  PanelFilter,
+  PanelProps,
+  ProbeState,
+  ReviewItem,
+  ReviewRunState,
+  ReviewState,
+  RulesetExportPayload,
+  RulesetRow,
+  RulesetState,
+  SelectOption,
+  SummaryState,
+} from './types.js';
 
-export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelect }) {
+export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps): (
+  props: PanelProps,
+) => React.ReactElement {
   const { Button, Tooltip, Switch, Input, SegmentedTabs, IconSettingsOutlineRegular } = ui;
   const { field, textarea } = createShared(h);
 
-  function Panel({ t, refreshSeconds, openSettings }) {
-    const [summary, setSummary] = React.useState(undefined);
-    const [rows, setRows] = React.useState([]);
-    const [error, setError] = React.useState(undefined);
-    const [settingsError, setSettingsError] = React.useState(undefined);
+  function Panel({ t, refreshSeconds, openSettings }: PanelProps): React.ReactElement {
+    const [summary, setSummary] = React.useState<SummaryState | undefined>(undefined);
+    const [rows, setRows] = React.useState<LearningRow[]>([]);
+    const [error, setError] = React.useState<string | undefined>(undefined);
+    const [settingsError, setSettingsError] = React.useState<string | undefined>(undefined);
     const [loading, setLoading] = React.useState(true);
-    const [filter, setFilter] = React.useState({ ...EMPTY_FILTER });
+    const [filter, setFilter] = React.useState<PanelFilter>({ ...EMPTY_FILTER });
     const [tab, setTab] = React.useState('entries');
     const [page, setPage] = React.useState(1);
     const [pageSize, setPageSize] = React.useState(25);
     const [rowTotal, setRowTotal] = React.useState(0);
-    const [awaitingEntries, setAwaitingEntries] = React.useState([]);
-    const [awaitingPromotions, setAwaitingPromotions] = React.useState([]);
-    const [open, setOpen] = React.useState(undefined);
-    const [draft, setDraft] = React.useState(undefined);
-    const [saved, setSaved] = React.useState(undefined);
-    const [judge, setJudge] = React.useState(undefined);
-    const [judgeForm, setJudgeForm] = React.useState(undefined);
+    const [awaitingEntries, setAwaitingEntries] = React.useState<LearningRow[]>([]);
+    const [awaitingPromotions, setAwaitingPromotions] = React.useState<LearningRow[]>([]);
+    const [open, setOpen] = React.useState<string | undefined>(undefined);
+    const [draft, setDraft] = React.useState<EntryDraft | undefined>(undefined);
+    const [saved, setSaved] = React.useState<string | undefined>(undefined);
+    const [judge, setJudge] = React.useState<JudgeState | undefined>(undefined);
+    const [judgeForm, setJudgeForm] = React.useState<JudgeConfig | undefined>(undefined);
     const [judgeOpen, setJudgeOpen] = React.useState(false);
     const [promptOpen, setPromptOpen] = React.useState(false);
     const [judgeBusy, setJudgeBusy] = React.useState(false);
-    const [judgeResult, setJudgeResult] = React.useState(undefined);
+    const [judgeResult, setJudgeResult] = React.useState<JudgeRunResult | undefined>(undefined);
     const [judgeSaved, setJudgeSaved] = React.useState(false);
-    const [probe, setProbe] = React.useState(undefined);
+    const [probe, setProbe] = React.useState<ProbeState | undefined>(undefined);
     const [reviewOpen, setReviewOpen] = React.useState(false);
-    const [review, setReview] = React.useState(undefined);
+    const [review, setReview] = React.useState<ReviewState | undefined>(undefined);
     const [reviewMode, setReviewMode] = React.useState('manual');
     const [reviewBusy, setReviewBusy] = React.useState(false);
-    const [reviewRun, setReviewRun] = React.useState(undefined);
-    const [reviewMessage, setReviewMessage] = React.useState(undefined);
-    const [reviewError, setReviewError] = React.useState(undefined);
-    const [reviewEdits, setReviewEdits] = React.useState({});
-    const [reviewVerdicts, setReviewVerdicts] = React.useState({});
+    const [reviewRun, setReviewRun] = React.useState<ReviewRunState | undefined>(undefined);
+    const [reviewMessage, setReviewMessage] = React.useState<string | undefined>(undefined);
+    const [reviewError, setReviewError] = React.useState<string | undefined>(undefined);
+    const [reviewEdits, setReviewEdits] = React.useState<Record<string, string>>({});
+    const [reviewVerdicts, setReviewVerdicts] = React.useState<Record<string, string>>({});
     const [consolidateOpen, setConsolidateOpen] = React.useState(false);
-    const [consolidate, setConsolidate] = React.useState(undefined);
+    const [consolidate, setConsolidate] = React.useState<ConsolidateState | undefined>(undefined);
     const [consolidateBusy, setConsolidateBusy] = React.useState(false);
-    const [consolidateError, setConsolidateError] = React.useState(undefined);
-    const [consolidateMessage, setConsolidateMessage] = React.useState(undefined);
-    const [ruleset, setRuleset] = React.useState(undefined);
+    const [consolidateError, setConsolidateError] = React.useState<string | undefined>(undefined);
+    const [consolidateMessage, setConsolidateMessage] = React.useState<string | undefined>(undefined);
+    const [ruleset, setRuleset] = React.useState<RulesetState | undefined>(undefined);
     const [rulesetOpen, setRulesetOpen] = React.useState(false);
     const [rulesetBusy, setRulesetBusy] = React.useState(false);
-    const [rulesetMessage, setRulesetMessage] = React.useState(undefined);
-    const [rulesetError, setRulesetError] = React.useState(undefined);
+    const [rulesetMessage, setRulesetMessage] = React.useState<string | undefined>(undefined);
+    const [rulesetError, setRulesetError] = React.useState<string | undefined>(undefined);
     const loadGeneration = React.useRef(0);
-    const loadAbort = React.useRef(undefined);
+    const loadAbort = React.useRef<AbortController | undefined>(undefined);
     const [narrow, setNarrow] = React.useState(() => {
       try {
         return window.matchMedia('(max-width: 760px)').matches;
@@ -72,34 +106,40 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     });
 
     React.useEffect(() => {
-      let media;
+      let media: MediaQueryList;
       try {
         media = window.matchMedia('(max-width: 760px)');
       } catch {
         return undefined;
       }
-      const update = () => setNarrow(media.matches);
+      const update = (): void => setNarrow(media.matches);
       update();
       media.addEventListener?.('change', update);
       return () => media.removeEventListener?.('change', update);
     }, []);
 
-    function labelOf(prefix, value) {
+    function labelOf(prefix: string, value: unknown): string {
       if (value === undefined || value === null || value === '') return '';
       const key = `${prefix}.${value}`;
       const text = t(key);
       return text === key ? String(value) : text;
     }
 
-    const typeLabel = (value) => labelOf('type', value);
-    const statusLabel = (value) => labelOf('status', value);
-    const priorityLabel = (value) => labelOf('priority', value);
-    const memoryLabel = (value) => labelOf('memory', value);
-    const targetLabel = (value) => labelOf('target', value);
-    const verdictLabel = (value) => labelOf('verdict', value);
-    const judgementLabel = (value) => labelOf('judgement', value);
+    const typeLabel = (value: unknown): string => labelOf('type', value);
+    const statusLabel = (value: unknown): string => labelOf('status', value);
+    const priorityLabel = (value: unknown): string => labelOf('priority', value);
+    const memoryLabel = (value: unknown): string => labelOf('memory', value);
+    const targetLabel = (value: unknown): string => labelOf('target', value);
+    const verdictLabel = (value: unknown): string => labelOf('verdict', value);
+    const judgementLabel = (value: unknown): string => labelOf('judgement', value);
 
-    function selectField(label, value, options, onChange, extra = {}) {
+    function selectField(
+      label: string,
+      value: string | undefined,
+      options: readonly SelectOption[],
+      onChange: (value: string) => void,
+      extra: { disabled?: boolean; portal?: boolean } = {},
+    ): React.ReactElement {
       return h(SearchableSelect, {
         label,
         value,
@@ -122,11 +162,19 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         const base = { headers: { accept: 'application/json' }, signal: controller.signal };
         if (tab === 'awaiting') {
           const [nextSummary, entryList, promoList, nextJudge, nextRuleset] = await Promise.all([
-            fetch(`${BASE}/summary`, base).then((r) => r.json()),
-            fetch(`${BASE}/entries?kind=entry&status=pending&limit=10`, base).then((r) => r.json()),
-            fetch(`${BASE}/entries?kind=promotion&limit=100`, base).then((r) => r.json()),
-            fetch(`${BASE}/judge`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
-            fetch(`${BASE}/ruleset`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
+            fetch(`${BASE}/summary`, base).then((r) => r.json() as Promise<SummaryState>),
+            fetch(`${BASE}/entries?kind=entry&status=pending&limit=10`, base).then(
+              (r) => r.json() as Promise<EntryListPayload>,
+            ),
+            fetch(`${BASE}/entries?kind=promotion&limit=100`, base).then(
+              (r) => r.json() as Promise<EntryListPayload>,
+            ),
+            fetch(`${BASE}/judge`, base)
+              .then((r) => (r.ok ? (r.json() as Promise<JudgeState>) : undefined))
+              .catch(() => undefined),
+            fetch(`${BASE}/ruleset`, base)
+              .then((r) => (r.ok ? (r.json() as Promise<RulesetState>) : undefined))
+              .catch(() => undefined),
           ]);
           if (generation !== loadGeneration.current) return;
           setSummary(nextSummary);
@@ -162,10 +210,14 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
           if (filter.due === true) query.set('dueReview', 'true');
         }
         const [nextSummary, list, nextJudge, nextRuleset] = await Promise.all([
-          fetch(`${BASE}/summary`, base).then((r) => r.json()),
-          fetch(`${BASE}/entries?${query.toString()}`, base).then((r) => r.json()),
-          fetch(`${BASE}/judge`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
-          fetch(`${BASE}/ruleset`, base).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined),
+          fetch(`${BASE}/summary`, base).then((r) => r.json() as Promise<SummaryState>),
+          fetch(`${BASE}/entries?${query.toString()}`, base).then((r) => r.json() as Promise<EntryListPayload>),
+          fetch(`${BASE}/judge`, base)
+            .then((r) => (r.ok ? (r.json() as Promise<JudgeState>) : undefined))
+            .catch(() => undefined),
+          fetch(`${BASE}/ruleset`, base)
+            .then((r) => (r.ok ? (r.json() as Promise<RulesetState>) : undefined))
+            .catch(() => undefined),
         ]);
         if (generation !== loadGeneration.current) return;
         setSummary(nextSummary);
@@ -182,8 +234,8 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         }
         setError(undefined);
       } catch (failure) {
-        if (failure?.name === 'AbortError' || generation !== loadGeneration.current) return;
-        setError(String(failure?.message ?? failure));
+        if (errorName(failure) === 'AbortError' || generation !== loadGeneration.current) return;
+        setError(errorMessage(failure));
       } finally {
         if (generation === loadGeneration.current) setLoading(false);
       }
@@ -199,22 +251,22 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       };
     }, [load, refreshSeconds]);
 
-    async function send(path, body) {
+    async function send<T = unknown>(path: string, body: unknown): Promise<T> {
       const response = await fetch(`${BASE}${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message ?? t('requestFailed'));
-      return payload;
+      const payload = (await response.json()) as ApiErrorPayload;
+      if (!response.ok) throw new Error(payload.error?.message ?? t('requestFailed'));
+      return payload as T;
     }
 
-    async function get(path) {
+    async function get<T>(path: string): Promise<T> {
       const response = await fetch(`${BASE}${path}`, { headers: { accept: 'application/json' } });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message ?? t('requestFailed'));
-      return payload;
+      const payload = (await response.json()) as ApiErrorPayload;
+      if (!response.ok) throw new Error(payload.error?.message ?? t('requestFailed'));
+      return payload as T;
     }
 
     async function openReview() {
@@ -223,10 +275,10 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setReviewMessage(undefined);
       setReview(undefined);
       try {
-        const payload = await get('/review');
+        const payload = await get<ReviewState>('/review');
         setReview(payload);
       } catch (failure) {
-        setReviewError(String(failure?.message ?? failure));
+        setReviewError(errorMessage(failure));
       }
     }
 
@@ -236,13 +288,13 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setConsolidateMessage(undefined);
       setConsolidate(undefined);
       try {
-        setConsolidate(await get('/consolidate'));
+        setConsolidate(await get<ConsolidateState>('/consolidate'));
       } catch (failure) {
-        setConsolidateError(String(failure?.message ?? failure));
+        setConsolidateError(errorMessage(failure));
       }
     }
 
-    async function mergeCluster(cluster) {
+    async function mergeCluster(cluster: Cluster): Promise<void> {
       if (!window.confirm(t('confirmConsolidate'))) return;
       setConsolidateBusy(true);
       setConsolidateError(undefined);
@@ -251,10 +303,10 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         const ids = cluster.items.map((item) => item.id).filter((id) => id !== cluster.canonical.id);
         await send('/consolidate', { canonical: cluster.canonical.id, ids });
         setConsolidateMessage(t('consolidateDone'));
-        setConsolidate(await get('/consolidate'));
+        setConsolidate(await get<ConsolidateState>('/consolidate'));
         await load();
       } catch (failure) {
-        setConsolidateError(String(failure?.message ?? failure));
+        setConsolidateError(errorMessage(failure));
       } finally {
         setConsolidateBusy(false);
       }
@@ -263,9 +315,9 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     async function refreshRuleset() {
       setRulesetError(undefined);
       try {
-        setRuleset(await get('/ruleset'));
+        setRuleset(await get<RulesetState>('/ruleset'));
       } catch (failure) {
-        setRulesetError(String(failure?.message ?? failure));
+        setRulesetError(errorMessage(failure));
       }
     }
 
@@ -282,7 +334,9 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
           body: JSON.stringify({ window_hours: Number(ruleset?.report?.windowHours ?? 720) || 720 }),
           signal: controller.signal,
         });
-        const payload = await response.json().catch(() => undefined);
+        const payload = (await response.json().catch(() => undefined)) as
+          | (ApiErrorPayload & { ok?: boolean })
+          | undefined;
         if (!response.ok || payload?.ok === false) {
           throw new Error(payload?.error?.message ?? t('httpError', { status: String(response.status) }));
         }
@@ -290,7 +344,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         await refreshRuleset();
       } catch (failure) {
         setRulesetError(
-          failure?.name === 'AbortError' ? t('rulesetAuditTimeout') : String(failure?.message ?? failure),
+          errorName(failure) === 'AbortError' ? t('rulesetAuditTimeout') : errorMessage(failure),
         );
       } finally {
         clearTimeout(timer);
@@ -303,24 +357,27 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setRulesetError(undefined);
       setRulesetMessage(undefined);
       try {
-        const result = await send('/ruleset/export', {});
+        const result = await send<RulesetExportPayload>('/ruleset/export', {});
         setRulesetMessage(result?.instructions ?? t('rulesetExported'));
         await refreshRuleset();
       } catch (failure) {
-        setRulesetError(String(failure?.message ?? failure));
+        setRulesetError(errorMessage(failure));
       } finally {
         setRulesetBusy(false);
       }
     }
 
     async function refreshReview() {
-      const [nextReview, nextSummary] = await Promise.all([get('/review'), get('/summary')]);
+      const [nextReview, nextSummary] = await Promise.all([
+        get<ReviewState>('/review'),
+        get<SummaryState>('/summary'),
+      ]);
       setReview(nextReview);
       setSummary(nextSummary);
       return nextReview;
     }
 
-    async function actOnReview(item, decision, extra = {}) {
+    async function actOnReview(item: ReviewItem, decision: string, extra: Record<string, unknown> = {}): Promise<void> {
       if (decision === 'retire' && !window.confirm(t('reviewConfirmRetire'))) return;
       setReviewBusy(true);
       setReviewError(undefined);
@@ -330,7 +387,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         setReviewMessage(`${item.id}: ${decision === 'keep' ? t('reviewKept') : decision === 'retire' ? t('reviewRetired') : decision === 'revise' ? t('reviewRevised') : t('reviewApplied')}`);
         await refreshReview();
       } catch (failure) {
-        setReviewError(String(failure?.message ?? failure));
+        setReviewError(errorMessage(failure));
       } finally {
         setReviewBusy(false);
       }
@@ -341,17 +398,17 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setReviewError(undefined);
       setReviewRun(undefined);
       try {
-        const payload = await send('/review/agent', { mode: reviewMode });
+        const payload = await send<ReviewRunState>('/review/agent', { mode: reviewMode });
         setReviewRun(payload);
         await refreshReview();
       } catch (failure) {
-        setReviewError(String(failure?.message ?? failure));
+        setReviewError(errorMessage(failure));
       } finally {
         setReviewBusy(false);
       }
     }
 
-    async function save(id) {
+    async function save(id: string): Promise<void> {
       try {
         await send('/entry', { id, ...draft });
         setSaved(id);
@@ -359,35 +416,35 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         setDraft(undefined);
         await load();
       } catch (failure) {
-        setError(String(failure?.message ?? failure));
+        setError(errorMessage(failure));
       }
     }
 
-    async function remove(id) {
+    async function remove(id: string): Promise<void> {
       try {
         await send('/entry', { id, op: 'delete' });
         setOpen(undefined);
         setDraft(undefined);
         await load();
       } catch (failure) {
-        setError(String(failure?.message ?? failure));
+        setError(errorMessage(failure));
       }
     }
 
-    async function decide(id, decision, verdict) {
+    async function decide(id: string, decision: string, verdict?: string): Promise<void> {
       try {
         await send('/promotion', { id, decision, verdict });
         await load();
       } catch (failure) {
-        setError(String(failure?.message ?? failure));
+        setError(errorMessage(failure));
       }
     }
 
-    async function saveJudge() {
+    async function saveJudge(): Promise<void> {
       if (judgeForm === undefined) return;
       setJudgeSaved(false);
       try {
-        const payload = await send('/judge', {
+        const payload = await send<JudgeSavePayload>('/judge', {
           op: 'save',
           models: judgeForm.models,
           prompt: judgeForm.prompt,
@@ -400,35 +457,35 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         setJudgeSaved(true);
         await load();
       } catch (failure) {
-        setError(String(failure?.message ?? failure));
+        setError(errorMessage(failure));
       }
     }
 
-    async function resetPrompt() {
+    async function resetPrompt(): Promise<void> {
       try {
-        const payload = await send('/judge', { op: 'reset-prompt' });
+        const payload = await send<JudgeSavePayload>('/judge', { op: 'reset-prompt' });
         setJudgeForm(payload.config);
         setJudgeSaved(true);
       } catch (failure) {
-        setError(String(failure?.message ?? failure));
+        setError(errorMessage(failure));
       }
     }
 
-    async function testFast() {
+    async function testFast(): Promise<void> {
       setProbe({ pending: true });
       try {
-        const payload = await send('/judge', { op: 'probe-fast', fast: judgeForm?.fast });
+        const payload = await send<ProbeState>('/judge', { op: 'probe-fast', fast: judgeForm?.fast });
         setProbe(payload);
       } catch (failure) {
-        setProbe({ ok: false, problem: String(failure?.message ?? failure) });
+        setProbe({ ok: false, problem: errorMessage(failure) });
       }
     }
 
-    async function runJudge(ids) {
+    async function runJudge(ids?: string[]): Promise<void> {
       setJudgeBusy(true);
       setJudgeResult(undefined);
       try {
-        const payload = await send('/judge', { op: 'run', ids });
+        const payload = await send<JudgeRunResult>('/judge', { op: 'run', ids });
         if (payload.started !== true) {
           setJudgeResult(payload);
           await load();
@@ -438,7 +495,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         const deadline = Date.now() + 15 * 60 * 1000;
         while (Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 1500));
-          const next = await get('/judge');
+          const next = await get<JudgeState>('/judge');
           setJudge(next);
           if (next.running !== true) {
             setJudgeResult(next.lastResult ?? { ok: true, judged: [], skipped: [], errors: [] });
@@ -448,7 +505,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         }
         setJudgeResult({ ok: false, problem: t('judgeStillRunning') });
       } catch (failure) {
-        setJudgeResult({ ok: false, problem: String(failure?.message ?? failure) });
+        setJudgeResult({ ok: false, problem: errorMessage(failure) });
         try {
           await load();
         } catch {
@@ -459,18 +516,18 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       }
     }
 
-    function modelKey(model) {
+    function modelKey(model: JudgeModel): string {
       return `${model.provider}/${model.id}`;
     }
 
-    function modelsFromKeys(keys) {
-      return keys.map((key) => {
+    function modelsFromKeys(keys: readonly string[]): JudgeModel[] {
+      return keys.map((key: string) => {
         const index = key.indexOf('/');
         return { provider: key.slice(0, index), id: key.slice(index + 1) };
       });
     }
 
-    function setJudgeModels(keys) {
+    function setJudgeModels(keys: string[]): void {
       setJudgeSaved(false);
       setJudgeForm((current) => {
         if (current === undefined) return current;
@@ -478,7 +535,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       });
     }
 
-    function toggleDefaultModel(next) {
+    function toggleDefaultModel(next: boolean): void {
       setJudgeSaved(false);
       setJudgeForm((current) => {
         if (current === undefined) return current;
@@ -488,27 +545,27 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       });
     }
 
-    function patchFast(patch) {
+    function patchFast(patch: Partial<JudgeFast>): void {
       setJudgeSaved(false);
       setJudgeForm((current) => (current === undefined ? current : { ...current, fast: { ...current.fast, ...patch } }));
     }
 
-    function patchEscalation(patch) {
+    function patchEscalation(patch: Partial<JudgeEscalation>): void {
       setJudgeSaved(false);
       setJudgeForm((current) => (current === undefined ? current : { ...current, escalation: { ...current.escalation, ...patch } }));
     }
 
-    function patchAuto(patch) {
+    function patchAuto(patch: Partial<JudgeAuto>): void {
       setJudgeSaved(false);
       setJudgeForm((current) => (current === undefined ? current : { ...current, auto: { ...current.auto, ...patch } }));
     }
 
-    function patchPrivacy(patch) {
+    function patchPrivacy(patch: Partial<JudgePrivacy>): void {
       setJudgeSaved(false);
       setJudgeForm((current) => (current === undefined ? current : { ...current, privacy: { ...current.privacy, ...patch } }));
     }
 
-    function openRow(row) {
+    function openRow(row: LearningRow): void {
       if (open === row.id) {
         setOpen(undefined);
         setDraft(undefined);
@@ -558,7 +615,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     const modelCount = Math.max(1, judgeForm?.models?.length ?? 0);
     const fastEnabled = judgeForm?.fast?.enabled === true;
 
-    const providerModelOptions = [];
+    const providerModelOptions: SelectOption[] = [];
     for (const provider of judge?.providers ?? []) {
       for (const model of provider.models ?? []) {
         providerModelOptions.push({
@@ -579,12 +636,12 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     }));
     const usingDefaultModel = (judgeForm?.models ?? []).length === 0;
 
-    function updateFilter(patch) {
+    function updateFilter(patch: Partial<PanelFilter>): void {
       setFilter((current) => ({ ...current, ...patch }));
       setPage(1);
     }
 
-    function applyEntries(patch = {}) {
+    function applyEntries(patch: Partial<PanelFilter> = {}): void {
       setTab('entries');
       setPage(1);
       setOpen(undefined);
@@ -592,7 +649,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setFilter(entriesFilter(patch));
     }
 
-    function applyPromotions(patch = {}) {
+    function applyPromotions(patch: Partial<PanelFilter> = {}): void {
       setTab('promotions');
       setPage(1);
       setOpen(undefined);
@@ -600,7 +657,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setFilter(promotionsFilter(patch));
     }
 
-    function applyAwaiting() {
+    function applyAwaiting(): void {
       setTab('awaiting');
       setPage(1);
       setOpen(undefined);
@@ -608,7 +665,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       setFilter({ ...EMPTY_FILTER });
     }
 
-    function switchTab(next) {
+    function switchTab(next: string): void {
       if (next === 'entries') applyEntries();
       else if (next === 'promotions') applyPromotions();
       else applyAwaiting();
@@ -669,7 +726,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
 
     function awaitingView() {
       if (agentMode || awaitingCount === 0) return h('p', { style: styles.note }, t('awaitingEmpty'));
-      const compact = (row) =>
+      const compact = (row: LearningRow) =>
         h(
           'div',
           { key: row.id, style: { ...styles.detail, marginBottom: 6 } },
@@ -692,7 +749,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       );
     }
 
-    function fieldRow(label, control) {
+    function fieldRow(label: string, control: React.ReactNode): React.ReactElement {
       return h(
         'div',
         { style: styles.field },
@@ -701,15 +758,15 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       );
     }
 
-    function textInput(value, onChange, placeholder) {
+    function textInput(value: string | undefined, onChange: (value: string) => void, placeholder?: string): React.ReactElement {
       return h(Input, {
         value: value ?? '',
         placeholder: placeholder ?? '',
-        onChange: (event) => onChange(event.target.value),
+        onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
       });
     }
 
-    function numberInput(value, options) {
+    function numberInput(value: number | undefined, options: NumberInputOptions): React.ReactElement {
       return h(Input, {
         type: 'number',
         style: styles.numberField,
@@ -721,6 +778,9 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     function judgeSection() {
       if (judge === undefined || judgeForm === undefined) return null;
       const savedPill = judgeSaved ? h('span', { style: { ...styles.pill, marginLeft: 8 } }, t('judgeSaved')) : null;
+      const fastConfig = judgeForm.fast ?? {};
+      const escalationConfig = judgeForm.escalation ?? {};
+      const judgeLog = judge?.log ?? [];
       const status = usingDefault
         ? `${t('judgeDefaultModel')}: ${judgeModels[0] ?? '—'}`
         : judgeModels.length > 0
@@ -751,14 +811,14 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
             null,
             h('h2', { style: { ...styles.sectionTitle, margin: '0 0 4px' } }, t('judge')),
             h('p', { style: styles.note }, status, savedPill),
-            judge?.log?.length > 0
+            judgeLog.length > 0
               ? h(
                   'p',
                   { style: styles.note },
                   t('judgeLastRun', {
-                    fast: String(judge.log.filter((line) => line.stage === 'fast').length),
-                    escalated: String(judge.log.filter((line) => line.stage === 'text').length),
-                    errors: String(judge.log.filter((line) => line.result === 'error').length),
+                    fast: String(judgeLog.filter((line) => line.stage === 'fast').length),
+                    escalated: String(judgeLog.filter((line) => line.stage === 'text').length),
+                    errors: String(judgeLog.filter((line) => line.result === 'error').length),
                   }),
                 )
               : h('p', { style: styles.note }, t('judgeNone')),
@@ -857,21 +917,21 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
                     h(
                       'div',
                       { style: styles.filters },
-                      selectField(t('judgeKind'), judgeForm.fast.kind, [
+                      selectField(t('judgeKind'), fastConfig.kind, [
                         { value: 'systemone', label: 'systemone' },
                         { value: 'openai', label: 'openai' },
                       ], (value) => patchFast({ kind: value })),
-                      fieldRow(t('judgeBaseURL'), textInput(judgeForm.fast.baseURL, (value) => patchFast({ baseURL: value }), t('judgeBaseURLPlaceholder'))),
-                      fieldRow(t('judgePath'), textInput(judgeForm.fast.path, (value) => patchFast({ path: value }), t('judgePathPlaceholder'))),
-                      fieldRow(t('judgeModel'), textInput(judgeForm.fast.model, (value) => patchFast({ model: value }))),
+                      fieldRow(t('judgeBaseURL'), textInput(fastConfig.baseURL, (value) => patchFast({ baseURL: value }), t('judgeBaseURLPlaceholder'))),
+                      fieldRow(t('judgePath'), textInput(fastConfig.path, (value) => patchFast({ path: value }), t('judgePathPlaceholder'))),
+                      fieldRow(t('judgeModel'), textInput(fastConfig.model, (value) => patchFast({ model: value }))),
                     ),
                     h(
                       'div',
                       { style: styles.filters },
-                      fieldRow(t('judgeKeyEnv'), textInput(judgeForm.fast.apiKeyEnv, (value) => patchFast({ apiKeyEnv: value }), t('judgeKeyEnvPlaceholder'))),
-                      fieldRow(t('judgeCredential'), textInput(judgeForm.fast.credential, (value) => patchFast({ credential: value }))),
-                      fieldRow(t('judgeAuthHeader'), textInput(judgeForm.fast.authHeader, (value) => patchFast({ authHeader: value }))),
-                      fieldRow(t('judgeAuthScheme'), textInput(judgeForm.fast.authScheme, (value) => patchFast({ authScheme: value }))),
+                      fieldRow(t('judgeKeyEnv'), textInput(fastConfig.apiKeyEnv, (value) => patchFast({ apiKeyEnv: value }), t('judgeKeyEnvPlaceholder'))),
+                      fieldRow(t('judgeCredential'), textInput(fastConfig.credential, (value) => patchFast({ credential: value }))),
+                      fieldRow(t('judgeAuthHeader'), textInput(fastConfig.authHeader, (value) => patchFast({ authHeader: value }))),
+                      fieldRow(t('judgeAuthScheme'), textInput(fastConfig.authScheme, (value) => patchFast({ authScheme: value }))),
                     ),
                     h(
                       'div',
@@ -908,7 +968,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
                 { style: styles.filters },
                 fieldRow(
                   t('escalateBelow'),
-                  numberInput(judgeForm.escalation.escalateBelow, {
+                  numberInput(escalationConfig.escalateBelow, {
                     min: 0,
                     max: 1,
                     step: 0.05,
@@ -917,7 +977,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
                 ),
                 fieldRow(
                   t('applyAbove'),
-                  numberInput(judgeForm.escalation.applyAbove, {
+                  numberInput(escalationConfig.applyAbove, {
                     min: 0,
                     max: 1,
                     step: 0.05,
@@ -962,8 +1022,13 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
                   'aria-label': t('marks'),
                   placeholder: t('marksPlaceholder'),
                   value: (judgeForm.privacy?.markers ?? []).join('\n'),
-                  onChange: (event) =>
-                    patchPrivacy({ markers: event.target.value.split('\n').map((line) => line.trim()).filter((line) => line.length > 0) }),
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) =>
+                    patchPrivacy({
+                      markers: event.target.value
+                        .split('\n')
+                        .map((line: string) => line.trim())
+                        .filter((line: string) => line.length > 0),
+                    }),
                 }),
               ),
 
@@ -980,7 +1045,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
                     style: { ...styles.textarea, minHeight: 220 },
                     'aria-label': t('judgePrompt'),
                     value: judgeForm.prompt ?? judge?.defaultPrompt ?? '',
-                    onChange: (event) => {
+                    onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
                       setJudgeSaved(false);
                       setJudgeForm({ ...judgeForm, prompt: event.target.value });
                     },
@@ -991,7 +1056,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       );
     }
 
-    function reviewItem(item) {
+    function reviewItem(item: ReviewItem): React.ReactElement {
       const verdict = reviewVerdicts[item.id] ?? 'neutral';
       const edit = reviewEdits[item.id] ?? item.rule;
       return h(
@@ -1067,7 +1132,8 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
             style: { ...styles.textarea, minHeight: 54 },
             'aria-label': t('reviewRule'),
             value: edit,
-            onChange: (event) => setReviewEdits({ ...reviewEdits, [item.id]: event.target.value }),
+            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) =>
+              setReviewEdits({ ...reviewEdits, [item.id]: event.target.value }),
           }),
           h(
             Button,
@@ -1152,11 +1218,19 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       const report = ruleset.report;
       const reportRows = Array.isArray(report?.rows) ? report.rows : [];
       const reportSummary = report?.summary ?? {};
-      const rulesetStatusLabel = (value) =>
-        ({ pass: t('rulesetPass'), violation: t('rulesetViolation'), warn: t('rulesetWarn'), stat: t('rulesetStat'), unknown: t('rulesetUnknown') })[value] ?? value;
-      const statusColor = (value) =>
+      const rulesetStatusLabel = (value: string): string => {
+        const labels: Record<string, string> = {
+          pass: t('rulesetPass'),
+          violation: t('rulesetViolation'),
+          warn: t('rulesetWarn'),
+          stat: t('rulesetStat'),
+          unknown: t('rulesetUnknown'),
+        };
+        return labels[value] ?? value;
+      };
+      const statusColor = (value: string): string =>
         value === 'violation' ? 'var(--dsw-alias-state-error-primary)' : value === 'warn' ? 'var(--dsw-alias-state-warning-primary)' : 'var(--dsw-alias-label-secondary)';
-      const rowDetail = (row) =>
+      const rowDetail = (row: RulesetRow): string =>
         row.status === 'unknown' && /未声明谓词|semantic 规则/.test(String(row.detail ?? '')) ? t('rulesetNoPredicate') : row.detail || '';
       return h(
         'div',
@@ -1344,7 +1418,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       healthMeter(),
     ];
 
-    function tabLabel(label, count, active) {
+    function tabLabel(label: string, count: number, active: boolean): React.ReactElement {
       return h(
         'span',
         { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
@@ -1377,7 +1451,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
           ]
         : []),
     ];
-    const activeTab = panelTabs.find((item) => item.value === tab) ?? panelTabs[0];
+    const activeTab = panelTabs.find((item) => item.value === tab) ?? panelTabs[0]!;
 
     function searchBox() {
       return h(
@@ -1677,7 +1751,7 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
           'div',
           { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
           h('h2', { style: styles.sectionTitle }, t('promotions')),
-          stats?.promotions?.total > 0
+          (stats?.promotions?.total ?? 0) > 0
             ? h(Button, { variant: 'outline', onClick: openReview, style: narrow ? { width: '100%' } : undefined }, t('reviewAccepted'))
             : null,
         ),
@@ -1879,14 +1953,14 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     );
   }
 
-  function meter(label, value, options = {}) {
+  function meter(label: string, value: number | undefined, options: MeterOptions = {}): React.ReactElement {
     const active = options.active === true;
     return h(
       Button,
       {
         variant: 'ghost',
         'aria-pressed': active,
-        style: { ...styles.meter, ...(active ? styles.meterActive : null) },
+        style: { ...styles.meter, ...(active ? styles.meterActive : {}) },
         onClick: options.onClick,
       },
       h('div', { style: styles.meterLabel }, label),

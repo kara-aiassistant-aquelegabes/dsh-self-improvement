@@ -21,13 +21,26 @@ export const RULE_MAX_CHARS = 320;
 /** Prefixes that make a rule a suggestion instead of an instruction. */
 const HEDGES = /^(maybe|consider|perhaps|try to|you might|it would be)\b/i;
 
+/** The parts of a store entry `agentsSnippet` reads for its provenance trail. */
+export interface RuleSourceEntry {
+  id?: unknown;
+  count?: unknown;
+  first?: unknown;
+  fields?: { count?: unknown; first?: unknown; id?: unknown };
+}
+
+/** A rule bullet found in a file, with the provenance suffix it carried. */
+export interface RuleLineMatch {
+  index: number;
+  prefix: string;
+  content: string;
+  provenance: string;
+}
+
 /**
  * Why a rule cannot be applied, or `undefined` when it is fine.
- *
- * @param {string} rule
- * @returns {string|undefined}
  */
-export function ruleProblem(rule) {
+export function ruleProblem(rule: string): string | undefined {
   const text = String(rule ?? '').trim();
   if (text.length === 0) return 'the rule is empty';
   if (text.length > RULE_MAX_CHARS) return `the rule is ${text.length} characters, above ${RULE_MAX_CHARS}`;
@@ -46,10 +59,9 @@ export function ruleProblem(rule) {
  * behind goes with it: `code — always` becomes `code, always` and never
  * `code , always`, which is what a naive replacement writes.
  *
- * @param {string} rule
- * @returns {string}
+ *
  */
-export function ruleLine(rule) {
+export function ruleLine(rule: string): string {
   return String(rule ?? '')
     .replace(/\s*[\u2014\u2013]\s*/g, ', ')
     .split('\n')
@@ -70,11 +82,9 @@ export function ruleLine(rule) {
  * reviewable later: it says which entry it came from and how much evidence
  * stood behind it at the moment it was written.
  *
- * @param {object} entry - the source store entry.
- * @param {string} rule - an already normalized rule line.
- * @returns {string}
+ * The `rule` is an already normalized rule line.
  */
-export function agentsSnippet(entry, rule) {
+export function agentsSnippet(entry: RuleSourceEntry | undefined, rule: string): string {
   const count = entry?.fields?.count ?? entry?.count ?? '1';
   const first = String(entry?.fields?.first ?? entry?.first ?? '');
   const id = entry?.id ?? entry?.fields?.id ?? '';
@@ -101,17 +111,15 @@ const PROVENANCE = /\s*\([A-Z]{3}-\d{8}-\d{3},[^()]*\)\s*$/;
  * write the same instruction twice under a different id, and a rule a person
  * already added by hand counts as present.
  *
- * @param {string} fileText
- * @param {string} rule
- * @returns {boolean}
+ *
  */
-export function rulePresent(fileText, rule) {
+export function rulePresent(fileText: string, rule: string): boolean {
   const wanted = normalizeForCompare(rule);
   if (wanted.length === 0) return false;
   for (const line of String(fileText ?? '').split('\n')) {
     const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
     if (bullet === null) continue;
-    if (normalizeForCompare(bullet[1].replace(PROVENANCE, '')) === wanted) return true;
+    if (normalizeForCompare((bullet[1] ?? '').replace(PROVENANCE, '')) === wanted) return true;
   }
   return false;
 }
@@ -119,21 +127,19 @@ export function rulePresent(fileText, rule) {
 /**
  * Find the bullet that carries a rule, with its provenance.
  *
- * @param {string} fileText
- * @param {string} rule
- * @returns {{index: number, prefix: string, content: string, provenance: string}|undefined}
+ *
  */
-export function findRuleLine(fileText, rule) {
+export function findRuleLine(fileText: string, rule: string): RuleLineMatch | undefined {
   const wanted = normalizeForCompare(rule);
   if (wanted.length === 0) return undefined;
   const lines = String(fileText ?? '').split('\n');
   for (let index = 0; index < lines.length; index += 1) {
-    const match = /^(\s*[-*]\s+)(.*)$/.exec(lines[index]);
+    const match = /^(\s*[-*]\s+)(.*)$/.exec(lines[index] ?? '');
     if (match === null) continue;
-    const content = match[2];
+    const content = match[2] ?? '';
     const provenance = PROVENANCE.exec(content)?.[0] ?? '';
     if (normalizeForCompare(content.replace(PROVENANCE, '')) === wanted) {
-      return { index, prefix: match[1], content, provenance };
+      return { index, prefix: match[1] ?? '', content, provenance };
     }
   }
   return undefined;
@@ -142,24 +148,22 @@ export function findRuleLine(fileText, rule) {
 /**
  * How many bullet lines carry a rule, so the review can flag a duplicate.
  *
- * @param {string} fileText
- * @param {string} rule
- * @returns {number}
+ *
  */
-export function ruleCount(fileText, rule) {
+export function ruleCount(fileText: string, rule: string): number {
   const wanted = normalizeForCompare(rule);
   if (wanted.length === 0) return 0;
   let count = 0;
   for (const line of String(fileText ?? '').split('\n')) {
     const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
     if (bullet === null) continue;
-    if (normalizeForCompare(bullet[1].replace(PROVENANCE, '')) === wanted) count += 1;
+    if (normalizeForCompare((bullet[1] ?? '').replace(PROVENANCE, '')) === wanted) count += 1;
   }
   return count;
 }
 
-/** @param {string} text @returns {string} */
-function normalizeForCompare(text) {
+/** Normalize rule text for a presence comparison: case, dashes and punctuation ignored. */
+function normalizeForCompare(text: unknown): string {
   return String(text ?? '')
     .toLowerCase()
     .replace(/[\u2014\u2013]/g, ',')

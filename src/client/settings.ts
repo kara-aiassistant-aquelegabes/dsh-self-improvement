@@ -1,4 +1,15 @@
+import type * as React from 'react';
 import { BASE, styles } from './data.js';
+import { errorMessage } from './shared.js';
+import type {
+  SelectOption,
+  SettingsConfig,
+  SettingsDeps,
+  SettingsProps,
+  SettingsSavePayload,
+  SettingsSectionName,
+  SettingsSummary,
+} from './types.js';
 
 /**
  * The plugin settings page in the Plugins panel.
@@ -11,15 +22,17 @@ import { BASE, styles } from './data.js';
  * native SegmentedTabs atom. Draft state lives in this parent component, so
  * changing tabs never discards an unsaved edit.
  */
-export function createSettings({ React, h, ui, SearchableSelect }) {
+export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps): (
+  props: SettingsProps,
+) => React.ReactElement {
   const { Button, Switch, Input, SegmentedTabs } = ui;
 
-  function PluginSettings({ t }) {
-    const [summary, setSummary] = React.useState(undefined);
-    const [draft, setDraft] = React.useState(undefined);
+  function PluginSettings({ t }: SettingsProps): React.ReactElement {
+    const [summary, setSummary] = React.useState<SettingsSummary | undefined>(undefined);
+    const [draft, setDraft] = React.useState<SettingsConfig | undefined>(undefined);
     const [loading, setLoading] = React.useState(true);
     const [saved, setSaved] = React.useState(false);
-    const [error, setError] = React.useState(undefined);
+    const [error, setError] = React.useState<string | undefined>(undefined);
     const [tab, setTab] = React.useState('general');
 
     const language = draft?.language ?? summary?.config?.language ?? 'en';
@@ -30,11 +43,11 @@ export function createSettings({ React, h, ui, SearchableSelect }) {
       try {
         const response = await fetch(`${BASE}/summary`, { headers: { accept: 'application/json' } });
         if (!response.ok) throw new Error(t('httpError', { status: String(response.status) }));
-        const data = await response.json();
+        const data = (await response.json()) as SettingsSummary;
         setSummary(data);
         setDraft(data.config);
       } catch (failure) {
-        setError(String(failure?.message ?? failure));
+        setError(errorMessage(failure));
       } finally {
         setLoading(false);
       }
@@ -44,7 +57,7 @@ export function createSettings({ React, h, ui, SearchableSelect }) {
       load();
     }, [load]);
 
-    async function persist(patch) {
+    async function persist(patch: Record<string, unknown>): Promise<void> {
       setSaved(false);
       setError(undefined);
       try {
@@ -53,40 +66,49 @@ export function createSettings({ React, h, ui, SearchableSelect }) {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ config: patch }),
         });
-        const payload = await response.json().catch(() => null);
+        const payload = (await response.json().catch(() => null)) as SettingsSavePayload | null;
         if (!response.ok) throw new Error(payload?.error?.message ?? t('httpError', { status: String(response.status) }));
         if (payload?.config) setDraft((current) => ({ ...current, ...payload.config }));
         setSaved(true);
       } catch (failure) {
-        setError(String(failure?.message ?? failure));
+        setError(errorMessage(failure));
       }
     }
 
-    function setTop(key, value) {
+    function setTop(key: string, value: unknown): void {
       setDraft((current) => ({ ...current, [key]: value }));
       persist({ [key]: value });
     }
 
-    function setSection(key, value) {
+    function setSection(key: string, value: unknown): void {
       setDraft((current) => ({ ...current, [key]: value }));
       persist({ [key]: value });
     }
 
-    function section(key) {
-      return draft?.[key] !== null && typeof draft?.[key] === 'object' ? draft[key] : {};
+    function section<Key extends SettingsSectionName>(key: Key): NonNullable<SettingsConfig[Key]> {
+      const value: unknown = draft?.[key];
+      if (value !== null && typeof value === 'object') {
+        return value as NonNullable<SettingsConfig[Key]>;
+      }
+      return {} as NonNullable<SettingsConfig[Key]>;
     }
 
-    function toggle(key, field, value) {
+    function toggle(key: SettingsSectionName, field: string, value: boolean): void {
       setSection(key, { ...section(key), [field]: value });
     }
 
-    function number(key, field, value, commit = false) {
+    function number(key: SettingsSectionName, field: string, value: number, commit = false): void {
       const next = { ...section(key), [field]: value };
       setDraft((current) => ({ ...current, [key]: next }));
       if (commit) persist({ [key]: next });
     }
 
-    function selectField(label, value, options, onChange) {
+    function selectField(
+      label: string,
+      value: string | undefined,
+      options: SelectOption[],
+      onChange: (value: string) => void,
+    ): React.ReactElement {
       return h(SearchableSelect, {
         label,
         value,
@@ -99,7 +121,7 @@ export function createSettings({ React, h, ui, SearchableSelect }) {
       });
     }
 
-    const switchRow = (label, checked, onChange) =>
+    const switchRow = (label: string, checked: boolean, onChange: (value: boolean) => void): React.ReactElement =>
       h(
         'div',
         { style: styles.switchRow },
@@ -107,7 +129,15 @@ export function createSettings({ React, h, ui, SearchableSelect }) {
         h(Switch, { checked: Boolean(checked), onChange, label }),
       );
 
-    const numberRow = (label, value, min, max, onChange, onCommit, step = 1) =>
+    const numberRow = (
+      label: string,
+      value: number | undefined,
+      min: number,
+      max: number,
+      onChange: (value: number) => void,
+      onCommit: (value: number) => void,
+      step = 1,
+    ): React.ReactElement =>
       h(
         'label',
         { style: styles.field },
@@ -127,7 +157,7 @@ export function createSettings({ React, h, ui, SearchableSelect }) {
         ),
       );
 
-    const card = (title, children) =>
+    const card = (title: string, children: React.ReactNode[]): React.ReactElement =>
       h(
         'div',
         { style: { ...styles.detail, marginBottom: 12 } },
@@ -190,7 +220,7 @@ export function createSettings({ React, h, ui, SearchableSelect }) {
         panelId: 'self-improvement-settings-panel-rules',
       },
     ];
-    const activeTab = tabs.find((item) => item.value === tab) ?? tabs[0];
+    const activeTab = tabs.find((item) => item.value === tab) ?? tabs[0]!;
 
     function generalPanel() {
       return h(

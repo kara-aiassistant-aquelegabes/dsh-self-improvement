@@ -5,21 +5,29 @@
  * Button atom and the options menu is the native Menu atom; labels come from
  * the caller's localized dictionary.
  */
+import type * as React from 'react';
+import type { SearchableSelectDeps, SearchableSelectProps, SelectOption } from './types.js';
 
-export function filterOptions(options, query) {
+/** Options whose label matches the query, diacritic-insensitively. */
+export function filterOptions(options: readonly SelectOption[], query: string): readonly SelectOption[] {
   const needle = normalize(query);
   if (needle === '') return options;
   return options.filter((option) => normalize(option.label).includes(needle));
 }
 
-function normalize(value) {
+/** Normalize text for search by stripping diacritics and lowercasing. */
+function normalize(value: unknown): string {
   return String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase();
 }
 
-export function createSearchableSelect({ React, Menu, Button }) {
+/** Build the searchable single-select component from its injected atoms. */
+export function createSearchableSelect(deps: SearchableSelectDeps): (
+  props: SearchableSelectProps,
+) => React.ReactElement {
+  const { React, Menu, Button } = deps;
   const h = React.createElement;
 
   function SearchableSelect({
@@ -33,7 +41,7 @@ export function createSearchableSelect({ React, Menu, Button }) {
     clearLabel,
     disabled = false,
     portal = false,
-  }) {
+  }: SearchableSelectProps): React.ReactElement {
     const [open, setOpen] = React.useState(false);
     const [query, setQuery] = React.useState('');
     const selected = options.find((option) => option.value === value);
@@ -44,7 +52,7 @@ export function createSearchableSelect({ React, Menu, Button }) {
       disabled: option.disabled === true,
     }));
 
-    function close() {
+    function close(): void {
       setOpen(false);
       setQuery('');
     }
@@ -78,7 +86,7 @@ export function createSearchableSelect({ React, Menu, Button }) {
         anchor,
         items,
         selectedId: selected === undefined ? undefined : String(selected.value),
-        onSelect: (id) => {
+        onSelect: (id: string) => {
           const next = options.find((option) => String(option.value) === id);
           if (next !== undefined) onChange(next.value);
           close();
@@ -102,9 +110,9 @@ export function createSearchableSelect({ React, Menu, Button }) {
   return SearchableSelect;
 }
 
-const fieldStyle = { display: 'flex', flexDirection: 'column', gap: 4 };
-const labelStyle = { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' };
-const triggerStyle = {
+const fieldStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4 };
+const labelStyle: React.CSSProperties = { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' };
+const triggerStyle: React.CSSProperties = {
   minWidth: 160,
   width: '100%',
   minHeight: 32,

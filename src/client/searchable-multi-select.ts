@@ -5,21 +5,29 @@
  * the native Button atom, the search field is the native Input atom and every
  * option is a native Checkbox. Labels come from the caller's dictionary.
  */
+import type * as React from 'react';
+import type { SearchableMultiSelectDeps, SearchableMultiSelectProps, SelectOption } from './types.js';
 
-export function filterOptions(options, query) {
+/** Options whose label matches the query, diacritic-insensitively. */
+export function filterOptions(options: readonly SelectOption[], query: string): readonly SelectOption[] {
   const needle = normalize(query);
   if (needle === '') return options;
   return options.filter((option) => normalize(option.label).includes(needle));
 }
 
-function normalize(value) {
+/** Normalize text for search by stripping diacritics and lowercasing. */
+function normalize(value: unknown): string {
   return String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase();
 }
 
-export function createSearchableMultiSelect({ React, Input, Checkbox, Button }) {
+/** Build the searchable multi-select component from its injected atoms. */
+export function createSearchableMultiSelect(deps: SearchableMultiSelectDeps): (
+  props: SearchableMultiSelectProps,
+) => React.ReactElement {
+  const { React, Input, Checkbox, Button } = deps;
   const h = React.createElement;
 
   function SearchableMultiSelect({
@@ -33,28 +41,28 @@ export function createSearchableMultiSelect({ React, Input, Checkbox, Button }) 
     emptyMessage,
     clearLabel,
     disabled = false,
-  }) {
+  }: SearchableMultiSelectProps): React.ReactElement {
     const [open, setOpen] = React.useState(false);
     const [query, setQuery] = React.useState('');
-    const rootRef = React.useRef(null);
-    const inputRef = React.useRef(null);
-    const selectedSet = new Set(values);
+    const rootRef = React.useRef<HTMLDivElement>(null);
+    const inputRef = React.useRef<HTMLInputElement>(null);
+    const selectedSet = new Set<string>(values);
     const selectedOptions = options.filter((option) => selectedSet.has(option.value));
     const visible = filterOptions(options, query);
 
-    function close() {
+    function close(): void {
       setOpen(false);
       setQuery('');
     }
 
     React.useEffect(() => {
       if (!open) return undefined;
-      function onPointerDown(event) {
+      function onPointerDown(event: PointerEvent): void {
         if (rootRef.current !== null && event.target instanceof Node && !rootRef.current.contains(event.target)) {
           close();
         }
       }
-      function onKeyDown(event) {
+      function onKeyDown(event: KeyboardEvent): void {
         if (event.key === 'Escape') close();
       }
       document.addEventListener('pointerdown', onPointerDown);
@@ -66,7 +74,7 @@ export function createSearchableMultiSelect({ React, Input, Checkbox, Button }) 
       };
     }, [open]);
 
-    function toggle(optionValue) {
+    function toggle(optionValue: string): void {
       const next = selectedSet.has(optionValue)
         ? values.filter((item) => item !== optionValue)
         : [...values, optionValue];
@@ -97,7 +105,7 @@ export function createSearchableMultiSelect({ React, Input, Checkbox, Button }) 
           h(Input, {
             ref: inputRef,
             value: query,
-            onChange: (event) => setQuery(event.target.value),
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
             placeholder: searchLabel,
             'aria-label': searchLabel,
           }),
@@ -150,9 +158,9 @@ export function createSearchableMultiSelect({ React, Input, Checkbox, Button }) 
   return SearchableMultiSelect;
 }
 
-const fieldStyle = { position: 'relative', display: 'flex', flexDirection: 'column', gap: 4 };
-const labelStyle = { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' };
-const triggerStyle = {
+const fieldStyle: React.CSSProperties = { position: 'relative', display: 'flex', flexDirection: 'column', gap: 4 };
+const labelStyle: React.CSSProperties = { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary)' };
+const triggerStyle: React.CSSProperties = {
   minWidth: 160,
   width: '100%',
   minHeight: 32,
@@ -163,7 +171,7 @@ const triggerStyle = {
   color: 'var(--dsw-alias-label-primary)',
   borderRadius: 'var(--dsw-radius-md)',
 };
-const panelStyle = {
+const panelStyle: React.CSSProperties = {
   position: 'absolute',
   top: 'calc(100% + 4px)',
   left: 0,
@@ -180,10 +188,10 @@ const panelStyle = {
   borderRadius: 'var(--dsw-radius-md)',
   boxShadow: 'var(--dsw-elevation-prominent)',
 };
-const optionsStyle = { display: 'flex', flexDirection: 'column', gap: 6, padding: '2px 0' };
-const emptyStyle = { margin: 0, padding: '8px 2px', color: 'var(--dsw-alias-label-tertiary)', fontSize: 12.5 };
-const footerStyle = { display: 'flex', justifyContent: 'flex-end', paddingTop: 2 };
-const clearStyle = {
+const optionsStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, padding: '2px 0' };
+const emptyStyle: React.CSSProperties = { margin: 0, padding: '8px 2px', color: 'var(--dsw-alias-label-tertiary)', fontSize: 12.5 };
+const footerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end', paddingTop: 2 };
+const clearStyle: React.CSSProperties = {
   color: 'var(--dsw-alias-state-business-primary)',
   height: 'auto',
 };

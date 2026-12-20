@@ -34,6 +34,12 @@ import { createJudge, listJudgeModels } from './judge/index.js';
 import { sweep } from './sweep.js';
 import { appendInvestigation, investigationId, investigationNotice, runInvestigation, RECENT_CALLS } from './investigate.js';
 import { LIMITS } from './config-loader.js';
+import type { ConfigShape, PluginContext } from './types.js';
+import { readService } from './types.js';
+import type { RecallContext } from './recall.js';
+import type { ToolExecLike } from './tools.js';
+import type { JudgeLlmService } from './judge/llm.js';
+import type { DefaultModelSelection } from './judge/index.js';
 
 export { Config };
 
@@ -64,6 +70,66 @@ const MAX_CHILD_SESSIONS = LIMITS.sessions.maxChildSessions;
 /** Tool call ids remembered per session before the oldest are dropped. */
 const MAX_TRACKED_CALLS = LIMITS.sessions.maxTrackedCalls;
 
+/** One detected signal waiting for the end-of-turn nudge. */
+interface SignalState {
+  kind: string;
+  matched: string;
+  at: number;
+  text?: string;
+}
+
+/** Per-session detection state: signals, tool calls, failures and nudge budget. */
+interface SessionState {
+  signal: SignalState | undefined;
+  tools: Map<string, string>;
+  calls: { name: string; arguments: string }[];
+  lastUserText: string;
+  failures: Map<string, number>;
+  failureNudged: Set<string>;
+  investigated: Set<string>;
+  investigations: number;
+  scoped: Set<string>;
+  rulesetNudged: string;
+  dueNudged: boolean;
+  loggedAt: number;
+  nudges: number;
+  lastNudgeTurn: unknown;
+  turnNudges: number;
+  turnNudgesAt: unknown;
+}
+
+/** System prompt section service, as read through `ctx.get`. */
+interface SystemPromptLike {
+  section(spec: { name: string; order: number; interpolate: boolean; text: (context: unknown) => string }): unknown;
+}
+
+/** Settings service shape used by the panel write paths below. */
+interface SettingsServiceLike {
+  describe?: (opts: { redactSecrets: boolean }) => unknown;
+  update?: (ns: string, value: unknown, revision?: unknown) => Promise<unknown>;
+}
+
+/** One settings-service entry describing a profile namespace. */
+interface SettingsEntryLike {
+  ns?: unknown;
+  revision?: unknown;
+  value?: unknown;
+  schema?: unknown;
+  autoGenerate?: unknown;
+}
+
+/** Session identity read from an untyped host payload. */
+interface SessionLike {
+  id?: unknown;
+  cwd?: unknown;
+  header?: { cwd?: unknown; agentPreset?: unknown };
+}
+
+/** One-line message for an unknown thrown value. */
+function errText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Whether a user-role message is really an instruction update from the host.
  *
@@ -74,23 +140,24 @@ const MAX_TRACKED_CALLS = LIMITS.sessions.maxTrackedCalls;
  * @param {unknown} data
  * @returns {boolean}
  */
-function isInstructionUpdate(data) {
-  const source = data?.source;
+function isInstructionUpdate(data: unknown): boolean {
+  if (data === null || typeof data !== 'object') return false;
+  const source = (data as { source?: unknown }).source;
   if (source === null || typeof source !== 'object') return false;
-  return (
-    source.kind === 'agent-instructions' ||
-    source.form === 'instructions' ||
-    source.kind === 'self-improvement'
-  );
+  const fields = source as { kind?: unknown; form?: unknown };
+  return fields.kind === 'agent-instructions' || fields.form === 'instructions' || fields.kind === 'self-improvement';
 }
 
 /**
  * @param {object} ctx
  * @param {object} applied - configuration from the patch.
  */
-export function apply(ctx, applied) {
+export function apply(ctx: PluginContext, applied?: unknown): void {
   const logger = ctx.logger?.('self-improvement');
-  const configOf = () => liveConfig(ctx, name, applied ?? {});
+  // The loader hands apply the parsed configuration; anything else is treated
+  // as an empty object and the schema defaults in live reads take over.
+  const fallbackConfig = (applied !== null && typeof applied === 'object' ? applied : {}) as ConfigShape;
+  const configOf = (): ConfigShape => liveConfig<ConfigShape>(ctx, name, fallbackConfig);
   const start = configOf();
   const dshHome = resolveDshHome();
   const dataDir = typeof start.dataDir === 'string' && start.dataDir.length > 0 ? start.dataDir : path.join(dshHome, 'self-improvement');
@@ -108,23 +175,23 @@ export function apply(ctx, applied) {
 
   let mounted = true;
   let recallRegistered = false;
-  let storeProblem;
+  let storeProblem: unknown;
   try {
     store.ensure();
   } catch (error) {
     storeProblem = error;
-    logger?.error?.(`store unavailable at ${dataDir}: ${error?.message ?? error}`);
+    logger?.error?.(`store unavailable at ${dataDir}: ${errText(error)}`);
   }
 
   /** Export the ruleset policy after an application, without failing the apply. */
-  function rulesetAutoExport() {
+  function rulesetAutoExport(): void {
     const ruleset = configOf().ruleset ?? {};
     if (ruleset.enabled === false || ruleset.autoExport === false) return;
     try {
       const result = exportRulesetPolicy(dshHome, store, logger, { onlyChecked: ruleset.exportOnlyChecked !== false });
       if (result.written) logger?.info?.(`ruleset policy ${result.merged ? 'merged' : 'written'} at ${result.path}`);
     } catch (error) {
-      logger?.warn?.(`ruleset auto export failed: ${error?.message ?? error}`);
+      logger?.warn?.(`ruleset auto export failed: ${errText(error)}`);
     }
   }
 
@@ -135,7 +202,7 @@ export function apply(ctx, applied) {
    * have made a promotion eligible, so the loop does not have to wait for the
    * next restart to close.
    */
-  function maintenancePass() {
+  function maintenancePass(): void {
     if (storeProblem !== undefined) return;
     try {
       const report = sweep(store, { config: configOf(), dshHome, logger, onApplied: rulesetAutoExport });
@@ -143,16 +210,17 @@ export function apply(ctx, applied) {
         logger?.info?.(`sweep: ${report.resolved} closed, ${report.applied} applied, ${report.skipped} already present, ${report.refused} refused`);
       }
     } catch (error) {
-      logger?.warn?.(`sweep failed: ${error?.message ?? error}`);
+      logger?.warn?.(`sweep failed: ${errText(error)}`);
     }
   }
 
   maintenancePass();
 
   /** Signals seen per session, and the nudge budget for each. */
-  const sessions = new Map();
+  const sessions = new Map<string, SessionState>();
 
-  function stateOf(id) {
+  /** Get or create the detection state for one session. */
+  function stateOf(id: string): SessionState {
     let state = sessions.get(id);
     if (state === undefined) {
       state = {
@@ -188,7 +256,7 @@ export function apply(ctx, applied) {
   // sees a relevant lesson without having to remember to search. The section
   // returns an empty string when nothing clears the bar, so an unrelated task
   // pays no context for it.
-  const systemPrompt = typeof ctx.get === 'function' ? ctx.get('systemPrompt') : undefined;
+  const systemPrompt = readService<SystemPromptLike>(ctx, 'systemPrompt');
   if (typeof systemPrompt?.section === 'function') {
     const register = () =>
       systemPrompt.section({
@@ -197,14 +265,16 @@ export function apply(ctx, applied) {
         // the first-party sections belongs just past it, before the harness source.
         order: 9050,
         interpolate: false,
-        text: (context) => recallText({ store: safeStore, config: configOf(), context, stateOf }),
+        // The host hands the section an untyped prompt context; recall narrows
+        // the fields it reads, so the cast stays at this boundary.
+        text: (context: unknown) => recallText({ store: safeStore, config: configOf(), context: context as RecallContext, stateOf }),
       });
     try {
       if (typeof ctx.effect === 'function') ctx.effect(register);
       else register();
       recallRegistered = true;
     } catch (error) {
-      logger?.warn?.(`recall section was not registered: ${error?.message ?? error}`);
+      logger?.warn?.(`recall section was not registered: ${errText(error)}`);
     }
   }
 
@@ -217,32 +287,35 @@ export function apply(ctx, applied) {
         name: 'self-improvement:scoped',
         order: 9100,
         interpolate: false,
-        text: (context) => scopedPrompt({ dshHome, config: configOf(), context, stateOf }),
+        text: (context: unknown) => scopedPrompt({ dshHome, config: configOf(), context: context as { agent?: { session?: { id?: unknown } } }, stateOf }),
       });
     try {
       if (typeof ctx.effect === 'function') ctx.effect(registerScoped);
       else registerScoped();
     } catch (error) {
-      logger?.warn?.(`scoped section was not registered: ${error?.message ?? error}`);
+      logger?.warn?.(`scoped section was not registered: ${errText(error)}`);
     }
   }
 
   // The judge talks to two optional services: the model service for the text
   // stage and the default-model selection for the default judge. Both are read
   // through `ctx.get`, and both may be absent in a bare composition.
-  const llmOf = () => (typeof ctx.get === 'function' ? ctx.get('llm') : undefined);
-  const defaultModelOf = () => {
+  const llmOf = (): JudgeLlmService | undefined => readService<JudgeLlmService>(ctx, 'llm');
+  const defaultModelOf = (): DefaultModelSelection | null | undefined => {
     try {
-      return ctx.get?.('agentDefaultModel')?.currentSelection?.();
+      const service = readService<{ currentSelection?: () => DefaultModelSelection | null | undefined }>(ctx, 'agentDefaultModel');
+      return service?.currentSelection?.();
     } catch {
       return undefined;
     }
   };
-  const resolveCredential = async (name) => {
+  const resolveCredential = async (credentialName: string): Promise<string | undefined> => {
     try {
-      const credentials = ctx.get?.('credentials');
-      const resolved = await credentials?.resolve?.(name);
-      return typeof resolved?.value === 'string' && resolved.value.length > 0 ? resolved.value : undefined;
+      const credentials = readService<{ resolve?: (n: string) => Promise<unknown> }>(ctx, 'credentials');
+      const resolved = await credentials?.resolve?.(credentialName);
+      if (resolved === null || typeof resolved !== 'object') return undefined;
+      const value = (resolved as { value?: unknown }).value;
+      return typeof value === 'string' && value.length > 0 ? value : undefined;
     } catch {
       return undefined;
     }
@@ -255,16 +328,18 @@ export function apply(ctx, applied) {
    * manual mode it is addressed to the user; in agent mode it asks the agent to
    * settle the case itself.
    */
-  const notices = new Map();
+  const notices = new Map<string, string[]>();
 
-  function notify(sessionId, text) {
+  /** Queue one notice for the end of the session turn. */
+  function notify(sessionId: string | undefined, text: string): void {
     if (typeof sessionId !== 'string' || text.length === 0) return;
     const list = notices.get(sessionId) ?? [];
     list.push(text);
     notices.set(sessionId, list.slice(-5));
   }
 
-  function takeNotice(sessionId) {
+  /** Take every queued notice for one session, joined into one text. */
+  function takeNotice(sessionId: string): string | undefined {
     const list = notices.get(sessionId);
     if (list === undefined || list.length === 0) return undefined;
     notices.delete(sessionId);
@@ -327,9 +402,10 @@ export function apply(ctx, applied) {
    * itself in a loop. A map and not a set, because the oldest ids have to go
    * once they stop being useful. Bounded on purpose.
    */
-  const childSessions = new Map();
+  const childSessions = new Map<string, number>();
 
-  function markChildSession(id) {
+  /** Remember one investigation child so its events never feed detection. */
+  function markChildSession(id: unknown): void {
     if (typeof id !== 'string' || id.length === 0) return;
     childSessions.set(id, Date.now());
     while (childSessions.size > MAX_CHILD_SESSIONS) {
@@ -347,8 +423,9 @@ export function apply(ctx, applied) {
    *
    * @param {object} state @param {object|undefined} data - the `tool/call` payload.
    */
-  function rememberCall(state, data) {
-    const raw = data?.arguments;
+  function rememberCall(state: SessionState, data: unknown): void {
+    const payload = (data !== null && typeof data === 'object' ? data : {}) as { name?: unknown; arguments?: unknown };
+    const raw = payload.arguments;
     let args = '';
     if (typeof raw === 'string') args = raw;
     else if (raw !== undefined && raw !== null) {
@@ -358,7 +435,7 @@ export function apply(ctx, applied) {
         args = '';
       }
     }
-    state.calls.push({ name: String(data?.name ?? ''), arguments: args.slice(0, 800) });
+    state.calls.push({ name: String(payload.name ?? ''), arguments: args.slice(0, 800) });
     if (state.calls.length > RECENT_CALLS) state.calls.splice(0, state.calls.length - RECENT_CALLS);
   }
 
@@ -371,7 +448,20 @@ export function apply(ctx, applied) {
    *
    * @param {{session: object, state: object, toolName?: string, signature: string, count: number, failure: string}} input
    */
-  function maybeInvestigate({ session, state, toolName, signature, count, failure }) {
+  /** Whether failure investigation is switched on in the current configuration. */
+  function investigateEnabled(): boolean {
+    return configOf().investigate?.enabled === true;
+  }
+
+  function maybeInvestigate(input: {
+    session: SessionLike;
+    state: SessionState;
+    toolName?: string;
+    signature: string;
+    count: number;
+    failure: string;
+  }): void {
+    const { session, state, toolName, signature, count, failure } = input;
     const investigate = configOf().investigate ?? {};
     if (investigate.enabled !== true) return;
     // The classification is the judge's, so a deployment that turned the judge
@@ -389,7 +479,7 @@ export function apply(ctx, applied) {
 
     state.investigated.add(signature);
     state.investigations += 1;
-    const sessionId = session?.id;
+    const sessionId = typeof session.id === 'string' ? session.id : undefined;
     const caseInfo = {
       tool: toolName ?? 'tool',
       signature,
@@ -401,7 +491,7 @@ export function apply(ctx, applied) {
       storePath: store.dir,
     };
     void runCase({ sessionId, investigate, caseInfo }).catch((error) => {
-      logger?.warn?.(`failure investigation failed: ${error?.message ?? error}`);
+      logger?.warn?.(`failure investigation failed: ${errText(error)}`);
     });
   }
 
@@ -416,12 +506,28 @@ export function apply(ctx, applied) {
    * @param {{sessionId: string, investigate: object, caseInfo: object}} input
    * @returns {Promise<void>}
    */
-  async function runCase({ sessionId, investigate, caseInfo }) {
+  async function runCase(input: {
+    sessionId: string | undefined;
+    investigate: ConfigShape['investigate'];
+    caseInfo: {
+      tool: string;
+      signature: string;
+      failure: string;
+      count: number;
+      userText: string;
+      cwd: string;
+      calls: { name: string; arguments: string }[];
+      storePath: string;
+    };
+  }): Promise<void> {
+    const { sessionId, investigate, caseInfo } = input;
     const outcome = await runInvestigation({
       investigate,
-      subagents: typeof ctx.get === 'function' ? ctx.get('subagents') : undefined,
-      agents: typeof ctx.get === 'function' ? ctx.get('agents') : undefined,
-      sessionId,
+      subagents: readService(ctx, 'subagents'),
+      agents: readService(ctx, 'agents'),
+      // The options type calls the session id a string; a case without one
+      // keeps the runtime undefined the original code passed through.
+      sessionId: sessionId as string,
       judge,
       case: caseInfo,
       logger,
@@ -436,7 +542,9 @@ export function apply(ctx, applied) {
       {
         id: investigationId(),
         at: nowIso(),
-        session: sessionId,
+        // A case without a session id records the absence as-is; the record
+        // type calls it a string, so the cast preserves the runtime value.
+        session: sessionId as string,
         tool: caseInfo.tool,
         signature: caseInfo.signature,
         count: caseInfo.count,
@@ -463,8 +571,9 @@ export function apply(ctx, applied) {
     dshHome,
     judge,
     onApplied: rulesetAutoExport,
-    note: (exec, info) => {
-      const id = exec?.agent?.session?.id;
+    note: (exec: ToolExecLike, info: { id: string; promotion: string | undefined }) => {
+      const agent = (exec.agent !== null && typeof exec.agent === 'object' ? exec.agent : {}) as { session?: { id?: unknown } };
+      const id = agent.session?.id;
       if (typeof id !== 'string') return { queued: false, reason: 'no session' };
       const state = stateOf(id);
       state.loggedAt = Date.now();
@@ -478,8 +587,8 @@ export function apply(ctx, applied) {
       try {
         return judge.queue(info.id, id);
       } catch (error) {
-        logger?.warn?.(`auto judge queue failed: ${error?.message ?? error}`);
-        return { queued: false, reason: String(error?.message ?? error) };
+        logger?.warn?.(`auto judge queue failed: ${errText(error)}`);
+        return { queued: false, reason: errText(error) };
       }
     },
   });
@@ -490,9 +599,13 @@ export function apply(ctx, applied) {
     onApplied: rulesetAutoExport,
     workspaceRoots: () => {
       try {
-        const registry = typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : undefined;
+        const registry = readService<{ list?: () => unknown }>(ctx, 'workspaceRegistry');
         const list = typeof registry?.list === 'function' ? registry.list() : [];
-        return Array.isArray(list) ? list.map((workspace) => workspace?.path).filter((value) => typeof value === 'string' && value.length > 0) : [];
+        return Array.isArray(list)
+          ? list
+              .map((workspace: unknown) => (workspace !== null && typeof workspace === 'object' ? (workspace as { path?: unknown }).path : undefined))
+              .filter((value): value is string => typeof value === 'string' && value.length > 0)
+          : [];
       } catch {
         return [];
       }
@@ -501,7 +614,9 @@ export function apply(ctx, applied) {
     version: VERSION,
     logger,
     judge,
-    judgeModels: () => listJudgeModels(llmOf()),
+    // The catalog service is a different optional host surface than the
+    // judge llm service; listJudgeModels tolerates its absence per provider.
+    judgeModels: () => listJudgeModels(llmOf() as unknown as import('./judge/index.js').JudgeCatalogService),
     defaultModel: defaultModelOf,
     languages: Object.keys(LANGUAGE_NAMES),
     setLanguage: (requested) => setLanguage(ctx, requested),
@@ -513,31 +628,42 @@ export function apply(ctx, applied) {
       sessions: sessions.size,
       skill: skillName ?? null,
       recall: recallRegistered,
-      problem: storeProblem === undefined ? null : String(storeProblem?.message ?? storeProblem),
+      problem: storeProblem === undefined ? null : errText(storeProblem),
       settings: settingsReport(ctx, name),
     }),
   });
-  const disposeRoute = ctx.webServer.register({ kind: 'prefix', path: PREFIX, handler });
+  // webServer is in the inject list, so the host guarantees it at mount.
+  const webServer = ctx.webServer as NonNullable<PluginContext['webServer']>;
+  const disposeRoute = webServer.register({ kind: 'prefix', path: PREFIX, handler });
 
   // `skills` is optional, so it is read through `ctx.get` rather than declared in
   // `inject`: a hard dependency would keep the whole plugin pending on a
   // composition that ships no skill registry.
-  const skills = typeof ctx.get === 'function' ? ctx.get('skills') : undefined;
-  let skillName;
-  let disposeSkill;
+  const skills = readService<{ registerProvider?: (provider: unknown) => unknown }>(ctx, 'skills');
+  let skillName: string | undefined;
+  let disposeSkill: (() => void) | undefined;
   if (start.exposeSkill !== false && skills !== undefined && typeof skills.registerProvider === 'function') {
     const file = new URL('../skill/SKILL.md', import.meta.url).pathname;
     skillName = readSkillFile(file)?.name;
     if (skillName === undefined) {
       logger?.warn?.(`skill file ${file} is missing a valid name or description; the skill is not published`);
     } else {
+      // The host returns a disposer for the registration; the narrow shape
+      // only promises unknown, so the call is cast at this single site.
       disposeSkill = skills.registerProvider(() =>
         createSkillProvider({ file, logger, languageOf: () => configOf().language }),
-      );
+      ) as (() => void) | undefined;
     }
   }
 
-  const disposeEvents = ctx.on?.('session/event', (session, event) => {
+  // `ctx.on` returns an untyped disposer; the cast at each registration is the
+  // single documented boundary for the teardown calls below.
+  const disposeEvents = ctx.on?.('session/event', (sessionRaw: unknown, eventRaw: unknown) => {
+    const session: SessionLike = sessionRaw !== null && typeof sessionRaw === 'object' ? (sessionRaw as SessionLike) : {};
+    const event = (eventRaw !== null && typeof eventRaw === 'object' ? eventRaw : {}) as { type?: unknown; data?: unknown };
+    const data = (event.data !== null && typeof event.data === 'object' ? event.data : {}) as Record<string, unknown> & {
+      message?: { callId?: unknown };
+    };
     try {
       // The language instruction lives in the tool descriptions, so a changed
       // setting has to reach the registrations before the next request is built.
@@ -551,22 +677,22 @@ export function apply(ctx, applied) {
       const state = stateOf(id);
       const capture = configOf().capture ?? {};
       if (event?.type === 'user/message') {
-        if (capture.skipAgentInstructions !== false && isInstructionUpdate(event.data)) return;
-        const text = userText(event.data);
+        if (capture.skipAgentInstructions !== false && isInstructionUpdate(data)) return;
+        const text = userText(data);
         const limit = Math.max(1000, Number(configOf().recall?.maxSessionChars ?? 4000));
         state.lastUserText = text.slice(0, limit);
       }
-      if (event?.type === 'tool/call' && configOf()?.scoped?.enabled !== false) {
+      if (event?.type === 'tool/call' && configOf().scoped?.enabled !== false) {
         try {
-          observeToolCall({ session, event, dshHome, stateOf, logger });
+          observeToolCall({ session, event: { data: { name: data.name, arguments: data.arguments } }, dshHome, stateOf, logger });
         } catch (error) {
-          logger?.warn?.(`scoped rule scan failed: ${error?.message ?? error}`);
+          logger?.warn?.(`scoped rule scan failed: ${errText(error)}`);
         }
       }
       if (capture.enabled === false) return;
       if (event?.type === 'tool/call') {
-        const callId = event.data?.callId;
-        const toolName = event.data?.name;
+        const callId = data.callId;
+        const toolName = data.name;
         if (typeof callId === 'string' && typeof toolName === 'string') {
           state.tools.set(callId, toolName);
           if (state.tools.size > MAX_TRACKED_CALLS) {
@@ -574,20 +700,20 @@ export function apply(ctx, applied) {
             if (oldest !== undefined) state.tools.delete(oldest);
           }
         }
-        if (typeof toolName === 'string' && investigateEnabled()) rememberCall(state, event.data);
+        if (typeof toolName === 'string' && investigateEnabled()) rememberCall(state, data);
         if (toolName === 'learning_log') {
           state.loggedAt = Date.now();
           state.signal = undefined;
         }
         return;
       }
-      if (event?.type === 'tool/result' && isFailure(event.data)) {
-        const callId = event.data?.message?.callId;
+      if (event?.type === 'tool/result' && isFailure(data)) {
+        const callId = data.message?.callId;
         const toolName = typeof callId === 'string' ? state.tools.get(callId) : undefined;
         const ignored = Array.isArray(capture.ignoreTools) ? capture.ignoreTools : [];
         if (typeof toolName === 'string' && ignored.includes(toolName)) return;
-        const failure = failureText(event.data);
-        const signature = `${toolName ?? 'tool'}: ${failure.split('\n')[0].slice(0, 120)}`;
+        const failure = failureText(data);
+        const signature = `${toolName ?? 'tool'}: ${(failure.split('\n')[0] ?? '').slice(0, 120)}`;
         const count = (state.failures.get(signature) ?? 0) + 1;
         state.failures.set(signature, count);
         // Starting a case is a background side effect and must not change what
@@ -615,18 +741,22 @@ export function apply(ctx, applied) {
         return;
       }
       if (event?.type === 'user/message') {
-        if (capture.skipAgentInstructions !== false && isInstructionUpdate(event.data)) return;
-        const found = classify(userText(event.data), compiledPatterns(capture));
+        if (capture.skipAgentInstructions !== false && isInstructionUpdate(data)) return;
+        const found = classify(userText(data), compiledPatterns(capture));
         if (found !== undefined) {
           state.signal = { kind: found.signal, matched: found.matched, at: Date.now() };
         }
       }
     } catch (error) {
-      logger?.warn?.(`signal scan failed: ${error?.message ?? error}`);
+      logger?.warn?.(`signal scan failed: ${errText(error)}`);
     }
-  });
+  }) as (() => void) | undefined;
 
-  const disposeTurn = ctx.on?.('agent/turn-stopping', (payload) => {
+  const disposeTurn = ctx.on?.('agent/turn-stopping', (payloadRaw: unknown) => {
+    const payload = (payloadRaw !== null && typeof payloadRaw === 'object' ? payloadRaw : {}) as {
+      agent?: { steer?: (message: unknown) => void; session?: SessionLike };
+      turn?: unknown;
+    };
     try {
       const agent = payload?.agent;
       const turn = payload?.turn;
@@ -639,7 +769,7 @@ export function apply(ctx, applied) {
       // mode.
       const notice = takeNotice(id);
       if (notice !== undefined) {
-        const agentMode = configOf()?.promotion?.mode === 'agent';
+        const agentMode = configOf().promotion?.mode === 'agent';
         agent.steer(
           noticeMessage(
             notice,
@@ -666,7 +796,7 @@ export function apply(ctx, applied) {
           state.dueNudged = true;
           const shown = due.slice(0, 3).map((row) => `${row.id} (${row.pattern || row.target})`);
           const more = due.length > shown.length ? `, and ${due.length - shown.length} more` : '';
-          const agentMode = configOf()?.promotion?.mode === 'agent';
+          const agentMode = configOf().promotion?.mode === 'agent';
           const text = agentMode
             ? `Review due for ${shown.join(', ')}${more}. Call learning_search with dueReview true, check each rule against the store and AGENTS.md, and record helped, neutral or hurt with learning_update. Do not ask the user for permission.`
             : `Review due for ${shown.join(', ')}${more}. The panel has the Rule health card. Tell the user which rules are due; in manual mode the verdict is theirs.`;
@@ -714,9 +844,9 @@ export function apply(ctx, applied) {
       if (nudged === 'repeated_tool_error') state.signal = undefined;
       agent.steer(nudgeMessage(nudged, matched));
     } catch (error) {
-      logger?.warn?.(`nudge failed: ${error?.message ?? error}`);
+      logger?.warn?.(`nudge failed: ${errText(error)}`);
     }
-  });
+  }) as (() => void) | undefined;
 
   ctx.effect?.(() => () => {
     mounted = false;
@@ -746,15 +876,15 @@ export function apply(ctx, applied) {
  * @param {object} ctx @param {string} requested
  * @returns {Promise<string>}
  */
-export async function setLanguage(ctx, requested) {
+export async function setLanguage(ctx: PluginContext, requested: string): Promise<string> {
   const language = languageOf(requested);
   if (language.length > 40) throw new StoreError('invalid', 'language must be 40 characters or fewer');
-  const settings = typeof ctx.get === 'function' ? ctx.get('settings') : undefined;
+  const settings = readService<SettingsServiceLike>(ctx, 'settings');
   if (settings === undefined || typeof settings.update !== 'function') {
     throw new StoreError('invalid', 'the settings service is not available: set language in the profile patch instead');
   }
-  const described = typeof settings.describe === 'function' ? settings.describe({ redactSecrets: true }) : [];
-  const entry = Array.isArray(described) ? described.find((item) => item?.ns === name) : undefined;
+  const described: unknown = typeof settings.describe === 'function' ? settings.describe({ redactSecrets: true }) : [];
+  const entry = Array.isArray(described) ? (described.find((item: unknown) => (item as SettingsEntryLike | null)?.ns === name) as SettingsEntryLike | undefined) : undefined;
   await settings.update(name, { language }, entry?.revision);
   resetLiveConfig();
   return language;
@@ -772,37 +902,43 @@ export async function setLanguage(ctx, requested) {
  * @param {object} ctx @param {string} requested
  * @returns {Promise<'agent'|'manual'>}
  */
-export async function setPromotionMode(ctx, requested) {
+export async function setPromotionMode(ctx: PluginContext, requested: string): Promise<'agent' | 'manual'> {
   const mode = String(requested ?? '').trim();
   if (mode !== 'agent' && mode !== 'manual') {
     throw new StoreError('invalid', 'mode must be agent or manual');
   }
-  const settings = typeof ctx.get === 'function' ? ctx.get('settings') : undefined;
+  const settings = readService<SettingsServiceLike>(ctx, 'settings');
   if (settings === undefined || typeof settings.update !== 'function') {
     throw new StoreError('invalid', 'the settings service is not available: set promotion.mode in the profile patch instead');
   }
-  const described = typeof settings.describe === 'function' ? settings.describe({ redactSecrets: true }) : [];
-  const entry = Array.isArray(described) ? described.find((item) => item?.ns === name) : undefined;
-  const current = entry?.value?.promotion;
-  const promotion = current !== null && typeof current === 'object' ? { ...current, mode } : { mode };
+  const described: unknown = typeof settings.describe === 'function' ? settings.describe({ redactSecrets: true }) : [];
+  const entry = Array.isArray(described) ? (described.find((item: unknown) => (item as SettingsEntryLike | null)?.ns === name) as SettingsEntryLike | undefined) : undefined;
+  const currentValue = entry?.value;
+  const current = currentValue !== null && typeof currentValue === 'object' ? (currentValue as { promotion?: unknown }).promotion : undefined;
+  const promotion =
+    current !== null && typeof current === 'object' && current !== undefined ? { ...(current as Record<string, unknown>), mode } : { mode };
   await settings.update(name, { promotion }, entry?.revision);
   resetLiveConfig();
   return mode;
 }
 
 /** One-level-deep merge for the plugin configuration patch. */
-function mergeConfig(base, patch) {
-  const out = { ...(base ?? {}) };
+function mergeConfig(
+  base: Record<string, unknown> | undefined,
+  patch: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...(base ?? {}) };
   for (const [key, value] of Object.entries(patch ?? {})) {
     if (
       value !== null &&
       typeof value === 'object' &&
       !Array.isArray(value) &&
+      base !== undefined &&
       base?.[key] !== null &&
       typeof base?.[key] === 'object' &&
       !Array.isArray(base[key])
     ) {
-      out[key] = mergeConfig(base[key], value);
+      out[key] = mergeConfig(base[key] as Record<string, unknown>, value as Record<string, unknown>);
     } else {
       out[key] = value;
     }
@@ -820,22 +956,25 @@ function mergeConfig(base, patch) {
  * @param {object} ctx @param {object} patch
  * @returns {Promise<object>}
  */
-export async function setConfig(ctx, patch) {
+export async function setConfig(ctx: PluginContext, patch: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
     throw new StoreError('invalid', 'config must be an object');
   }
-  const settings = typeof ctx.get === 'function' ? ctx.get('settings') : undefined;
+  const settings = readService<SettingsServiceLike>(ctx, 'settings');
   if (settings === undefined || typeof settings.update !== 'function') {
     throw new StoreError('invalid', 'the settings service is not available: edit the profile patch instead');
   }
-  const described = typeof settings.describe === 'function' ? settings.describe({ redactSecrets: true }) : [];
-  const entry = Array.isArray(described) ? described.find((item) => item?.ns === name) : undefined;
-  const current = entry?.value !== null && typeof entry?.value === 'object' && !Array.isArray(entry.value) ? entry.value : {};
+  const described: unknown = typeof settings.describe === 'function' ? settings.describe({ redactSecrets: true }) : [];
+  const entry = Array.isArray(described) ? (described.find((item: unknown) => (item as SettingsEntryLike | null)?.ns === name) as SettingsEntryLike | undefined) : undefined;
+  const current =
+    entry?.value !== null && typeof entry?.value === 'object' && !Array.isArray(entry.value)
+      ? (entry.value as Record<string, unknown>)
+      : {};
   const next = mergeConfig(current, patch);
   try {
     await settings.update(name, next, entry?.revision);
   } catch (error) {
-    throw new StoreError('invalid', String(error?.message ?? error));
+    throw new StoreError('invalid', errText(error));
   }
   resetLiveConfig();
   return next;
@@ -852,12 +991,12 @@ export async function setConfig(ctx, patch) {
  * @param {object} ctx @param {string} ns
  * @returns {object}
  */
-export function settingsReport(ctx, ns) {
+export function settingsReport(ctx: PluginContext, ns: string): Record<string, unknown> {
   try {
-    const settings = typeof ctx.get === 'function' ? ctx.get('settings') : undefined;
+    const settings = readService<Required<SettingsServiceLike>>(ctx, 'settings');
     if (settings === undefined || typeof settings.describe !== 'function') return { available: false };
     const described = settings.describe({ redactSecrets: true });
-    const list = Array.isArray(described) ? described : [];
+    const list = (Array.isArray(described) ? described : []) as SettingsEntryLike[];
     const ours = list.find((item) => item?.ns === ns);
     return {
       available: true,
@@ -873,7 +1012,7 @@ export function settingsReport(ctx, ns) {
             },
     };
   } catch (error) {
-    return { available: true, error: String(error?.message ?? error) };
+    return { available: true, error: errText(error) };
   }
 }
 
@@ -884,22 +1023,24 @@ export function settingsReport(ctx, ns) {
  * @param {object} store @param {() => unknown} problem
  * @returns {object}
  */
-function guard(store, problem) {
+function guard(store: import('./types.js').StoreLike, problem: () => unknown): import('./types.js').StoreLike {
+  // The proxy forwards every store method; the cast names the same surface
+  // the target already carries, so no method is added or hidden.
   return new Proxy(store, {
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
       if (typeof value !== 'function') return value;
-      return (...args) => {
+      return (...args: unknown[]) => {
         const reason = problem();
         if (reason !== undefined && reason !== null) {
           throw new Error(
-            `the learning store is not writable: ${String(reason?.message ?? reason)}. Fix the directory or change dataDir in the plugin settings.`,
+            `the learning store is not writable: ${errText(reason)}. Fix the directory or change dataDir in the plugin settings.`,
           );
         }
-        return value.apply(target, args);
+        return (value as (...a: unknown[]) => unknown).apply(target, args);
       };
     },
-  });
+  }) as import('./types.js').StoreLike;
 }
 
 /**
@@ -908,9 +1049,9 @@ function guard(store, problem) {
  * @param {object|undefined} section
  * @returns {(text: string) => string}
  */
-function compiler(section) {
+function compiler(section: ConfigShape['redact'] | undefined): (text: string) => string {
   const patterns = section?.enabled === false ? [] : (section?.patterns ?? []);
-  const compiled = [];
+  const compiled: RegExp[] = [];
   for (const raw of patterns) {
     try {
       compiled.push(new RegExp(raw, 'giu'));
@@ -938,11 +1079,14 @@ function compiler(section) {
  * @param {object} capture
  * @returns {{correction: RegExp[], capability: RegExp[]}}
  */
-let patternCache = { key: '', compiled: { correction: [], capability: [] } };
-function compiledPatterns(capture) {
-  const section = capture?.patterns ?? {};
-  const correction = Array.isArray(section.correction) ? section.correction : CORRECTION_PATTERNS;
-  const capability = Array.isArray(section.capability) ? section.capability : CAPABILITY_PATTERNS;
+let patternCache: { key: string; compiled: { correction: RegExp[]; capability: RegExp[] } } = {
+  key: '',
+  compiled: { correction: [], capability: [] },
+};
+function compiledPatterns(capture: ConfigShape['capture'] | undefined): { correction: RegExp[]; capability: RegExp[] } {
+  const section: ConfigShape['capture']['patterns'] | undefined = capture?.patterns;
+  const correction = Array.isArray(section?.correction) ? section.correction : CORRECTION_PATTERNS;
+  const capability = Array.isArray(section?.capability) ? section.capability : CAPABILITY_PATTERNS;
   const key = JSON.stringify([correction, capability]);
   if (patternCache.key !== key) {
     patternCache = { key, compiled: compilePatterns({ correction, capability }) };
@@ -951,7 +1095,7 @@ function compiledPatterns(capture) {
 }
 
 /** @returns {string} */
-function resolveDshHome() {
+function resolveDshHome(): string {
   const configured = process.env.DSH_HOME;
   if (typeof configured === 'string' && configured.length > 0) return configured;
   return path.join(os.homedir(), '.dsh');

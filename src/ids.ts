@@ -9,26 +9,20 @@
  * @module dsh-self-improvement/ids
  */
 
-/** @param {number} n @returns {string} */
-const pad = (n) => String(n).padStart(2, '0');
+/** Pad a number to two digits. */
+const pad = (n: number): string => String(n).padStart(2, '0');
 
 /**
  * Local calendar day as `YYYYMMDD`.
- *
- * @param {Date} [date]
- * @returns {string}
  */
-export function dayStamp(date = new Date()) {
+export function dayStamp(date: Date = new Date()): string {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
 }
 
 /**
  * ISO 8601 with the local offset, e.g. `2026-12-04T13:20:00-03:00`.
- *
- * @param {Date} [date]
- * @returns {string}
  */
-export function nowIso(date = new Date()) {
+export function nowIso(date: Date = new Date()): string {
   const offset = -date.getTimezoneOffset();
   const sign = offset >= 0 ? '+' : '-';
   const hours = pad(Math.floor(Math.abs(offset) / 60));
@@ -38,22 +32,16 @@ export function nowIso(date = new Date()) {
 
 /**
  * ISO date (`YYYY-MM-DD`) for a local date.
- *
- * @param {Date} [date]
- * @returns {string}
  */
-export function dateStamp(date = new Date()) {
+export function dateStamp(date: Date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /**
  * Number of whole days between two `YYYY-MM-DD` stamps; `Infinity` when either
  * side is unparseable, so a broken entry never counts as fresh evidence.
- *
- * @param {string} from @param {string} to
- * @returns {number}
  */
-export function daysBetween(from, to) {
+export function daysBetween(from: string, to: string): number {
   const a = Date.parse(`${from}T00:00:00Z`);
   const b = Date.parse(`${to}T00:00:00Z`);
   if (Number.isNaN(a) || Number.isNaN(b)) return Number.POSITIVE_INFINITY;
@@ -62,24 +50,16 @@ export function daysBetween(from, to) {
 
 /**
  * The date stamp `days` days from now, used for a review date.
- *
- * @param {number} days @param {Date} [from]
- * @returns {string}
  */
-export function dateAfter(days, from = new Date()) {
+export function dateAfter(days: number, from: Date = new Date()): string {
   return dateStamp(new Date(from.getTime() + days * 86_400_000));
 }
 
 /**
  * Allocate the next id for a prefix on a given day.
- *
- * @param {string} prefix - `LRN`, `ERR` or `PMO`.
- * @param {string} day - `YYYYMMDD`.
- * @param {Iterable<string>} taken - ids already in use.
- * @returns {string}
  */
-export function nextId(prefix, day, taken) {
-  const used = new Set();
+export function nextId(prefix: string, day: string, taken: Iterable<string>): string {
+  const used = new Set<string>();
   for (const id of taken) {
     if (typeof id !== 'string' || !id.startsWith(`${prefix}-${day}-`)) continue;
     used.add(id.slice(prefix.length + day.length + 2));

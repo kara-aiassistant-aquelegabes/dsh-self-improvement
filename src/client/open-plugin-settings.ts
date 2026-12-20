@@ -12,14 +12,38 @@
  * refuses the package; the caller shows its localized message.
  */
 
-export function openPluginSettings(ctx, packageName, options = {}) {
+/** Narrow view of the host plugin navigation service. */
+export interface PluginNavigation {
+  openBundle?: (packageName: string) => unknown;
+}
+
+/** Narrow context that can resolve the navigation service. */
+export interface OpenPluginSettingsContext {
+  get?: (name: string) => unknown;
+}
+
+/** Options of the settings shortcut helper. */
+export interface OpenPluginSettingsOptions {
+  document?: Document;
+  timeoutMs?: number;
+}
+
+/** Open the bundle settings page and scroll its root into view when it appears. */
+export function openPluginSettings(
+  ctx: OpenPluginSettingsContext,
+  packageName: string,
+  options: OpenPluginSettingsOptions = {},
+): boolean {
   try {
-    const navigation = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
+    const navigation = (
+      ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined
+    ) as PluginNavigation | undefined;
     if (navigation === undefined || navigation === null || typeof navigation.openBundle !== 'function') return false;
-    const result = navigation.openBundle(packageName);
+    const result: unknown = navigation.openBundle(packageName);
     if (result === false) return false;
     const documentRef = options.document ?? (typeof document === 'undefined' ? undefined : document);
-    const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 3000;
+    const timeoutMs =
+      typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) ? options.timeoutMs : 3000;
     scrollToSettings(documentRef, timeoutMs);
     return true;
   } catch {
@@ -27,10 +51,11 @@ export function openPluginSettings(ctx, packageName, options = {}) {
   }
 }
 
-function scrollToSettings(documentRef, timeoutMs) {
+/** Poll for the settings root and scroll it into view once it exists. */
+function scrollToSettings(documentRef: Document | undefined, timeoutMs: number): void {
   if (documentRef === undefined || documentRef === null) return;
   const started = Date.now();
-  const step = () => {
+  const step = (): void => {
     const element = documentRef.querySelector('[data-plugin-settings]');
     if (element !== null) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });

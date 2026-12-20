@@ -21,11 +21,66 @@ import { clusterEntries } from './consolidate.js';
 import { normalizeCheck } from './ruleset.js';
 import { dateAfter, nowIso } from './ids.js';
 import { languageDirective, languageOf } from './language.js';
+import type { ConfigShape, EntryRow, PluginContext, StoreLike } from './types.js';
+import type { createJudge } from './judge/index.js';
 
-const renderJson = (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }];
+/** Judge engine shape, as built by `createJudge` in judge/index.ts. */
+export type JudgeEngine = ReturnType<typeof createJudge>;
+
+/** JSON value accepted by the tool output schema. */
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+
+/**
+ * Recursively drop undefined fields so the result satisfies the JSON schema.
+ *
+ * @param value - freshly built tool result.
+ * @returns JSON-safe value.
+ */
+function jsonSafe(value: unknown): JsonValue {
+  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(jsonSafe);
+  if (typeof value === 'object') {
+    const result: { [key: string]: JsonValue } = {};
+    for (const [key, child] of Object.entries(value)) {
+      if (child !== undefined) result[key] = jsonSafe(child);
+    }
+    return result;
+  }
+  return null;
+}
+
+/** Structural view of a tool execution context: only the session fields read here. */
+export interface ToolExecLike {
+  agent?: unknown;
+  session?: unknown;
+  cwd?: unknown;
+}
+
+/** What the judge-queue note returns for one logged entry. */
+export interface NoteResult {
+  queued?: boolean;
+  reason?: string;
+}
+
+/** Render one JSON value as a single text block for the model. */
+function renderJson(_args: unknown, value: JsonValue): { type: 'text'; text: string }[] {
+  return [{ type: 'text', text: JSON.stringify(value, null, 2) }];
+}
 
 /** The output schema shared by every tool here: one JSON value. */
-const OUTPUT = { schema: { type: 'json' }, render: renderJson };
+const OUTPUT = { schema: { type: 'json' }, render: renderJson } as const;
+
+/** Read a nested string field from an untyped execution object. */
+function strAt(value: unknown, keys: string[]): string {
+  let current: unknown = value;
+  for (const key of keys) {
+    if (current === null || typeof current !== 'object') return '';
+    current = (current as Record<string, unknown>)[key];
+  }
+  return typeof current === 'string' ? current : '';
+}
 
 /**
  * The session working directory, when the caller has one.
@@ -33,8 +88,8 @@ const OUTPUT = { schema: { type: 'json' }, render: renderJson };
  * @param {object} exec
  * @returns {string}
  */
-function cwdOf(exec) {
-  const candidates = [exec?.agent?.session?.cwd, exec?.session?.cwd, exec?.cwd];
+function cwdOf(exec: ToolExecLike): string {
+  const candidates = [strAt(exec, ['agent', 'session', 'cwd']), strAt(exec, ['session', 'cwd']), strAt(exec, ['cwd'])];
   for (const value of candidates) {
     if (typeof value === 'string' && value.length > 0) return value;
   }
@@ -42,8 +97,8 @@ function cwdOf(exec) {
 }
 
 /** The session id, when the host exposes one. */
-function sessionOf(exec) {
-  const candidates = [exec?.agent?.session?.id, exec?.session?.id];
+function sessionOf(exec: ToolExecLike): string {
+  const candidates = [strAt(exec, ['agent', 'session', 'id']), strAt(exec, ['session', 'id'])];
   for (const value of candidates) {
     if (typeof value === 'string' && value.length > 0) return value;
   }
@@ -56,7 +111,12 @@ function sessionOf(exec) {
  * @param {{store: object, note: (exec: object) => void, directive: string}} deps
  * @returns {object} a tool definition.
  */
-function logTool({ store, note, directive }) {
+function logTool(deps: {
+  store: StoreLike;
+  note: (exec: ToolExecLike, info: { id: string; promotion: string | undefined }) => NoteResult | undefined | null | void;
+  directive: string;
+}) {
+  const { store, note, directive } = deps;
   return defineTool({
     name: 'learning_log',
     description:
@@ -103,7 +163,7 @@ function logTool({ store, note, directive }) {
       });
       const auto = note(exec, { id: result.entry.id, promotion: result.promotion?.id });
       const entry = result.entry;
-      return {
+      return jsonSafe({
         id: entry.id,
         created: result.created,
         file: entry.fields.type === 'tool-error' ? 'ERRORS.md' : 'LEARNINGS.md',
@@ -126,7 +186,7 @@ function logTool({ store, note, directive }) {
                 state: result.promotion.fields.state,
                 note: 'The pattern crossed the promotion threshold. Call learning_promote to draft the rule. In manual mode it returns a proposal for the user; in agent mode it writes the rule and records the promotion.',
               },
-      };
+      });
     },
   });
 }
@@ -137,7 +197,8 @@ function logTool({ store, note, directive }) {
  * @param {{store: object}} deps
  * @returns {object} a tool definition.
  */
-function searchTool({ store }) {
+function searchTool(deps: { store: StoreLike }) {
+  const { store } = deps;
   return defineTool({
     name: 'learning_search',
     description:
@@ -169,7 +230,7 @@ function searchTool({ store }) {
         offset: args.offset,
       });
       const stats = store.stats();
-      return {
+      return jsonSafe({
         total: result.total,
         entries: result.entries,
         counts: {
@@ -179,7 +240,7 @@ function searchTool({ store }) {
           byMemory: stats.byMemory,
           promotions: stats.promotions,
         },
-      };
+      });
     },
   });
 }
@@ -190,7 +251,8 @@ function searchTool({ store }) {
  * @param {{store: object, configOf: () => object, directive: string}} deps
  * @returns {object} a tool definition.
  */
-function updateTool({ store, configOf, directive }) {
+function updateTool(deps: { store: StoreLike; configOf: () => ConfigShape; directive: string }) {
+  const { store, configOf, directive } = deps;
   return defineTool({
     name: 'learning_update',
     description:
@@ -224,7 +286,7 @@ function updateTool({ store, configOf, directive }) {
         if (row === undefined || row.type !== 'promotion') {
           throw new StoreError('missing', `no promotion ${args.promotionId}`);
         }
-        const patch = {};
+        const patch: Record<string, string> = {};
         if (args.state !== undefined) patch.state = args.state;
         if (args.target !== undefined) patch.target = args.target;
         if (args.paths !== undefined) patch.paths = normalizePaths(args.paths).join(', ');
@@ -232,7 +294,7 @@ function updateTool({ store, configOf, directive }) {
           try {
             patch.check = normalizeCheck(args.check) ?? '';
           } catch (error) {
-            throw new StoreError('invalid', String(error?.message ?? error));
+            throw new StoreError('invalid', error instanceof Error ? error.message : String(error));
           }
         }
         if (args.verdict !== undefined) patch.verdict = args.verdict;
@@ -243,7 +305,7 @@ function updateTool({ store, configOf, directive }) {
         }
         if (args.note !== undefined) patch.resolution = args.note;
         const updated = store.update(args.promotionId, patch);
-        return { id: updated.id, state: updated.fields.state, review: updated.fields.review ?? null, verdict: updated.fields.verdict ?? null };
+        return jsonSafe({ id: updated.id, state: updated.fields.state, review: updated.fields.review ?? null, verdict: updated.fields.verdict ?? null });
       }
       if (typeof args.id !== 'string' || args.id.length === 0) {
         throw new StoreError('invalid', 'pass id for an entry or promotionId for a promotion');
@@ -263,13 +325,13 @@ function updateTool({ store, configOf, directive }) {
         action: args.action,
         resolution: args.resolution,
       });
-      return {
+      return jsonSafe({
         id: updated.id,
         status: updated.fields.status,
         priority: updated.fields.priority,
         memory: updated.fields.memory ?? 'lesson',
         summary: updated.sections.summary ?? '',
-      };
+      });
     },
   });
 }
@@ -280,7 +342,8 @@ function updateTool({ store, configOf, directive }) {
  * @param {{store: object, configOf: () => object}} deps
  * @returns {object} a tool definition.
  */
-function consolidateTool({ store, configOf }) {
+function consolidateTool(deps: { store: StoreLike; configOf: () => ConfigShape }) {
+  const { store, configOf } = deps;
   return defineTool({
     name: 'learning_consolidate',
     description:
@@ -293,12 +356,12 @@ function consolidateTool({ store, configOf }) {
     },
     output: OUTPUT,
     async execute(args) {
-      return clusterEntries(store, configOf() ?? {}, {
+      return jsonSafe(clusterEntries(store, configOf(), {
         threshold: args.threshold,
         area: args.area,
         scope: args.scope,
         limit: args.limit,
-      });
+      }));
     },
   });
 }
@@ -309,7 +372,8 @@ function consolidateTool({ store, configOf }) {
  * @param {{store: object, directive: string}} deps
  * @returns {object} a tool definition.
  */
-function mergeTool({ store }) {
+function mergeTool(deps: { store: StoreLike }) {
+  const { store } = deps;
   return defineTool({
     name: 'learning_merge',
     description:
@@ -320,12 +384,12 @@ function mergeTool({ store }) {
     },
     output: OUTPUT,
     async execute(args) {
-      let ids = args.ids;
+      let ids: unknown = args.ids;
       if (typeof ids === 'string') {
         const text = ids.trim();
         if (text.startsWith('[')) {
           try {
-            ids = JSON.parse(text);
+            ids = JSON.parse(text) as unknown;
           } catch {
             throw new StoreError('invalid', 'ids must be an array or a comma-separated list');
           }
@@ -334,7 +398,8 @@ function mergeTool({ store }) {
         }
       }
       if (!Array.isArray(ids)) throw new StoreError('invalid', 'ids must be an array or a comma-separated list');
-      return store.mergeEntries(String(args.canonical ?? ''), ids);
+      const list = ids.filter((value): value is string => typeof value === 'string');
+      return jsonSafe(store.mergeEntries(String(args.canonical ?? ''), list));
     },
   });
 }
@@ -345,7 +410,7 @@ function mergeTool({ store }) {
  * @param {object|undefined} config
  * @returns {'agent'|'manual'}
  */
-function modeOf(config) {
+function modeOf(config: ConfigShape | undefined | null): 'agent' | 'manual' {
   return config?.promotion?.mode === 'agent' ? 'agent' : 'manual';
 }
 
@@ -355,7 +420,14 @@ function modeOf(config) {
  * @param {{store: object, configOf: () => object, dshHome: string, directive: string}} deps
  * @returns {object} a tool definition.
  */
-function promoteTool({ store, configOf, dshHome, directive, onApplied }) {
+function promoteTool(deps: {
+  store: StoreLike;
+  configOf: () => ConfigShape;
+  dshHome: string;
+  directive: string;
+  onApplied?: () => void;
+}) {
+  const { store, configOf, dshHome, directive, onApplied } = deps;
   return defineTool({
     name: 'learning_promote',
     description:
@@ -373,7 +445,7 @@ function promoteTool({ store, configOf, dshHome, directive, onApplied }) {
     },
     output: OUTPUT,
     async execute(args, exec) {
-      let row;
+      let row: EntryRow | undefined;
       if (typeof args.id === 'string' && args.id.length > 0) {
         row = store.get(args.id);
       } else if (typeof args.pattern === 'string' && args.pattern.length > 0) {
@@ -385,15 +457,15 @@ function promoteTool({ store, configOf, dshHome, directive, onApplied }) {
       if (row.memory === 'profile') {
         throw new StoreError('invalid', 'a profile fact is context, not a rule. Log it as a lesson or a directive if it should become a rule, or update its memory role.');
       }
-      const config = configOf() ?? {};
+      const config = configOf();
       const mode = modeOf(config);
       const rule = String(args.rule ?? row.action ?? '').trim();
       const paths = normalizePaths(args.paths);
-      let check;
+      let check: string | undefined;
       try {
         check = normalizeCheck(args.check);
       } catch (error) {
-        throw new StoreError('invalid', String(error?.message ?? error));
+        throw new StoreError('invalid', error instanceof Error ? error.message : String(error));
       }
       if (args.target === 'agents-scoped' && paths.length === 0) {
         throw new StoreError('invalid', 'a scoped rule needs at least one path glob, for example **/*.go');
@@ -442,22 +514,22 @@ function promoteTool({ store, configOf, dshHome, directive, onApplied }) {
         instructions: proposal.instructions,
       };
       if (mode !== 'agent') {
-        return {
+        return jsonSafe({
           ...shape,
           applied: false,
           state: record.fields.state,
           requiresApproval: true,
           next: 'Show this to the user. On approval, write the snippet to the path with your normal tools, then call learning_update with promotionId and state=applied. On refusal, call it with state=rejected and the reason.',
-        };
+        });
       }
       if (args.apply === false) {
-        return {
+        return jsonSafe({
           ...shape,
           applied: false,
           state: 'proposed',
           requiresApproval: false,
           next: 'Staged only. Call learning_promote again with apply true, or write the snippet yourself and record learning_update with state applied.',
-        };
+        });
       }
       const result = applyPromotion(store, record, {
         kind: proposal.target === 'skill' ? 'skill' : proposal.target === 'agents-scoped' ? 'scoped' : 'agents',
@@ -470,16 +542,16 @@ function promoteTool({ store, configOf, dshHome, directive, onApplied }) {
         onApplied,
       });
       if (result.ok === false) {
-        return {
+        return jsonSafe({
           ...shape,
           applied: false,
           state: result.state,
           requiresApproval: false,
-          problem: result.problem ?? 'the rule could not be applied',
+          problem: ('problem' in result ? result.problem : undefined) ?? 'the rule could not be applied',
           next: 'The promotion is still staged. Fix the rule or choose another target, then call learning_promote again.',
-        };
+        });
       }
-      return {
+      return jsonSafe({
         ...shape,
         applied: result.applied,
         created: result.created,
@@ -488,7 +560,7 @@ function promoteTool({ store, configOf, dshHome, directive, onApplied }) {
         review: result.review,
         requiresApproval: false,
         next: 'The rule was written and both records are settled. Agent mode has no approval step.',
-      };
+      });
     },
   });
 }
@@ -499,7 +571,8 @@ function promoteTool({ store, configOf, dshHome, directive, onApplied }) {
  * @param {object} options
  * @returns {object} a tool definition.
  */
-function judgeTool({ judge, configOf, directive }) {
+function judgeTool(deps: { judge: JudgeEngine; configOf: () => ConfigShape; directive: string }) {
+  const { judge, configOf, directive } = deps;
   return defineTool({
     name: 'learning_judge',
     description:
@@ -515,7 +588,7 @@ function judgeTool({ judge, configOf, directive }) {
     async execute(args, exec) {
       const config = configOf();
       if (config?.judge?.enabled === false) {
-        return { ok: false, problem: 'the judge is turned off in the plugin settings' };
+        return jsonSafe({ ok: false, problem: 'the judge is turned off in the plugin settings' });
       }
       const ids =
         typeof args.ids === 'string' && args.ids.trim().length > 0
@@ -529,15 +602,15 @@ function judgeTool({ judge, configOf, directive }) {
         const rows = Array.isArray(ids) && ids.length > 0
           ? ids.map((id) => judge.entryOf(id)).filter((row) => row !== undefined)
           : judge.pendingEntries(Number(args.limit) || undefined);
-        return {
+        return jsonSafe({
           ok: true,
           dryRun: true,
-          entries: rows.map((row) => ({ id: row.id, status: row.status, priority: row.priority })),
+          entries: rows.map((row: EntryRow) => ({ id: row.id, status: row.status, priority: row.priority })),
           models: resolved.models,
           modelSource: resolved.source,
-        };
+        });
       }
-      return await judge.judge({ ids, limit: args.limit, force: args.force === true, sessionId: sessionOf(exec) });
+      return jsonSafe(await judge.judge({ ids, limit: args.limit, force: args.force === true, sessionId: sessionOf(exec) }));
     },
   });
 }
@@ -557,19 +630,36 @@ function judgeTool({ judge, configOf, directive }) {
  * @param {object} deps.store
  * @param {string} deps.dshHome
  * @param {(exec: object) => void} [deps.note] - records that the agent logged something.
- * @returns {{sync: () => void, dispose: () => void}} `sync` re-registers the tools
+  * @returns {{sync: () => void, dispose: () => void}} `sync` re-registers the tools
  *   when the configured language changed; `dispose` unregisters them, which the
  *   plugin calls on teardown so a patch reload does not collide with itself.
  */
-export function registerTools(ctx, deps) {
+/** Dependencies for `registerTools`. */
+export interface RegisterToolsDeps {
+  store: StoreLike;
+  configOf: () => ConfigShape;
+  dshHome: string;
+  judge?: JudgeEngine;
+  onApplied?: () => void;
+  note?: (exec: ToolExecLike, info: { id: string; promotion: string | undefined }) => NoteResult | undefined | null | void;
+}
+
+/** Handle returned by `registerTools`. */
+export interface RegisteredTools {
+  sync(): void;
+  dispose(): void;
+}
+
+export function registerTools(ctx: PluginContext, deps: RegisterToolsDeps): RegisteredTools {
   if (ctx.tools === undefined) return { sync: () => {}, dispose: () => {} };
   const { store, configOf, dshHome, judge, onApplied } = deps;
   const note = typeof deps.note === 'function' ? deps.note : () => {};
 
-  let disposeMounted;
-  let mountedLanguage;
+  let disposeMounted: (() => void) | undefined;
+  let mountedLanguage: string | undefined;
 
-  function mount(language) {
+  /** Register every tool once with the current language directive. */
+  function mount(language: string): void {
     if (typeof disposeMounted === 'function') disposeMounted();
     const directive = languageDirective(language);
     const tools = [
@@ -581,7 +671,8 @@ export function registerTools(ctx, deps) {
       mergeTool({ store }),
     ];
     if (judge !== undefined) tools.push(judgeTool({ judge, configOf, directive }));
-    const disposers = tools.map((tool) => ctx.tools.register(tool));
+    const toolsService = ctx.tools as NonNullable<PluginContext['tools']>;
+    const disposers = tools.map((tool) => toolsService.register(tool));
     disposeMounted = () => {
       for (const dispose of disposers) if (typeof dispose === 'function') dispose();
     };
@@ -590,13 +681,14 @@ export function registerTools(ctx, deps) {
 
   mount(languageOf(configOf()?.language));
 
-  function sync() {
+  /** Re-register the tools when the configured language changed. */
+  function sync(): void {
     const language = languageOf(configOf()?.language);
     if (language === mountedLanguage) return;
     try {
       mount(language);
     } catch (error) {
-      ctx.logger?.('self-improvement')?.warn?.(`tool re-registration failed: ${error?.message ?? error}`);
+      ctx.logger?.('self-improvement')?.warn?.(`tool re-registration failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

@@ -23,6 +23,170 @@ import { dayStamp } from './ids.js';
 import { extractJson } from './judge/parse.js';
 import { clip } from './judge/prompt.js';
 import { LIMITS } from './config-loader.js';
+import type { LoggerLike } from './types.js';
+
+/** Model override sent to the child agent. Only non-empty fields are present. */
+export interface InvestigationAgentOptions {
+  provider?: string;
+  model?: string;
+}
+
+/** The `investigate` configuration fields this module reads. */
+export interface InvestigateBlockLike {
+  provider?: unknown;
+  model?: unknown;
+  timeoutMs?: unknown;
+}
+
+/** One recent tool call remembered for the prompt. */
+export interface RecentToolCall {
+  name?: unknown;
+  arguments?: unknown;
+}
+
+/** Input accepted by `buildInvestigationPrompt` and threaded through a case. */
+export interface InvestigationCaseInput {
+  tool?: string;
+  signature?: string;
+  failure?: string;
+  userText?: string;
+  cwd?: string;
+  storePath?: string;
+  count?: number | string;
+  calls?: RecentToolCall[];
+}
+
+/** The child's parsed finding. */
+export interface InvestigationFinding {
+  cause: string;
+  evidence: string[];
+  fix: string;
+  needs_user: boolean;
+  question: string;
+}
+
+/** Result of `parseInvestigation`. */
+export type ParseInvestigationResult =
+  | { ok: true; value: InvestigationFinding }
+  | { ok: false; problem: string; raw?: string };
+
+/** One text block of a subagent result. Host boundary shape. */
+export interface SubagentOutputBlock {
+  type?: unknown;
+  text?: unknown;
+}
+
+/** Result a finished investigation child returns. Host boundary shape. */
+export interface SubagentResultLike {
+  output?: unknown;
+  stopReason?: unknown;
+  diagnostic?: unknown;
+}
+
+/** A started child activation. Host boundary shape. */
+export interface SubagentActivationLike {
+  childId?: string;
+  result: Promise<SubagentResultLike>;
+  dispose?: () => Promise<void> | void;
+}
+
+/** Request handed to `subagents.startActivation`. Host boundary shape. */
+export interface StartActivationRequest {
+  provider: string;
+  label: string;
+  agentOptions?: InvestigationAgentOptions;
+  prompt: { type: string; text: string }[];
+  parent: unknown;
+  signal: AbortSignal;
+  delivery: string;
+}
+
+/** The harness `subagents` service surface this module calls. Host boundary. */
+export interface SubagentsServiceLike {
+  startActivation(request: StartActivationRequest): Promise<SubagentActivationLike>;
+}
+
+/** The harness `agents` registry surface this module calls. Host boundary. */
+export interface AgentRegistryLike {
+  get?(sessionId: string): unknown;
+}
+
+/** Request handed to the judge's investigation classifier. */
+export interface JudgeInvestigationRequest {
+  provider?: string;
+  model?: string;
+  sessionId?: string;
+  investigation?: string;
+  case?: InvestigationCaseInput;
+}
+
+/** Result of the judge's investigation classifier. */
+export interface JudgeInvestigationResult {
+  ok: boolean;
+  verdict?: string;
+  confidence?: number;
+  reason?: string;
+  question?: string;
+  model?: string;
+  problem?: string;
+}
+
+/** The judge surface `runInvestigation` needs. Host boundary. */
+export interface InvestigationJudgeLike {
+  judgeInvestigation?(request: JudgeInvestigationRequest): Promise<JudgeInvestigationResult>;
+}
+
+/** Options accepted by `runInvestigation`. */
+export interface RunInvestigationOptions {
+  investigate?: InvestigateBlockLike;
+  subagents?: SubagentsServiceLike;
+  agents?: AgentRegistryLike;
+  sessionId: string;
+  judge?: InvestigationJudgeLike;
+  case?: InvestigationCaseInput;
+  onChild?: (childId: string) => void;
+  logger?: LoggerLike;
+}
+
+/** Result of `runInvestigation`. Every outcome is an ordinary value. */
+export interface RunInvestigationResult {
+  ok: boolean;
+  skipped?: string;
+  problem?: string;
+  started?: boolean;
+  reason?: string;
+  childId?: string;
+  investigation?: InvestigationFinding;
+  answer?: string;
+  verdict?: string;
+  confidence?: number;
+  question?: string;
+  model?: string;
+}
+
+/** Outcome shape accepted by `investigationNotice`. */
+export interface InvestigationNoticeOutcome {
+  ok?: boolean;
+  verdict?: unknown;
+  reason?: unknown;
+  question?: unknown;
+  investigation?: { cause?: unknown; fix?: unknown; question?: unknown } | null;
+}
+
+/** Options accepted by `appendInvestigation`. */
+export interface AppendInvestigationOptions {
+  redact?: (text: string) => string;
+  logger?: LoggerLike;
+}
+
+/** The message of an unknown thrown value, as the original `error?.message ?? error` read it. */
+function errorMessage(error: unknown): string {
+  if (error !== null && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (message !== null && message !== undefined) return String(message);
+  }
+  return String(error);
+}
 
 /** NDJSON file, inside the store directory, that keeps one line per case. */
 export const INVESTIGATIONS_FILE = 'investigations.ndjson';
@@ -44,14 +208,12 @@ export const DEFAULT_TIMEOUT_MS = 120_000;
  * empty pair keeps the parent's model. Only non-empty fields are sent, so one
  * side can be selected and the other inherited.
  *
- * @param {object} [investigate]
- * @returns {{provider?: string, model?: string}|undefined}
  */
-export function investigationAgentOptions(investigate = {}) {
+export function investigationAgentOptions(investigate: InvestigateBlockLike = {}): InvestigationAgentOptions | undefined {
   const provider = text(investigate?.provider).trim();
   const model = text(investigate?.model).trim();
   if (provider.length === 0 && model.length === 0) return undefined;
-  const options = {};
+  const options: InvestigationAgentOptions = {};
   if (provider.length > 0) options.provider = provider;
   if (model.length > 0) options.model = model;
   return options;
@@ -76,20 +238,16 @@ const USER_MAX_CHARS = 2000;
  * file keeps at most 200 lines, so a random suffix is the honest choice here: it
  * cannot collide with a record that was already trimmed away.
  *
- * @param {Date} [date]
- * @returns {string}
  */
-export function investigationId(date = new Date()) {
+export function investigationId(date: Date = new Date()): string {
   return `INV-${dayStamp(date)}-${crypto.randomBytes(3).toString('hex')}`;
 }
 
-/** @param {unknown} value @returns {string} */
-function text(value) {
+function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** @param {unknown} value @param {number} fallback @returns {number} */
-function positiveNumber(value, fallback) {
+function positiveNumber(value: unknown, fallback: number): number {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : fallback;
 }
@@ -102,17 +260,10 @@ function positiveNumber(value, fallback) {
  * the read-only rules and the answer contract, because those are part of the
  * task and not part of the persona.
  *
- * @param {object} input
- * @param {string} [input.tool] @param {string} [input.signature]
- * @param {string} [input.failure] @param {string} [input.userText]
- * @param {string} [input.cwd] @param {string} [input.storePath]
- * @param {number} [input.count]
- * @param {Array<{name: string, arguments?: string}>} [input.calls]
- * @returns {string}
  */
-export function buildInvestigationPrompt(input = {}) {
+export function buildInvestigationPrompt(input: InvestigationCaseInput = {}): string {
   const count = Number(input.count);
-  const lines = [
+  const lines: string[] = [
     'A tool call failed repeatedly in a coding session. Investigate the root cause in this workspace and answer with one JSON object.',
     '',
     'WHAT FAILED',
@@ -163,23 +314,22 @@ export function buildInvestigationPrompt(input = {}) {
  * parser is: a cause is required, and `needs_user` has to be a boolean. A
  * report without a cause is not a finding.
  *
- * @param {string} text
- * @returns {{ok: true, value: {cause: string, evidence: string[], fix: string, needs_user: boolean, question: string}} | {ok: false, problem: string, raw?: string}}
  */
-export function parseInvestigation(text) {
+export function parseInvestigation(text: unknown): ParseInvestigationResult {
   const raw = String(text ?? '').trim();
   if (raw.length === 0) return { ok: false, problem: 'empty answer', raw };
   const json = extractJson(raw);
   if (json.length === 0) return { ok: false, problem: 'no JSON object in the answer', raw };
-  let value;
+  let parsed: unknown;
   try {
-    value = JSON.parse(json);
+    parsed = JSON.parse(json);
   } catch (error) {
-    return { ok: false, problem: `answer is not valid JSON: ${error?.message ?? error}`, raw };
+    return { ok: false, problem: `answer is not valid JSON: ${errorMessage(error)}`, raw };
   }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, problem: 'answer is not a JSON object', raw };
   }
+  const value = parsed as Record<string, unknown>;
   const cause = String(value.cause ?? '').trim().slice(0, 1200);
   if (cause.length === 0) return { ok: false, problem: 'cause is required', raw };
   const evidence = Array.isArray(value.evidence)
@@ -210,14 +360,13 @@ export function parseInvestigation(text) {
  * and the caller of `startActivation` cannot cancel an activation that has not
  * been published yet by any other means than its signal.
  *
- * @template T
- * @param {Promise<T>} promise
- * @param {number} ms
- * @returns {Promise<{ok: true, value: T} | {ok: false, reason: string}>}
  */
-export function untilDeadline(promise, ms) {
+export function untilDeadline<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<{ ok: true; value: T } | { ok: false; reason: string }> {
   const wait = positiveNumber(ms, 0);
-  return new Promise((resolve) => {
+  return new Promise<{ ok: true; value: T } | { ok: false; reason: string }>((resolve) => {
     let settled = false;
     const timer = setTimeout(() => {
       if (settled) return;
@@ -235,7 +384,7 @@ export function untilDeadline(promise, ms) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolve({ ok: false, reason: String(error?.message ?? error) });
+        resolve({ ok: false, reason: errorMessage(error) });
       },
     );
   });
@@ -244,12 +393,10 @@ export function untilDeadline(promise, ms) {
 /**
  * Visible text of one subagent result.
  *
- * @param {object|undefined} result
- * @returns {string}
  */
-export function outputText(result) {
-  const blocks = Array.isArray(result?.output) ? result.output : [];
-  const parts = [];
+export function outputText(result: SubagentResultLike | undefined | null): string {
+  const blocks: SubagentOutputBlock[] = Array.isArray(result?.output) ? (result.output as SubagentOutputBlock[]) : [];
+  const parts: string[] = [];
   for (const block of blocks) {
     if (block?.type === 'text' && typeof block.text === 'string') parts.push(block.text);
   }
@@ -264,18 +411,8 @@ export function outputText(result) {
  * outcomes here, because the caller has to keep the session working and fall
  * back to the nudge it already had.
  *
- * @param {object} options
- * @param {object} [options.investigate] - the `investigate` configuration block.
- * @param {object|undefined} [options.subagents] - the harness `subagents` service.
- * @param {object|undefined} [options.agents] - the harness `agents` service.
- * @param {string} options.sessionId - the session that produced the failures.
- * @param {object} options.judge - the judge built by `createJudge`.
- * @param {object} options.case - `{tool, signature, failure, count, userText, cwd, calls, storePath}`.
- * @param {(childId: string) => void} [options.onChild] - called as soon as the child is published.
- * @param {object} [options.logger]
- * @returns {Promise<object>}
  */
-export async function runInvestigation(options = {}) {
+export async function runInvestigation(options: RunInvestigationOptions): Promise<RunInvestigationResult> {
   const investigate = options.investigate ?? {};
   const subagents = options.subagents;
   if (subagents === undefined || subagents === null || typeof subagents.startActivation !== 'function') {
@@ -301,7 +438,7 @@ export async function runInvestigation(options = {}) {
       /* an abort handler that throws is not worth a failed case */
     }
   }, timeoutMs);
-  let activation;
+  let activation: SubagentActivationLike | undefined;
   try {
     const agentOptions = investigationAgentOptions(investigate);
     const pending = Promise.resolve(
@@ -347,9 +484,10 @@ export async function runInvestigation(options = {}) {
     }
 
     const parsed = parseInvestigation(answer);
-    const classified = await judge.judgeInvestigation({
-      provider: investigate.provider,
-      model: investigate.model,
+    // The typeof guard above established the classifier exists.
+    const classified = await judge.judgeInvestigation!({
+      provider: investigate.provider as string | undefined,
+      model: investigate.model as string | undefined,
       sessionId: options.sessionId,
       investigation: answer,
       case: caseInfo,
@@ -378,14 +516,14 @@ export async function runInvestigation(options = {}) {
       model: classified.model,
     };
   } catch (error) {
-    return { ok: false, started: activation !== undefined, reason: String(error?.message ?? error).slice(0, 300) };
+    return { ok: false, started: activation !== undefined, reason: errorMessage(error).slice(0, 300) };
   } finally {
     clearTimeout(timer);
     if (activation !== undefined) {
       try {
         await activation.dispose?.();
       } catch (error) {
-        options.logger?.warn?.(`failure investigation cleanup failed: ${error?.message ?? error}`);
+        options.logger?.warn?.(`failure investigation cleanup failed: ${errorMessage(error)}`);
       }
     }
   }
@@ -397,10 +535,8 @@ export async function runInvestigation(options = {}) {
  * `startActivation` requires the exact live parent, so an unregistered session
  * (a turn that already ended, a resumed log) is a skip and not an error.
  *
- * @param {object|undefined} agents @param {unknown} sessionId
- * @returns {object|undefined}
  */
-function liveParent(agents, sessionId) {
+function liveParent(agents: AgentRegistryLike | undefined | null, sessionId: unknown): object | undefined {
   if (typeof sessionId !== 'string' || sessionId.length === 0) return undefined;
   if (agents === undefined || agents === null || typeof agents.get !== 'function') return undefined;
   try {
@@ -411,8 +547,7 @@ function liveParent(agents, sessionId) {
   }
 }
 
-/** @param {number} deadline @returns {number} */
-function remaining(deadline) {
+function remaining(deadline: number): number {
   return Math.max(0, deadline - Date.now());
 }
 
@@ -423,11 +558,11 @@ function remaining(deadline) {
  * worth a message. The two other verdicts say what to do without asking the
  * model to re-read the investigation.
  *
- * @param {object} outcome - result of `runInvestigation`.
- * @param {object} caseInfo - `{signature, count}`.
- * @returns {string}
  */
-export function investigationNotice(outcome, caseInfo = {}) {
+export function investigationNotice(
+  outcome: InvestigationNoticeOutcome,
+  caseInfo: { signature?: unknown; count?: unknown } = {},
+): string {
   if (outcome?.ok !== true) return '';
   const verdict = String(outcome.verdict ?? '');
   if (verdict !== 'fix_now' && verdict !== 'needs_user') return '';
@@ -456,17 +591,15 @@ export function investigationNotice(outcome, caseInfo = {}) {
  * person reads. A write that fails is logged and dropped: losing a record must
  * never fail a turn.
  *
- * @param {string} dir - store directory.
- * @param {object} record
- * @param {object} [options]
- * @param {(text: string) => string} [options.redact]
- * @param {object} [options.logger]
- * @returns {{ok: boolean, problem?: string, records?: number}}
  */
-export function appendInvestigation(dir, record, options = {}) {
+export function appendInvestigation(
+  dir: string,
+  record: unknown,
+  options: AppendInvestigationOptions = {},
+): { ok: boolean; problem?: string; records?: number } {
   if (typeof dir !== 'string' || dir.length === 0) return { ok: false, problem: 'no store directory' };
   const file = path.join(dir, INVESTIGATIONS_FILE);
-  const redact = typeof options.redact === 'function' ? options.redact : (value) => value;
+  const redact: (text: string) => string = typeof options.redact === 'function' ? options.redact : (value) => value;
   try {
     fs.mkdirSync(dir, { recursive: true });
     const line = JSON.stringify(scrubRecord(record, redact));
@@ -482,7 +615,7 @@ export function appendInvestigation(dir, record, options = {}) {
     fs.renameSync(tmp, file);
     return { ok: true, records: kept.length };
   } catch (error) {
-    const problem = String(error?.message ?? error);
+    const problem = errorMessage(error);
     options.logger?.warn?.(`failure investigation record was not written: ${problem}`);
     return { ok: false, problem };
   }
@@ -491,14 +624,12 @@ export function appendInvestigation(dir, record, options = {}) {
 /**
  * Scrub every string in one record, keeping its shape.
  *
- * @param {unknown} value @param {(text: string) => string} redact
- * @returns {unknown}
  */
-function scrubRecord(value, redact) {
+function scrubRecord(value: unknown, redact: (text: string) => string): unknown {
   if (typeof value === 'string') return redact(value);
   if (Array.isArray(value)) return value.map((item) => scrubRecord(item, redact));
   if (value !== null && typeof value === 'object') {
-    const out = {};
+    const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) out[key] = scrubRecord(item, redact);
     return out;
   }
@@ -508,23 +639,21 @@ function scrubRecord(value, redact) {
 /**
  * Read every record, newest last. Used by tests and by anyone auditing the file.
  *
- * @param {string} dir
- * @returns {object[]}
  */
-export function readInvestigations(dir) {
+export function readInvestigations(dir: string): Record<string, unknown>[] {
   try {
     const raw = fs.readFileSync(path.join(dir, INVESTIGATIONS_FILE), 'utf8');
     return raw
       .split('\n')
       .filter((line) => line.trim().length > 0)
-      .map((line) => {
+      .map((line): Record<string, unknown> | undefined => {
         try {
-          return JSON.parse(line);
+          return JSON.parse(line) as Record<string, unknown>;
         } catch {
           return undefined;
         }
       })
-      .filter((item) => item !== undefined);
+      .filter((item): item is Record<string, unknown> => item !== undefined);
   } catch {
     return [];
   }

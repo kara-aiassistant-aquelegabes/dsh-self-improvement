@@ -20,6 +20,23 @@ import path from 'node:path';
 import { TRAILER, fileHeader, parseDocument, removeBlock, renderEntry, replaceBlock } from './parse.js';
 import { LockError, withLock } from './lock.js';
 import { dateStamp, dayStamp, daysBetween, nextId, nowIso } from './ids.js';
+import type {
+  EntryPatch,
+  EntryRow,
+  LogInput,
+  LogResult,
+  LoggerLike,
+  MergeResult,
+  OpenStoreOptions,
+  ParsedBlock,
+  PromotionThreshold,
+  ProposalInput,
+  SearchQuery,
+  StoreEntry,
+  StoreLike,
+  StoreLimits,
+  StoreStats,
+} from './types.js';
 
 /** The three documents, their id prefix and their purpose line. */
 export const KINDS = {
@@ -46,10 +63,42 @@ export const KINDS = {
   },
 };
 
+/** A store document kind: `learning`, `error` or `promotion`. */
+export type StoreKind = keyof typeof KINDS;
+
+/** One cached document: file text, parsed blocks, mtime and size. */
+interface CachedDoc {
+  text: string;
+  blocks: ParsedBlock[];
+  mtimeMs: number;
+  sizeBytes: number;
+}
+
+/** A patch merged into a block: flat fields and/or prose sections. */
+interface MergePatch {
+  fields?: Record<string, unknown>;
+  sections?: Record<string, unknown>;
+}
+
+/** A block ready to render: `extra`/`raw` default when freshly built. */
+interface RenderableBlock {
+  id: string;
+  type: string;
+  fields: Record<string, string | undefined>;
+  sections: Record<string, string>;
+  extra?: string[];
+  raw?: string;
+}
+
+/** The `code` of a thrown filesystem error, when it carries one. */
+function errorCode(error: unknown): unknown {
+  return error !== null && typeof error === 'object' && 'code' in error ? (error as { code?: unknown }).code : undefined;
+}
+
 /** Thrown for anything the caller could have prevented. */
 export class StoreError extends Error {
-  /** @param {string} code @param {string} message */
-  constructor(code, message) {
+  code: string;
+  constructor(code: string, message: string) {
     super(message);
     this.name = 'StoreError';
     this.code = code;
@@ -67,19 +116,16 @@ export const PRIORITIES = ['low', 'medium', 'high', 'critical'];
 /** Promotion states. */
 export const PROMOTION_STATES = ['pending', 'proposed', 'approved', 'applied', 'rejected', 'verified'];
 
-/** @param {unknown} value @returns {number} */
-const int = (value) => {
+/** Parse an integer field, treating anything unparseable as zero. */
+const int = (value: unknown): number => {
   const n = Number.parseInt(String(value ?? ''), 10);
   return Number.isFinite(n) ? n : 0;
 };
 
 /**
  * Normalize a slug: lower case, runs of anything else collapse to one hyphen.
- *
- * @param {string} value @param {number} max
- * @returns {string}
  */
-export function slug(value, max = 64) {
+export function slug(value: unknown, max = 64): string {
   return String(value ?? '')
     .trim()
     .toLowerCase()
@@ -92,33 +138,29 @@ export function slug(value, max = 64) {
 /**
  * Open the store.
  *
- * @param {object} options
- * @param {string} options.dir - absolute store directory.
- * @param {object} [options.limits] - `{maxEntryChars, maxFileBytes}`.
- * @param {object} [options.promotion] - `{minCount, minTasks, windowDays, reviewAfterDays}`.
- * @param {(text: string) => string} [options.redact] - scrubber applied to every field.
- * @param {object} [options.logger]
+ * `options.dir` is the absolute store directory; `options.redact` is the
+ * scrubber applied to every field.
  */
-export function openStore(options) {
+export function openStore(options: OpenStoreOptions): StoreLike {
   const dir = path.resolve(options.dir);
-  const limits = { maxEntryChars: 8000, maxFileBytes: 2_000_000, ...(options.limits ?? {}) };
-  const threshold = {
+  const limits: StoreLimits = { maxEntryChars: 8000, maxFileBytes: 2_000_000, ...(options.limits ?? {}) };
+  const threshold: PromotionThreshold = {
     minCount: 3,
     minTasks: 2,
     windowDays: 30,
     reviewAfterDays: 30,
     ...(options.promotion ?? {}),
   };
-  const redact = typeof options.redact === 'function' ? options.redact : (text) => text;
-  const logger = options.logger;
+  const redact: (text: string) => string = typeof options.redact === 'function' ? options.redact : (text: string) => text;
+  const logger: LoggerLike | undefined = options.logger;
 
   /** Per-kind in-memory copy: file text, parsed blocks, mtime and size. */
-  const state = new Map();
+  const state = new Map<StoreKind, CachedDoc>();
   /** id -> block */
-  const byId = new Map();
+  const byId = new Map<string, ParsedBlock>();
   /** `${pattern}\u0000${scope}` -> block */
-  const byPattern = new Map();
-  let queue = Promise.resolve();
+  const byPattern = new Map<string, ParsedBlock>();
+  let queue: Promise<unknown> = Promise.resolve();
   let lastWrite = '';
 
   const paths = {
@@ -130,7 +172,7 @@ export function openStore(options) {
   };
 
   /** Serialize every write. Two tool calls in one step must not interleave. */
-  function lock(fn) {
+  function lock<T>(fn: () => T): Promise<T> {
     const run = queue.then(fn, fn);
     queue = run.then(
       () => undefined,
@@ -139,29 +181,31 @@ export function openStore(options) {
     return run;
   }
 
-  function ensure() {
+  /** Create the store directory and files on first use, then read each kind. */
+  function ensure(): Record<string, string> {
     fs.mkdirSync(dir, { recursive: true });
     for (const [kind, spec] of Object.entries(KINDS)) {
       const file = path.join(dir, spec.file);
       if (!fs.existsSync(file)) {
         fs.writeFileSync(file, fileHeader(spec.title, spec.purpose));
       }
-      if (state.get(kind) === undefined) read(kind);
+      // `Object.entries` widens the kind key to string; the keys come from KINDS itself.
+      if (state.get(kind as StoreKind) === undefined) read(kind as StoreKind);
     }
     return paths;
   }
 
   /** Read one kind from disk, replacing its cached copy. */
-  function read(kind) {
+  function read(kind: StoreKind): string {
     const spec = KINDS[kind];
     const file = path.join(dir, spec.file);
     let text = '';
-    let stat;
+    let stat: fs.Stats;
     try {
       stat = fs.statSync(file);
       text = fs.readFileSync(file, 'utf8');
     } catch (error) {
-      if (error?.code !== 'ENOENT') throw error;
+      if (errorCode(error) !== 'ENOENT') throw error;
       text = fileHeader(spec.title, spec.purpose);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(file, text);
@@ -169,7 +213,8 @@ export function openStore(options) {
     }
     state.set(kind, {
       text,
-      blocks: parseDocument(text).blocks,
+      // Boundary: `parse.js` is untyped JS returning ParsedBlock-shaped blocks.
+      blocks: parseDocument(text).blocks as ParsedBlock[],
       mtimeMs: stat.mtimeMs,
       sizeBytes: stat.size,
     });
@@ -178,11 +223,11 @@ export function openStore(options) {
   }
 
   /** Rebuild the id and pattern maps from every cached document. */
-  function reindex() {
+  function reindex(): void {
     byId.clear();
     byPattern.clear();
     for (const kind of Object.keys(KINDS)) {
-      const cached = state.get(kind);
+      const cached = state.get(kind as StoreKind);
       if (cached === undefined) continue;
       for (const block of cached.blocks) {
         if (block.id.length === 0) continue;
@@ -197,23 +242,24 @@ export function openStore(options) {
    * Reload any file that changed on disk (a person editing, another process).
    * Cheap: one `stat` per file, no read unless the stamp moved.
    */
-  function refresh() {
+  function refresh(): void {
     for (const [kind, spec] of Object.entries(KINDS)) {
+      const kindName = kind as StoreKind;
       const file = path.join(dir, spec.file);
-      const cached = state.get(kind);
-      let stat;
+      const cached = state.get(kindName);
+      let stat: fs.Stats;
       try {
         stat = fs.statSync(file);
       } catch {
-        read(kind);
+        read(kindName);
         continue;
       }
-      if (cached === undefined || cached.mtimeMs !== stat.mtimeMs || cached.sizeBytes !== stat.size) read(kind);
+      if (cached === undefined || cached.mtimeMs !== stat.mtimeMs || cached.sizeBytes !== stat.size) read(kindName);
     }
   }
 
   /** Copy a file into `backups/` before it is rewritten, keeping the last 20. */
-  function backup(kind) {
+  function backup(kind: StoreKind): void {
     const file = path.join(dir, KINDS[kind].file);
     if (!fs.existsSync(file)) return;
     fs.mkdirSync(paths.backups, { recursive: true });
@@ -233,7 +279,7 @@ export function openStore(options) {
   }
 
   /** Write through a temp file in the same directory, then rename. */
-  function write(kind, text) {
+  function write(kind: StoreKind, text: string): void {
     const file = path.join(dir, KINDS[kind].file);
     const bytes = Buffer.byteLength(text, 'utf8');
     if (bytes > limits.maxFileBytes) {
@@ -251,15 +297,17 @@ export function openStore(options) {
     lastWrite = nowIso();
   }
 
-  function kindPrefixOf(id) {
+  /** The kind whose id prefix matches `id`, if any. */
+  function kindPrefixOf(id: unknown): StoreKind | undefined {
     const prefix = String(id).slice(0, 3);
     for (const [kind, spec] of Object.entries(KINDS)) {
-      if (spec.prefix === prefix) return kind;
+      if (spec.prefix === prefix) return kind as StoreKind;
     }
     return undefined;
   }
 
-  function kindOf(id) {
+  /** The kind of an entry id, failing when the prefix is not a known one. */
+  function kindOf(id: string): StoreKind {
     const kind = kindPrefixOf(id);
     if (kind === undefined) {
       throw new StoreError('invalid', `unknown entry id "${id}": expected a prefix of LRN, ERR or PMO`);
@@ -267,14 +315,15 @@ export function openStore(options) {
     return kind;
   }
 
-  function patternKey(block) {
+  /** The recurrence key of a block: slug pattern plus scope. */
+  function patternKey(block: ParsedBlock): string {
     const pattern = slug(block?.fields?.pattern ?? '');
     if (pattern.length === 0) return '';
     return `${pattern}\u0000${block?.fields?.scope ?? 'global'}`;
   }
 
   /** Merge a field patch into a block and render it. */
-  function merge(block, patch) {
+  function merge<T extends { fields: Record<string, string>; sections: Record<string, string> }>(block: T, patch: MergePatch): T {
     const fields = { ...block.fields };
     const sections = { ...block.sections };
     for (const [key, value] of Object.entries(patch.fields ?? {})) {
@@ -288,16 +337,20 @@ export function openStore(options) {
     for (const key of Object.keys(fields)) {
       if (String(fields[key]).length === 0) delete fields[key];
     }
-    return { ...block, fields, sections };
+    // The spread keeps the caller's block shape (full ParsedBlock in the
+    // update paths, a field/sections-only literal in `logRaw`).
+    return { ...block, fields, sections } as T;
   }
 
-  function sizeOf(entry) {
+  /** The character size the entry limit counts: prose plus fields. */
+  function sizeOf(entry: { fields?: Record<string, string>; sections?: Record<string, string> }): number {
     const prose = Object.values(entry.sections ?? {}).join('\n');
     const meta = Object.values(entry.fields ?? {}).join('\n');
     return prose.length + meta.length;
   }
 
-  function assertSize(entry) {
+  /** Fail when an entry would exceed the configured character limit. */
+  function assertSize(entry: { fields?: Record<string, string>; sections?: Record<string, string> }): void {
     const size = sizeOf(entry);
     if (size > limits.maxEntryChars) {
       throw new StoreError(
@@ -309,11 +362,8 @@ export function openStore(options) {
 
   /**
    * Find the promotion that still governs a pattern, if any.
-   *
-   * @param {string} key - `patternKey(block)`.
-   * @returns {object|undefined}
    */
-  function livePromotion(key) {
+  function livePromotion(key: string): ParsedBlock | undefined {
     const pattern = key.split('\u0000')[0];
     for (const block of byId.values()) {
       if (block.type !== 'promotion') continue;
@@ -323,13 +373,14 @@ export function openStore(options) {
     return undefined;
   }
 
-  function createPromotion(entry, reason) {
+  /** Create the pending promotion governing an entry, unless one already does. */
+  function createPromotion(entry: ParsedBlock, reason: string): ParsedBlock | undefined {
     refresh();
     const key = patternKey(entry);
     if (livePromotion(key) !== undefined) return undefined;
     const day = dayStamp();
     const id = nextId('PMO', day, byId.keys());
-    const block = {
+    const block: RenderableBlock = {
       id,
       type: 'promotion',
       fields: {
@@ -360,26 +411,30 @@ export function openStore(options) {
       },
     };
     appendRaw(block);
-    return block;
+    // The returned object is the pre-render block; `raw`/`extra` are filled
+    // by the re-read inside `appendRaw`, which the index now holds.
+    return block as ParsedBlock;
   }
 
-  function appendRaw(block) {
+  /** Append a rendered block to its file, returning the indexed copy. */
+  function appendRaw(block: RenderableBlock): ParsedBlock {
     const kind = kindOf(block.id);
     const cached = state.get(kind) ?? { text: '' };
     const cut = cached.text.indexOf(TRAILER);
     const head = (cut >= 0 ? cached.text.slice(0, cut) : cached.text).replace(/\s*$/, '\n\n');
     const tail = cut >= 0 ? cached.text.slice(cut) : TRAILER + '\n';
-    write(kind, `${head}${renderEntry(block)}\n\n${tail}`);
-    return byId.get(block.id) ?? block;
+    // `renderEntry` reads only id/type/fields/sections/extra; a freshly built
+    // block may omit `raw` and carry empty fields the renderer skips.
+    write(kind, `${head}${renderEntry(block as ParsedBlock)}\n\n${tail}`);
+    // `write` re-reads the file, so the index holds the canonical ParsedBlock;
+    // the fallback is the block just rendered (minus `raw`/`extra` defaults).
+    return byId.get(block.id) ?? (block as ParsedBlock);
   }
 
   /**
    * Log one learning. Same pattern and scope updates the existing entry.
-   *
-   * @param {object} input
-   * @returns {{entry: object, created: boolean, promotion?: object}}
    */
-  function logRaw(input) {
+  function logRaw(input: LogInput): LogResult {
     refresh();
     const kindName = input.kind === 'error' ? 'error' : 'learning';
     const type = kindName === 'error' ? 'tool-error' : String(input.type ?? '');
@@ -393,7 +448,7 @@ export function openStore(options) {
     const existing = pattern.length > 0 ? byPattern.get(`${pattern}\u0000${scope}`) : undefined;
 
     if (existing !== undefined && existing.type !== 'promotion') {
-      const patch = {
+      const patch: MergePatch & { fields: Record<string, unknown>; sections: Record<string, string> } = {
         fields: {
           count: String(int(existing.fields.count) + 1),
           tasks: existing.fields.last === today ? String(int(existing.fields.tasks)) : String(int(existing.fields.tasks) + 1),
@@ -416,14 +471,14 @@ export function openStore(options) {
       }
       const merged = merge(existing, patch);
       assertSize(merged);
-      const updated = { entry: writeBlock(merged), created: false };
+      const updated: LogResult = { entry: writeBlock(merged), created: false, promotion: undefined };
       updated.promotion = maybePromote(updated.entry);
       return updated;
     }
 
     const prefix = KINDS[kindName].prefix;
     const id = nextId(prefix, dayStamp(), byId.keys());
-    const fields = {
+    const fields: Record<string, string> = {
       logged: nowIso(),
       type,
       memory: memory === 'lesson' ? '' : memory,
@@ -443,8 +498,8 @@ export function openStore(options) {
       related: String(input.related ?? '').trim(),
       tags: String(input.tags ?? '').trim(),
     };
-    for (const key of Object.keys(fields)) if (fields[key].length === 0) delete fields[key];
-    const block = {
+    for (const key of Object.keys(fields)) if ((fields[key] ?? '').length === 0) delete fields[key];
+    const block: RenderableBlock = {
       id,
       type,
       fields,
@@ -456,19 +511,19 @@ export function openStore(options) {
       extra: [],
       raw: '',
     };
-    if (block.sections.summary.length === 0) {
+    if ((block.sections.summary ?? '').length === 0) {
       throw new StoreError('invalid', 'summary is required: one line saying what was learned');
     }
     const clean = merge({ fields: {}, sections: {}, extra: [] }, { fields: block.fields, sections: block.sections });
     assertSize(clean);
     const entry = appendRaw({ ...block, fields: clean.fields, sections: clean.sections });
-    const result = { entry, created: true, promotion: undefined };
+    const result: LogResult = { entry, created: true, promotion: undefined };
     result.promotion = maybePromote(entry);
     return result;
   }
 
   /** Run one store mutation under the per-store lock. */
-  function runLocked(fn) {
+  function runLocked<T>(fn: () => T): T {
     try {
       return withLock(path.join(dir, '.lock'), fn);
     } catch (error) {
@@ -478,22 +533,24 @@ export function openStore(options) {
   }
 
   /** Record one entry under the store lock. */
-  function log(input) {
+  function log(input: LogInput): LogResult {
     return runLocked(() => logRaw(input));
   }
 
   /** Replace one block in its file. */
-  function writeBlock(block) {
+  function writeBlock(block: ParsedBlock): ParsedBlock {
     const kind = kindOf(block.id);
     const cached = state.get(kind);
+    if (cached === undefined) throw new StoreError('missing', `entry ${block.id} is no longer in ${KINDS[kind].file}`);
     const text = replaceBlock(cached.text, block.id, renderEntry(block));
     if (text === null) throw new StoreError('missing', `entry ${block.id} is no longer in ${KINDS[kind].file}`);
     write(kind, text);
+    // `write` re-reads the file, so the index holds the canonical ParsedBlock.
     return byId.get(block.id) ?? block;
   }
 
   /** Promote the store entry to a pending promotion when the threshold is met. */
-  function maybePromote(entry) {
+  function maybePromote(entry: ParsedBlock): ParsedBlock | undefined {
     if (entry.type === 'promotion') return undefined;
     const pattern = slug(entry.fields.pattern ?? '');
     if (pattern.length === 0) return undefined;
@@ -511,11 +568,12 @@ export function openStore(options) {
    * `status` and `priority` are validated; `details`, `action` and `summary`
    * replace their section outright, because a panel edit is an authored edit.
    */
-  function updateRaw(id, patch) {
+  /** Update one entry or promotion (the unlocked body of `update`). */
+  function updateRaw(id: string, patch: EntryPatch): ParsedBlock {
     refresh();
     const block = byId.get(id);
     if (block === undefined) throw new StoreError('missing', `no entry ${id}`);
-    const next = { fields: {}, sections: {} };
+    const next: { fields: Record<string, string>; sections: Record<string, string> } = { fields: {}, sections: {} };
     if (patch.status !== undefined) {
       if (!STATUSES.includes(String(patch.status))) {
         throw new StoreError('invalid', `status must be one of ${STATUSES.join(', ')}`);
@@ -540,7 +598,7 @@ export function openStore(options) {
     if (patch.session !== undefined) next.fields.session = String(patch.session);
     if (patch.tags !== undefined) next.fields.tags = String(patch.tags);
     if (patch.related !== undefined) next.fields.related = String(patch.related);
-    for (const key of ['summary', 'details', 'action', 'resolution']) {
+    for (const key of ['summary', 'details', 'action', 'resolution'] as const) {
       if (patch[key] !== undefined) next.sections[key] = String(patch[key]);
     }
     // The judge's reason goes in its own section; `judge` as a field names the
@@ -574,16 +632,18 @@ export function openStore(options) {
   }
 
   /** Change one entry or promotion under the store lock. */
-  function update(id, patch) {
+  function update(id: string, patch: EntryPatch): ParsedBlock {
     return runLocked(() => updateRaw(id, patch));
   }
 
-  function removeRaw(id) {
+  /** Remove one entry (the unlocked body of `remove`). */
+  function removeRaw(id: string): { id: string; file: string } {
     refresh();
     const block = byId.get(id);
     if (block === undefined) throw new StoreError('missing', `no entry ${id}`);
     const kind = kindOf(id);
     const cached = state.get(kind);
+    if (cached === undefined) throw new StoreError('missing', `entry ${id} is no longer in ${KINDS[kind].file}`);
     const text = removeBlock(cached.text, id);
     if (text === null) throw new StoreError('missing', `entry ${id} is no longer in ${KINDS[kind].file}`);
     write(kind, text);
@@ -591,10 +651,10 @@ export function openStore(options) {
   }
 
   /** Apply several updates under one lock, restoring every block if one fails. */
-  function updateManyRaw(patches) {
+  function updateManyRaw(patches: { id: string; patch: EntryPatch }[]): ParsedBlock[] {
     refresh();
-    const list = Array.isArray(patches) ? patches : [];
-    const originals = [];
+    const list: { id: string; patch: EntryPatch }[] = Array.isArray(patches) ? patches : [];
+    const originals: ParsedBlock[] = [];
     try {
       for (const item of list) {
         const block = byId.get(String(item?.id ?? ''));
@@ -602,7 +662,13 @@ export function openStore(options) {
         originals.push(block);
         updateRaw(block.id, item.patch ?? {});
       }
-      return list.map((item) => toRow(byId.get(String(item.id))));
+      return list.map((item) => {
+        const updated = byId.get(String(item.id));
+        if (updated === undefined) throw new StoreError('missing', `no entry ${item.id}`);
+        return toRow(updated);
+        // `StoreLike.updateMany` declares ParsedBlock[], but this method has
+        // always returned entry rows; the cast preserves that on-disk/API shape.
+      }) as unknown as ParsedBlock[];
     } catch (error) {
       for (const block of originals) {
         try {
@@ -616,29 +682,26 @@ export function openStore(options) {
   }
 
   /** Apply several updates under one lock, restoring every block if one fails. */
-  function updateMany(patches) {
+  function updateMany(patches: { id: string; patch: EntryPatch }[]): ParsedBlock[] {
     return runLocked(() => updateManyRaw(patches));
   }
 
   /** Remove one entry under the store lock. */
-  function remove(id) {
+  function remove(id: string): { id: string; file: string } {
     return runLocked(() => removeRaw(id));
   }
 
   /**
    * Query entries, newest first.
-   *
-   * @param {object} [query]
-   * @returns {{total: number, entries: Array<object>}}
    */
-  function search(query = {}) {
+  function search(query: SearchQuery = {}): { total: number; entries: EntryRow[] } {
     refresh();
     const limit = Math.max(1, Math.min(200, Number.parseInt(String(query.limit ?? 20), 10) || 20));
     const offset = Math.max(0, Number.parseInt(String(query.offset ?? 0), 10) || 0);
     const needle = String(query.query ?? '').trim().toLowerCase();
     const due = query.dueReview === true;
     const today = dateStamp();
-    const rows = [];
+    const rows: EntryRow[] = [];
     for (const block of byId.values()) {
       if (query.kind === 'entry' && block.type === 'promotion') continue;
       if (query.kind === 'promotion' && block.type !== 'promotion') continue;
@@ -668,7 +731,8 @@ export function openStore(options) {
     return { total: rows.length, entries: rows.slice(offset, offset + limit) };
   }
 
-  function matches(block, needle) {
+  /** Whether a block's searchable text contains the needle. */
+  function matches(block: ParsedBlock, needle: string): boolean {
     const haystack = [
       block.id,
       block.type,
@@ -692,12 +756,13 @@ export function openStore(options) {
   }
 
   /** The shape the panel and the search tool return for one entry. */
-  function toRow(block) {
+  function toRow(block: ParsedBlock): EntryRow {
+    const kind = kindPrefixOf(block.id);
     return {
       id: block.id,
       type: block.type,
       memory: block.fields.memory ?? 'lesson',
-      file: kindPrefixOf(block.id) === undefined ? '' : KINDS[kindPrefixOf(block.id)].file,
+      file: kind === undefined ? '' : KINDS[kind].file,
       logged: block.fields.logged ?? '',
       status: block.fields.status ?? '',
       priority: block.fields.priority ?? '',
@@ -735,7 +800,8 @@ export function openStore(options) {
     };
   }
 
-  function get(id) {
+  /** One entry row plus its raw block text, if it exists. */
+  function get(id: string): StoreEntry | undefined {
     refresh();
     const block = byId.get(String(id));
     if (block === undefined) return undefined;
@@ -743,18 +809,18 @@ export function openStore(options) {
   }
 
   /** Counters for the panel and for a cheap status answer. */
-  function stats() {
+  function stats(): StoreStats {
     refresh();
-    const byType = {};
-    const byStatus = {};
-    const byArea = {};
-    const byMemory = { lesson: 0, directive: 0, failure: 0, profile: 0 };
-    const patterns = new Map();
+    const byType: Record<string, number> = {};
+    const byStatus: Record<string, number> = {};
+    const byArea: Record<string, number> = {};
+    const byMemory: StoreStats['byMemory'] = { lesson: 0, directive: 0, failure: 0, profile: 0 };
+    const patterns = new Map<string, StoreStats['patterns'][number]>();
     let promotions = 0;
     let entriesTotal = 0;
     let due = 0;
-    const byState = {};
-    const byVerdict = { helped: 0, neutral: 0, hurt: 0 };
+    const byState: Record<string, number> = {};
+    const byVerdict: StoreStats['promotions']['byVerdict'] = { helped: 0, neutral: 0, hurt: 0 };
     const today = dateStamp();
     for (const block of byId.values()) {
       const type = block.fields.type ?? block.type;
@@ -764,7 +830,7 @@ export function openStore(options) {
         const stateValue = String(block.fields.state ?? 'pending');
         byState[stateValue] = (byState[stateValue] ?? 0) + 1;
         const verdict = String(block.fields.verdict ?? '');
-        if (Object.hasOwn(byVerdict, verdict)) byVerdict[verdict] += 1;
+        if (Object.hasOwn(byVerdict, verdict)) byVerdict[verdict as keyof typeof byVerdict] += 1;
         if (['applied', 'verified'].includes(String(block.fields.state ?? '')) && String(block.fields.review ?? '') !== '' && String(block.fields.review) <= today) {
           due += 1;
         }
@@ -776,7 +842,7 @@ export function openStore(options) {
       const area = block.fields.area ?? 'general';
       byArea[area] = (byArea[area] ?? 0) + 1;
       const memory = String(block.fields.memory ?? 'lesson');
-      if (Object.hasOwn(byMemory, memory)) byMemory[memory] += 1;
+      if (Object.hasOwn(byMemory, memory)) byMemory[memory as keyof typeof byMemory] += 1;
       const pattern = slug(block.fields.pattern ?? '');
       if (pattern.length === 0) continue;
       const row = patterns.get(pattern) ?? { pattern, count: 0, tasks: 0, entries: [] };
@@ -786,7 +852,7 @@ export function openStore(options) {
       patterns.set(pattern, row);
     }
     const files = Object.entries(KINDS).map(([kind, spec]) => {
-      const cached = state.get(kind);
+      const cached = state.get(kind as StoreKind);
       return { name: spec.file, entries: cached?.blocks.length ?? 0, bytes: cached?.sizeBytes ?? 0 };
     });
     return {
@@ -807,13 +873,13 @@ export function openStore(options) {
   }
 
   /** Merge a cluster of entries into a canonical one, under the store lock. */
-  function mergeEntriesRaw(canonicalId, ids) {
+  function mergeEntriesRaw(canonicalId: string, ids: string[]): MergeResult {
     refresh();
     const canonical = byId.get(String(canonicalId ?? ''));
     if (canonical === undefined || canonical.type === 'promotion') {
       throw new StoreError('missing', `no entry ${canonicalId}`);
     }
-    const others = [];
+    const others: ParsedBlock[] = [];
     const seen = new Set([canonical.id]);
     for (const id of Array.isArray(ids) ? ids : []) {
       const key = String(id ?? '');
@@ -840,9 +906,9 @@ export function openStore(options) {
     let tasks = 0;
     let first = '';
     let last = '';
-    const tags = new Set();
-    const related = new Set();
-    const supersedes = new Set();
+    const tags = new Set<string>();
+    const related = new Set<string>();
+    const supersedes = new Set<string>();
     let quote = '';
     let session = '';
     for (const block of all) {
@@ -907,12 +973,12 @@ export function openStore(options) {
   }
 
   /** Merge a cluster of entries into a canonical one, under the store lock. */
-  function mergeEntries(canonicalId, ids) {
+  function mergeEntries(canonicalId: string, ids: string[]): MergeResult {
     return runLocked(() => mergeEntriesRaw(canonicalId, ids));
   }
 
   /** The promotion still governing a pattern, if any. */
-  function promotionFor(pattern) {
+  function promotionFor(pattern: string): ParsedBlock | undefined {
     refresh();
     const wanted = slug(pattern);
     if (wanted.length === 0) return undefined;
@@ -930,7 +996,7 @@ export function openStore(options) {
    * Called when someone asks to promote before the threshold was reached, so the
    * request has a record even without three sightings.
    */
-  function proposePromotionRaw(id, proposal) {
+  function proposePromotionRaw(id: string, proposal: ProposalInput): ParsedBlock {
     refresh();
     const entry = byId.get(id);
     if (entry === undefined) throw new StoreError('missing', `no entry ${id}`);
@@ -938,7 +1004,8 @@ export function openStore(options) {
     if (record === undefined) {
       record = maybePromote(entry) ?? createPromotion(entry, `Requested manually for ${id}.`);
     }
-    const patch = {
+    if (record === undefined) throw new StoreError('missing', `no promotion can be created for ${id}`);
+    const patch: { fields: Record<string, string>; sections: Record<string, string> } = {
       fields: { state: 'proposed', target: proposal.target, paths: String(proposal.paths ?? ''), check: String(proposal.check ?? '') },
       sections: { summary: proposal.rule, action: proposal.snippet },
     };
@@ -949,14 +1016,14 @@ export function openStore(options) {
   }
 
   /** Record one manual proposal under the store lock. */
-  function proposePromotion(id, proposal) {
+  function proposePromotion(id: string, proposal: ProposalInput): ParsedBlock {
     return runLocked(() => proposePromotionRaw(id, proposal));
   }
 
   /** Promotions a person approved that no session has applied yet. */
-  function approved() {
+  function approved(): EntryRow[] {
     refresh();
-    const rows = [];
+    const rows: EntryRow[] = [];
     for (const block of byId.values()) {
       if (block.type !== 'promotion') continue;
       if (block.fields.state === 'approved') rows.push(toRow(block));
@@ -964,7 +1031,7 @@ export function openStore(options) {
     return rows;
   }
 
-  return {
+  const store: StoreLike = {
     dir,
     paths,
     ensure,
@@ -980,13 +1047,14 @@ export function openStore(options) {
     promotionFor,
     proposePromotion,
     mergeEntries,
-    createPromotion: (id) => {
+    createPromotion: (id: string) => {
       refresh();
       const block = byId.get(id);
       if (block === undefined) throw new StoreError('missing', `no entry ${id}`);
       return maybePromote(block) ?? createPromotion(block, `Requested manually for ${id}.`);
     },
     /** Exposed for tests and for the panel's raw view. */
-    raw: (kind) => (state.get(kind)?.text ?? ''),
+    raw: (kind: string) => state.get(kind as StoreKind)?.text ?? '',
   };
+  return store;
 }
