@@ -112,8 +112,17 @@ export interface RulesetState {
   available?: boolean;
   stale?: boolean;
   sidecar?: boolean;
+  coverage?: { applied: number; checked: number; unchecked: number };
   report?: RulesetReport;
   [key: string]: unknown;
+}
+
+/** One applied promotion that carries no ruleset check yet. */
+export interface RulesetCandidate {
+  id: string;
+  pattern: string;
+  summary: string;
+  state: string;
 }
 
 /** Error block of a host route payload. */

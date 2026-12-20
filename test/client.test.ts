@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyClient, loadClient, PRIMITIVE_NAMES } from './client-harness.ts';
+import { suggestionOf } from '../src/client/logic.ts';
 
 // Load the built client bundle with the extra primitives its tests use.
 const handle = () =>
@@ -37,4 +38,42 @@ test('the bundle helpers export the settings form metadata', () => {
     (helpers?.TABS ?? []).map((tab) => tab.value),
     ['general', 'memory', 'review', 'rules'],
   );
+});
+
+test('suggestionOf turns a parse bind into a saveable suggestion with type, explanation and origin', () => {
+  const suggestion = suggestionOf({
+    ok: true,
+    value: {
+      classification: 'process',
+      bind: { type: 'regex', sources: 'commands', pattern: '^git push', target: 'cmd' },
+      explain: 'Checks git commands.',
+      by: 'llm',
+    },
+  });
+  assert.equal(suggestion.kind, 'bind');
+  if (suggestion.kind === 'bind') {
+    assert.equal(suggestion.type, 'regex');
+    assert.equal(suggestion.explanation, 'Checks git commands.');
+    assert.equal(suggestion.origin, 'llm');
+  }
+});
+
+test('suggestionOf keeps a semantic parse result without a check', () => {
+  const suggestion = suggestionOf({
+    ok: true,
+    value: {
+      classification: 'semantic',
+      bind: null,
+      explain: 'This needs judgment.',
+      question: 'Which cases count?',
+      by: 'heuristic',
+      alternatives: [{ type: 'regex', bind: { type: 'regex', pattern: 'x' }, say: 'Check the text.', why: 'It is observable.' }],
+    },
+  });
+  assert.equal(suggestion.kind, 'semantic');
+});
+
+test('suggestionOf reports a failed parse envelope as an error suggestion', () => {
+  const suggestion = suggestionOf({ ok: false, error: { code: 'dsh-ruleset/parse-failed', message: 'boom' } });
+  assert.deepEqual(suggestion, { kind: 'error', message: 'boom' });
 });

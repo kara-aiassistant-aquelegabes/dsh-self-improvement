@@ -362,6 +362,18 @@ export const zh: Record<string, string> = {
   fieldReviewAutoApply: '自动应用复审决定',
   fieldReviewStaleDays: '规则过期阈值（天）',
   fieldReviewNotifyDue: '宣布到期复审',
+  rulesetCoverage: '覆盖：{applied} 条已应用，{checked} 条有检查，{unchecked} 条无检查',
+  rulesetCandidatesTitle: '尚无检查的规则',
+  rulesetGenerateCheck: '生成检查',
+  rulesetCheckConfirm: '保存检查',
+  rulesetCheckSaved: '检查已保存，策略已导出。',
+  rulesetCheckSavedAuditFailed: '检查已保存且策略已导出，但审计失败。',
+  rulesetCheckSemantic: '此规则为语义规则，保持无机械检查。',
+  rulesetCheckType: '类型',
+  rulesetCheckExplanation: '说明',
+  rulesetCheckOrigin: '来源',
+  rulesetParseFailed: '规则集无法解析此规则',
+  rulesetNoCandidates: '每条已应用规则都已有检查。',
 };
 
 /** All four locale dictionaries registered under the plugin namespace. */

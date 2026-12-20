@@ -14,8 +14,9 @@ import { rulesetSection } from './panel-ruleset.js';
 import type {
   ApiErrorPayload, ConsolidateState, EntryDraft, EntryListPayload, JudgeConfig, JudgeRunResult,
   JudgeState, LearningRow, PanelDeps, PanelFilter, PanelProps, PanelSharedDeps, ProbeState,
-  ReviewRunState, ReviewState, RulesetState, SummaryState,
+  ReviewRunState, ReviewState, RulesetCandidate, RulesetState, SummaryState,
 } from './types.js';
+import type { RulesetSuggestion } from './panel-types.js';
 
 /** Build the self-improvement panel component from its injected host dependencies. */
 export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps): (
@@ -67,6 +68,9 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     const [rulesetBusy, setRulesetBusy] = React.useState(false);
     const [rulesetMessage, setRulesetMessage] = React.useState<string | undefined>(undefined);
     const [rulesetError, setRulesetError] = React.useState<string | undefined>(undefined);
+    const [rulesetCandidates, setRulesetCandidates] = React.useState<RulesetCandidate[] | undefined>(undefined);
+    const [rulesetSuggestion, setRulesetSuggestion] = React.useState<{ candidateId: string; suggestion: RulesetSuggestion } | undefined>(undefined);
+    const [rulesetCheckBusy, setRulesetCheckBusy] = React.useState(false);
     const loadGeneration = React.useRef(0);
     const loadAbort = React.useRef<AbortController | undefined>(undefined);
     const [narrow, setNarrow] = React.useState(() => {
@@ -297,7 +301,9 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     const awaitingProps = { agentMode, awaitingCount, awaitingEntries, awaitingPromotions, applyEntries, applyPromotions };
     const rulesetProps = {
       ruleset, rulesetOpen, rulesetBusy, rulesetMessage, rulesetError, narrow,
-      setRuleset, setRulesetOpen, setRulesetBusy, setRulesetMessage, setRulesetError, get, send,
+      candidates: rulesetCandidates, suggestion: rulesetSuggestion, checkBusy: rulesetCheckBusy,
+      setRuleset, setRulesetOpen, setRulesetBusy, setRulesetMessage, setRulesetError,
+      setRulesetCandidates, setRulesetSuggestion, setRulesetCheckBusy, get, send,
     };
 
     return h(

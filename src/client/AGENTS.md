@@ -30,6 +30,8 @@
 | `isStatusActive` | 51-53 | `filter: PanelFilter, tab: string, status: string` | Whether one entry status is the only active filter. |
 | `isDueActive` | 56-58 | `filter: PanelFilter, tab: string` | Whether the due-only filter is the only active promotions filter. |
 | `isVerdictActive` | 61-63 | `filter: PanelFilter, tab: string, verdict: string` | Whether one verdict is the only active promotions filter. |
+| `asRecord` | 72-74 | `value: unknown` | Narrow an unknown value to a record, or an empty record. |
+| `suggestionOf` | 83-105 | `response: unknown` | Turn one `/api/dsh-ruleset/parse` response into the panel's suggestion state. |
 
 ### `open-plugin-settings.ts`
 
@@ -93,13 +95,17 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `rulesetSection` | 14-185 | `deps: PanelSharedDeps, props: PanelRulesetProps` | Render the ruleset card with audit status counts, freshness, re-audit and export actions and per-rule details. |
-| `rulesetSection.refreshRuleset` | 19-26 | none | Reload the ruleset state from the host, reporting any failure as a ruleset error. |
-| `rulesetSection.reAuditRuleset` | 29-58 | none | Trigger a ruleset audit (with a 60 second timeout), then show the outcome and refresh the state. |
-| `rulesetSection.exportRuleset` | 61-74 | none | Export the ruleset policy, show the returned instructions and refresh the state. |
-| `rulesetSection.rulesetStatusLabel` | 82-91 | `value: string` | Return the localized label for a ruleset row status, falling back to the raw value. |
-| `rulesetSection.statusColor` | 93-94 | `value: string` | Return the display color for a ruleset row status. |
-| `rulesetSection.rowDetail` | 96-97 | `row: RulesetRow` | Return a row's detail text, translating the undeclared-predicate case for unknown rows. |
+| `rulesetSection` | 17-313 | `deps: PanelSharedDeps, props: PanelRulesetProps` | Render the ruleset card with audit status counts, freshness, re-audit and export actions and per-rule details. |
+| `rulesetSection.refreshRuleset` | 27-40 | none | Reload the ruleset state from the host, reporting any failure as a ruleset error. |
+| `rulesetSection.auditRuleset` | 43-65 | none | Run one ruleset audit; resolves to the error text to show, or undefined on success. |
+| `rulesetSection.reAuditRuleset` | 68-83 | none | Trigger a ruleset audit (with a 60 second timeout), then show the outcome and refresh the state. |
+| `rulesetSection.exportRuleset` | 86-99 | none | Export the ruleset policy, show the returned instructions and refresh the state. |
+| `rulesetSection.generateCheck` | 102-118 | `candidate: RulesetCandidate` | Ask the ruleset to parse one unchecked rule into a check suggestion. |
+| `rulesetSection.saveCheck` | 121-136 | `candidate: RulesetCandidate, bind: Record<string, unknown>` | Save one generated check, export the policy, then re-audit and refresh coverage. |
+| `rulesetSection.suggestionBlock` | 139-164 | `candidate: RulesetCandidate, active: RulesetSuggestion` | The suggestion block under one candidate: bind details, or why none was saved. |
+| `rulesetSection.rulesetStatusLabel` | 172-181 | `value: string` | Return the localized label for a ruleset row status, falling back to the raw value. |
+| `rulesetSection.statusColor` | 183-184 | `value: string` | Return the display color for a ruleset row status. |
+| `rulesetSection.rowDetail` | 186-187 | `row: RulesetRow` | Return a row's detail text, translating the undeclared-predicate case for unknown rows. |
 
 ### `panel-shared.ts`
 
@@ -128,17 +134,17 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createPanel` | 21-397 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
-| `createPanel.Panel` | 27-394 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
-| `createPanel.Panel.update` | 83-83 | none | Sync the narrow layout flag from the current media query match. |
-| `createPanel.Panel.send` | 167-176 | `path: string, body: unknown` | POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. |
-| `createPanel.Panel.get` | 179-184 | `path: string` | GET a JSON payload from a panel endpoint, throwing on an error response. |
-| `createPanel.Panel.updateFilter` | 207-210 | `patch: Partial<PanelFilter>` | Merge a filter patch into the current filter and reset paging to the first page. |
-| `createPanel.Panel.applyEntries` | 213-219 | `patch: Partial<PanelFilter> = {}` | Switch to the entries tab with a fresh filter built from the patch and no open row. |
-| `createPanel.Panel.applyPromotions` | 222-228 | `patch: Partial<PanelFilter> = {}` | Switch to the promotions tab with a fresh filter built from the patch and no open row. |
-| `createPanel.Panel.applyAwaiting` | 231-237 | none | Switch to the awaiting tab with the empty filter and no open row. |
-| `createPanel.Panel.switchTab` | 240-244 | `next: string` | Switch to the named tab, applying that tab's default filter. |
-| `createPanel.Panel.tabLabel` | 255-257 | `label: string, count: number, active: boolean` | Render a tab label with its count pill, highlighted while the tab is active. |
+| `createPanel` | 22-403 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
+| `createPanel.Panel` | 28-400 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
+| `createPanel.Panel.update` | 87-87 | none | Sync the narrow layout flag from the current media query match. |
+| `createPanel.Panel.send` | 171-180 | `path: string, body: unknown` | POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. |
+| `createPanel.Panel.get` | 183-188 | `path: string` | GET a JSON payload from a panel endpoint, throwing on an error response. |
+| `createPanel.Panel.updateFilter` | 211-214 | `patch: Partial<PanelFilter>` | Merge a filter patch into the current filter and reset paging to the first page. |
+| `createPanel.Panel.applyEntries` | 217-223 | `patch: Partial<PanelFilter> = {}` | Switch to the entries tab with a fresh filter built from the patch and no open row. |
+| `createPanel.Panel.applyPromotions` | 226-232 | `patch: Partial<PanelFilter> = {}` | Switch to the promotions tab with a fresh filter built from the patch and no open row. |
+| `createPanel.Panel.applyAwaiting` | 235-241 | none | Switch to the awaiting tab with the empty filter and no open row. |
+| `createPanel.Panel.switchTab` | 244-248 | `next: string` | Switch to the named tab, applying that tab's default filter. |
+| `createPanel.Panel.tabLabel` | 259-261 | `label: string, count: number, active: boolean` | Render a tab label with its count pill, highlighted while the tab is active. |
 
 ### `searchable-multi-select.ts`
 

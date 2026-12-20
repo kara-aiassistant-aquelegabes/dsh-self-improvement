@@ -1,20 +1,28 @@
 import type * as React from 'react';
 import { styles } from './data.js';
 import { errorMessage, errorName } from './shared.js';
+import { suggestionOf } from './logic.js';
 import type {
   ApiErrorPayload,
   PanelRulesetProps,
   PanelSharedDeps,
+  RulesetCandidate,
   RulesetExportPayload,
   RulesetRow,
   RulesetState,
 } from './types.js';
+import type { RulesetSuggestion } from './panel-types.js';
 
 /** Render the ruleset card with audit status counts, freshness, re-audit and export actions and per-rule details. */
 export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps): React.ReactElement | null {
   const { h, t } = deps;
   const { Button } = deps.ui;
-  const { ruleset, rulesetOpen, rulesetBusy, rulesetMessage, rulesetError, narrow, setRuleset, setRulesetOpen, setRulesetBusy, setRulesetMessage, setRulesetError, get, send } = props;
+  const {
+    ruleset, rulesetOpen, rulesetBusy, rulesetMessage, rulesetError, narrow,
+    candidates, suggestion, checkBusy,
+    setRuleset, setRulesetOpen, setRulesetBusy, setRulesetMessage, setRulesetError,
+    setRulesetCandidates, setRulesetSuggestion, setRulesetCheckBusy, get, send,
+  } = props;
   /** Reload the ruleset state from the host, reporting any failure as a ruleset error. */
   async function refreshRuleset() {
     setRulesetError(undefined);
@@ -23,13 +31,16 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
     } catch (failure) {
       setRulesetError(errorMessage(failure));
     }
+    try {
+      const result = await get<{ items?: RulesetCandidate[] }>('/ruleset/candidates');
+      setRulesetCandidates(result?.items ?? []);
+    } catch {
+      // Candidates are additive: the status above still renders without them.
+    }
   }
 
-  /** Trigger a ruleset audit (with a 60 second timeout), then show the outcome and refresh the state. */
-  async function reAuditRuleset() {
-    setRulesetBusy(true);
-    setRulesetError(undefined);
-    setRulesetMessage(undefined);
+  /** Run one ruleset audit; resolves to the error text to show, or undefined on success. */
+  async function auditRuleset(): Promise<string | undefined> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
     try {
@@ -45,14 +56,28 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
       if (!response.ok || payload?.ok === false) {
         throw new Error(payload?.error?.message ?? t('httpError', { status: String(response.status) }));
       }
-      setRulesetMessage(t('rulesetAudited'));
-      await refreshRuleset();
+      return undefined;
     } catch (failure) {
-      setRulesetError(
-        errorName(failure) === 'AbortError' ? t('rulesetAuditTimeout') : errorMessage(failure),
-      );
+      return errorName(failure) === 'AbortError' ? t('rulesetAuditTimeout') : errorMessage(failure);
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  /** Trigger a ruleset audit (with a 60 second timeout), then show the outcome and refresh the state. */
+  async function reAuditRuleset() {
+    setRulesetBusy(true);
+    setRulesetError(undefined);
+    setRulesetMessage(undefined);
+    try {
+      const problem = await auditRuleset();
+      if (problem === undefined) {
+        setRulesetMessage(t('rulesetAudited'));
+        await refreshRuleset();
+      } else {
+        setRulesetError(problem);
+      }
+    } finally {
       setRulesetBusy(false);
     }
   }
@@ -71,6 +96,71 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
     } finally {
       setRulesetBusy(false);
     }
+  }
+
+  /** Ask the ruleset to parse one unchecked rule into a check suggestion. */
+  async function generateCheck(candidate: RulesetCandidate) {
+    setRulesetCheckBusy(true);
+    setRulesetError(undefined);
+    try {
+      const response = await fetch('/api/dsh-ruleset/parse', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: candidate.summary }),
+      });
+      const payload = (await response.json().catch(() => undefined)) as unknown;
+      setRulesetSuggestion({ candidateId: candidate.id, suggestion: suggestionOf(payload) });
+    } catch (failure) {
+      setRulesetSuggestion({ candidateId: candidate.id, suggestion: { kind: 'error', message: errorMessage(failure) } });
+    } finally {
+      setRulesetCheckBusy(false);
+    }
+  }
+
+  /** Save one generated check, export the policy, then re-audit and refresh coverage. */
+  async function saveCheck(candidate: RulesetCandidate, bind: Record<string, unknown>) {
+    setRulesetCheckBusy(true);
+    setRulesetError(undefined);
+    setRulesetMessage(undefined);
+    try {
+      await send('/ruleset/check', { id: candidate.id, check: bind });
+      setRulesetSuggestion(undefined);
+      const problem = await auditRuleset();
+      setRulesetMessage(problem === undefined ? t('rulesetCheckSaved') : t('rulesetCheckSavedAuditFailed'));
+      await refreshRuleset();
+    } catch (failure) {
+      setRulesetError(errorMessage(failure));
+    } finally {
+      setRulesetCheckBusy(false);
+    }
+  }
+
+  /** The suggestion block under one candidate: bind details, or why none was saved. */
+  function suggestionBlock(candidate: RulesetCandidate, active: RulesetSuggestion) {
+    if (active.kind === 'bind') {
+      return h(
+        'div',
+        { style: { marginTop: 6 } },
+        h('span', { style: styles.mono }, `${t('rulesetCheckType')}: ${active.type}`),
+        active.explanation ? h('div', { style: styles.note }, `${t('rulesetCheckExplanation')}: ${active.explanation}`) : null,
+        h('div', { style: styles.note }, `${t('rulesetCheckOrigin')}: ${active.origin}`),
+        h(
+          Button,
+          { variant: 'primary', size: 'sm', disabled: checkBusy, onClick: () => void saveCheck(candidate, active.bind), style: { marginTop: 6 } },
+          t('rulesetCheckConfirm'),
+        ),
+      );
+    }
+    if (active.kind === 'semantic') {
+      return h(
+        'div',
+        { style: { marginTop: 6 } },
+        h('p', { style: styles.note }, t('rulesetCheckSemantic')),
+        active.explanation ? h('div', { style: styles.note }, `${t('rulesetCheckExplanation')}: ${active.explanation}`) : null,
+        active.question ? h('div', { style: styles.note }, active.question) : null,
+      );
+    }
+    return h('div', { style: { ...styles.error, marginTop: 6 } }, `${t('rulesetParseFailed')}: ${active.message}`);
   }
 
   if (ruleset === undefined) return null;
@@ -181,5 +271,43 @@ export function rulesetSection(deps: PanelSharedDeps, props: PanelRulesetProps):
         )
       : null,
     ruleset.available && reportRows.length === 0 ? h('p', { style: styles.note }, t('rulesetNoRules')) : null,
+    ruleset.coverage
+      ? h(
+          'div',
+          { style: { ...styles.note, ...styles.mono, marginTop: 8 } },
+          t('rulesetCoverage', {
+            applied: String(ruleset.coverage.applied),
+            checked: String(ruleset.coverage.checked),
+            unchecked: String(ruleset.coverage.unchecked),
+          }),
+        )
+      : null,
+    candidates !== undefined
+      ? h(
+          'div',
+          { style: { marginTop: 10 } },
+          h('h3', { style: { ...styles.sectionTitle, fontSize: 13, margin: '0 0 6px' } }, t('rulesetCandidatesTitle')),
+          candidates.length === 0
+            ? h('p', { style: styles.note }, t('rulesetNoCandidates'))
+            : candidates.map((candidate) =>
+                h(
+                  'div',
+                  { key: candidate.id, style: { ...styles.detail, marginBottom: 6 } },
+                  h(
+                    'div',
+                    { style: { display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                    h('strong', { style: { fontWeight: 500 } }, candidate.pattern || candidate.id),
+                    h(
+                      Button,
+                      { variant: 'outline', size: 'sm', disabled: checkBusy, onClick: () => void generateCheck(candidate) },
+                      t('rulesetGenerateCheck'),
+                    ),
+                  ),
+                  h('div', { style: { ...styles.note, wordBreak: 'break-word' } }, candidate.summary),
+                  suggestion?.candidateId === candidate.id ? suggestionBlock(candidate, suggestion.suggestion) : null,
+                ),
+              ),
+        )
+      : null,
   );
 }

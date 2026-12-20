@@ -28,6 +28,7 @@ import type {
   ReviewRunState,
   ReviewSettings,
   ReviewState,
+  RulesetCandidate,
   RulesetSettings,
   RulesetState,
   ScopedSettings,
@@ -42,6 +43,9 @@ import type {
   Translate,
   UiBag,
 } from './types.js';
+import type { RulesetSuggestion } from './logic.js';
+
+export type { RulesetSuggestion };
 
 /** Dependencies of the panel factory. */
 export interface PanelDeps {
@@ -203,11 +207,17 @@ export interface PanelRulesetProps {
   rulesetMessage: string | undefined;
   rulesetError: string | undefined;
   narrow: boolean;
+  candidates: RulesetCandidate[] | undefined;
+  suggestion: { candidateId: string; suggestion: RulesetSuggestion } | undefined;
+  checkBusy: boolean;
   setRuleset: PanelSetter<RulesetState | undefined>;
   setRulesetOpen: PanelSetter<boolean>;
   setRulesetBusy: PanelSetter<boolean>;
   setRulesetMessage: PanelSetter<string | undefined>;
   setRulesetError: PanelSetter<string | undefined>;
+  setRulesetCandidates: PanelSetter<RulesetCandidate[] | undefined>;
+  setRulesetSuggestion: PanelSetter<{ candidateId: string; suggestion: RulesetSuggestion } | undefined>;
+  setRulesetCheckBusy: PanelSetter<boolean>;
   get: PanelGet;
   send: PanelSend;
 }

@@ -61,3 +61,45 @@ export function isDueActive(filter: PanelFilter, tab: string): boolean {
 export function isVerdictActive(filter: PanelFilter, tab: string, verdict: string): boolean {
   return tab === 'promotions' && filter.verdict === verdict && !filter.q && !filter.state && filter.due !== true;
 }
+
+/** What a dsh-ruleset parse call suggests for one rule without a check. */
+export type RulesetSuggestion =
+  | { kind: 'bind'; bind: Record<string, unknown>; type: string; explanation: string; origin: string }
+  | { kind: 'semantic'; explanation: string; question: string; origin: string }
+  | { kind: 'error'; message: string };
+
+/** Narrow an unknown value to a record, or an empty record. */
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/**
+ * Turn one `/api/dsh-ruleset/parse` response into the panel's suggestion state.
+ *
+ * A mechanical bind is saveable; a semantic classification (or a response
+ * without a bind) stays display-only, so a semantic rule never receives a
+ * check invented to satisfy the audit.
+ */
+export function suggestionOf(response: unknown): RulesetSuggestion {
+  const envelope = asRecord(response);
+  if (envelope.ok !== true) {
+    const error = asRecord(envelope.error);
+    const message = typeof error.message === 'string' && error.message.length > 0 ? error.message : 'parse failed';
+    return { kind: 'error', message };
+  }
+  const value = asRecord(envelope.value);
+  const origin = typeof value.by === 'string' && value.by.length > 0 ? value.by : 'llm';
+  const explanation =
+    typeof value.explain === 'string' && value.explain.length > 0
+      ? value.explain
+      : typeof value.reason === 'string'
+        ? value.reason
+        : '';
+  const question = typeof value.question === 'string' ? value.question : '';
+  const bind = asRecord(value.bind);
+  const bindType = typeof bind.type === 'string' ? bind.type : '';
+  if (value.classification === 'semantic' || bindType.length === 0) {
+    return { kind: 'semantic', explanation, question, origin };
+  }
+  return { kind: 'bind', bind, type: bindType, explanation, origin };
+}

@@ -400,7 +400,19 @@ var en = {
   fieldReviewIncludeSkill: "Include skill rules in review",
   fieldReviewAutoApply: "Apply review decisions automatically",
   fieldReviewStaleDays: "Stale rule threshold (days)",
-  fieldReviewNotifyDue: "Announce due reviews"
+  fieldReviewNotifyDue: "Announce due reviews",
+  rulesetCoverage: "Coverage: {applied} applied, {checked} checked, {unchecked} without a check",
+  rulesetCandidatesTitle: "Rules without a check",
+  rulesetGenerateCheck: "Generate check",
+  rulesetCheckConfirm: "Save check",
+  rulesetCheckSaved: "Check saved and policy exported.",
+  rulesetCheckSavedAuditFailed: "Check saved and policy exported, but the audit failed.",
+  rulesetCheckSemantic: "This rule is semantic; it stays without a mechanical check.",
+  rulesetCheckType: "Type",
+  rulesetCheckExplanation: "Explanation",
+  rulesetCheckOrigin: "Origin",
+  rulesetParseFailed: "The ruleset could not parse this rule",
+  rulesetNoCandidates: "Every applied rule already carries a check."
 };
 
 // src/client/locales-pt.ts
@@ -760,7 +772,19 @@ var pt = {
   fieldReviewIncludeSkill: "Incluir regras de skill na revis\xE3o",
   fieldReviewAutoApply: "Aplicar decis\xF5es de revis\xE3o automaticamente",
   fieldReviewStaleDays: "Limiar de regra vencida (dias)",
-  fieldReviewNotifyDue: "Anunciar revis\xF5es vencidas"
+  fieldReviewNotifyDue: "Anunciar revis\xF5es vencidas",
+  rulesetCoverage: "Cobertura: {applied} aplicadas, {checked} com check, {unchecked} sem check",
+  rulesetCandidatesTitle: "Regras sem check",
+  rulesetGenerateCheck: "Gerar check",
+  rulesetCheckConfirm: "Salvar check",
+  rulesetCheckSaved: "Check salvo e pol\xEDtica exportada.",
+  rulesetCheckSavedAuditFailed: "Check salvo e pol\xEDtica exportada, mas a auditoria falhou.",
+  rulesetCheckSemantic: "Esta regra \xE9 sem\xE2ntica; ela fica sem check mec\xE2nico.",
+  rulesetCheckType: "Tipo",
+  rulesetCheckExplanation: "Explica\xE7\xE3o",
+  rulesetCheckOrigin: "Origem",
+  rulesetParseFailed: "O ruleset n\xE3o conseguiu interpretar esta regra",
+  rulesetNoCandidates: "Toda regra aplicada j\xE1 tem check."
 };
 
 // src/client/locales-es.ts
@@ -1120,7 +1144,19 @@ var es = {
   fieldReviewIncludeSkill: "Incluir reglas de skill en la revisi\xF3n",
   fieldReviewAutoApply: "Aplicar decisiones de revisi\xF3n autom\xE1ticamente",
   fieldReviewStaleDays: "Umbral de regla vencida (d\xEDas)",
-  fieldReviewNotifyDue: "Anunciar revisiones vencidas"
+  fieldReviewNotifyDue: "Anunciar revisiones vencidas",
+  rulesetCoverage: "Cobertura: {applied} aplicadas, {checked} con check, {unchecked} sin check",
+  rulesetCandidatesTitle: "Reglas sin check",
+  rulesetGenerateCheck: "Generar check",
+  rulesetCheckConfirm: "Guardar check",
+  rulesetCheckSaved: "Check guardado y pol\xEDtica exportada.",
+  rulesetCheckSavedAuditFailed: "Check guardado y pol\xEDtica exportada, pero la auditor\xEDa fall\xF3.",
+  rulesetCheckSemantic: "Esta regla es sem\xE1ntica; se queda sin check mec\xE1nico.",
+  rulesetCheckType: "Tipo",
+  rulesetCheckExplanation: "Explicaci\xF3n",
+  rulesetCheckOrigin: "Origen",
+  rulesetParseFailed: "El ruleset no pudo interpretar esta regla",
+  rulesetNoCandidates: "Toda regla aplicada ya tiene check."
 };
 
 // src/client/locales-zh.ts
@@ -1480,7 +1516,19 @@ var zh = {
   fieldReviewIncludeSkill: "\u590D\u5BA1\u5305\u542B\u6280\u80FD\u89C4\u5219",
   fieldReviewAutoApply: "\u81EA\u52A8\u5E94\u7528\u590D\u5BA1\u51B3\u5B9A",
   fieldReviewStaleDays: "\u89C4\u5219\u8FC7\u671F\u9608\u503C\uFF08\u5929\uFF09",
-  fieldReviewNotifyDue: "\u5BA3\u5E03\u5230\u671F\u590D\u5BA1"
+  fieldReviewNotifyDue: "\u5BA3\u5E03\u5230\u671F\u590D\u5BA1",
+  rulesetCoverage: "\u8986\u76D6\uFF1A{applied} \u6761\u5DF2\u5E94\u7528\uFF0C{checked} \u6761\u6709\u68C0\u67E5\uFF0C{unchecked} \u6761\u65E0\u68C0\u67E5",
+  rulesetCandidatesTitle: "\u5C1A\u65E0\u68C0\u67E5\u7684\u89C4\u5219",
+  rulesetGenerateCheck: "\u751F\u6210\u68C0\u67E5",
+  rulesetCheckConfirm: "\u4FDD\u5B58\u68C0\u67E5",
+  rulesetCheckSaved: "\u68C0\u67E5\u5DF2\u4FDD\u5B58\uFF0C\u7B56\u7565\u5DF2\u5BFC\u51FA\u3002",
+  rulesetCheckSavedAuditFailed: "\u68C0\u67E5\u5DF2\u4FDD\u5B58\u4E14\u7B56\u7565\u5DF2\u5BFC\u51FA\uFF0C\u4F46\u5BA1\u8BA1\u5931\u8D25\u3002",
+  rulesetCheckSemantic: "\u6B64\u89C4\u5219\u4E3A\u8BED\u4E49\u89C4\u5219\uFF0C\u4FDD\u6301\u65E0\u673A\u68B0\u68C0\u67E5\u3002",
+  rulesetCheckType: "\u7C7B\u578B",
+  rulesetCheckExplanation: "\u8BF4\u660E",
+  rulesetCheckOrigin: "\u6765\u6E90",
+  rulesetParseFailed: "\u89C4\u5219\u96C6\u65E0\u6CD5\u89E3\u6790\u6B64\u89C4\u5219",
+  rulesetNoCandidates: "\u6BCF\u6761\u5DF2\u5E94\u7528\u89C4\u5219\u90FD\u5DF2\u6709\u68C0\u67E5\u3002"
 };
 
 // src/client/locales.ts
@@ -1684,6 +1732,27 @@ function isDueActive(filter, tab) {
 }
 function isVerdictActive(filter, tab, verdict) {
   return tab === "promotions" && filter.verdict === verdict && !filter.q && !filter.state && filter.due !== true;
+}
+function asRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function suggestionOf(response) {
+  const envelope = asRecord(response);
+  if (envelope.ok !== true) {
+    const error = asRecord(envelope.error);
+    const message = typeof error.message === "string" && error.message.length > 0 ? error.message : "parse failed";
+    return { kind: "error", message };
+  }
+  const value = asRecord(envelope.value);
+  const origin = typeof value.by === "string" && value.by.length > 0 ? value.by : "llm";
+  const explanation = typeof value.explain === "string" && value.explain.length > 0 ? value.explain : typeof value.reason === "string" ? value.reason : "";
+  const question = typeof value.question === "string" ? value.question : "";
+  const bind = asRecord(value.bind);
+  const bindType = typeof bind.type === "string" ? bind.type : "";
+  if (value.classification === "semantic" || bindType.length === 0) {
+    return { kind: "semantic", explanation, question, origin };
+  }
+  return { kind: "bind", bind, type: bindType, explanation, origin };
 }
 
 // src/client/panel-shared.ts
@@ -2922,7 +2991,27 @@ function consolidateSection(deps, props) {
 function rulesetSection(deps, props) {
   const { h: h2, t } = deps;
   const { Button: Button2 } = deps.ui;
-  const { ruleset, rulesetOpen, rulesetBusy, rulesetMessage, rulesetError, narrow, setRuleset, setRulesetOpen, setRulesetBusy, setRulesetMessage, setRulesetError, get, send } = props;
+  const {
+    ruleset,
+    rulesetOpen,
+    rulesetBusy,
+    rulesetMessage,
+    rulesetError,
+    narrow,
+    candidates,
+    suggestion,
+    checkBusy,
+    setRuleset,
+    setRulesetOpen,
+    setRulesetBusy,
+    setRulesetMessage,
+    setRulesetError,
+    setRulesetCandidates,
+    setRulesetSuggestion,
+    setRulesetCheckBusy,
+    get,
+    send
+  } = props;
   async function refreshRuleset() {
     setRulesetError(void 0);
     try {
@@ -2930,11 +3019,13 @@ function rulesetSection(deps, props) {
     } catch (failure) {
       setRulesetError(errorMessage(failure));
     }
+    try {
+      const result = await get("/ruleset/candidates");
+      setRulesetCandidates(result?.items ?? []);
+    } catch {
+    }
   }
-  async function reAuditRuleset() {
-    setRulesetBusy(true);
-    setRulesetError(void 0);
-    setRulesetMessage(void 0);
+  async function auditRuleset() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6e4);
     try {
@@ -2948,14 +3039,26 @@ function rulesetSection(deps, props) {
       if (!response.ok || payload?.ok === false) {
         throw new Error(payload?.error?.message ?? t("httpError", { status: String(response.status) }));
       }
-      setRulesetMessage(t("rulesetAudited"));
-      await refreshRuleset();
+      return void 0;
     } catch (failure) {
-      setRulesetError(
-        errorName(failure) === "AbortError" ? t("rulesetAuditTimeout") : errorMessage(failure)
-      );
+      return errorName(failure) === "AbortError" ? t("rulesetAuditTimeout") : errorMessage(failure);
     } finally {
       clearTimeout(timer);
+    }
+  }
+  async function reAuditRuleset() {
+    setRulesetBusy(true);
+    setRulesetError(void 0);
+    setRulesetMessage(void 0);
+    try {
+      const problem = await auditRuleset();
+      if (problem === void 0) {
+        setRulesetMessage(t("rulesetAudited"));
+        await refreshRuleset();
+      } else {
+        setRulesetError(problem);
+      }
+    } finally {
       setRulesetBusy(false);
     }
   }
@@ -2972,6 +3075,65 @@ function rulesetSection(deps, props) {
     } finally {
       setRulesetBusy(false);
     }
+  }
+  async function generateCheck(candidate) {
+    setRulesetCheckBusy(true);
+    setRulesetError(void 0);
+    try {
+      const response = await fetch("/api/dsh-ruleset/parse", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: candidate.summary })
+      });
+      const payload = await response.json().catch(() => void 0);
+      setRulesetSuggestion({ candidateId: candidate.id, suggestion: suggestionOf(payload) });
+    } catch (failure) {
+      setRulesetSuggestion({ candidateId: candidate.id, suggestion: { kind: "error", message: errorMessage(failure) } });
+    } finally {
+      setRulesetCheckBusy(false);
+    }
+  }
+  async function saveCheck(candidate, bind) {
+    setRulesetCheckBusy(true);
+    setRulesetError(void 0);
+    setRulesetMessage(void 0);
+    try {
+      await send("/ruleset/check", { id: candidate.id, check: bind });
+      setRulesetSuggestion(void 0);
+      const problem = await auditRuleset();
+      setRulesetMessage(problem === void 0 ? t("rulesetCheckSaved") : t("rulesetCheckSavedAuditFailed"));
+      await refreshRuleset();
+    } catch (failure) {
+      setRulesetError(errorMessage(failure));
+    } finally {
+      setRulesetCheckBusy(false);
+    }
+  }
+  function suggestionBlock(candidate, active) {
+    if (active.kind === "bind") {
+      return h2(
+        "div",
+        { style: { marginTop: 6 } },
+        h2("span", { style: styles.mono }, `${t("rulesetCheckType")}: ${active.type}`),
+        active.explanation ? h2("div", { style: styles.note }, `${t("rulesetCheckExplanation")}: ${active.explanation}`) : null,
+        h2("div", { style: styles.note }, `${t("rulesetCheckOrigin")}: ${active.origin}`),
+        h2(
+          Button2,
+          { variant: "primary", size: "sm", disabled: checkBusy, onClick: () => void saveCheck(candidate, active.bind), style: { marginTop: 6 } },
+          t("rulesetCheckConfirm")
+        )
+      );
+    }
+    if (active.kind === "semantic") {
+      return h2(
+        "div",
+        { style: { marginTop: 6 } },
+        h2("p", { style: styles.note }, t("rulesetCheckSemantic")),
+        active.explanation ? h2("div", { style: styles.note }, `${t("rulesetCheckExplanation")}: ${active.explanation}`) : null,
+        active.question ? h2("div", { style: styles.note }, active.question) : null
+      );
+    }
+    return h2("div", { style: { ...styles.error, marginTop: 6 } }, `${t("rulesetParseFailed")}: ${active.message}`);
   }
   if (ruleset === void 0) return null;
   if (ruleset.enabled === false) return null;
@@ -3065,7 +3227,39 @@ function rulesetSection(deps, props) {
         )
       )
     ) : null,
-    ruleset.available && reportRows.length === 0 ? h2("p", { style: styles.note }, t("rulesetNoRules")) : null
+    ruleset.available && reportRows.length === 0 ? h2("p", { style: styles.note }, t("rulesetNoRules")) : null,
+    ruleset.coverage ? h2(
+      "div",
+      { style: { ...styles.note, ...styles.mono, marginTop: 8 } },
+      t("rulesetCoverage", {
+        applied: String(ruleset.coverage.applied),
+        checked: String(ruleset.coverage.checked),
+        unchecked: String(ruleset.coverage.unchecked)
+      })
+    ) : null,
+    candidates !== void 0 ? h2(
+      "div",
+      { style: { marginTop: 10 } },
+      h2("h3", { style: { ...styles.sectionTitle, fontSize: 13, margin: "0 0 6px" } }, t("rulesetCandidatesTitle")),
+      candidates.length === 0 ? h2("p", { style: styles.note }, t("rulesetNoCandidates")) : candidates.map(
+        (candidate) => h2(
+          "div",
+          { key: candidate.id, style: { ...styles.detail, marginBottom: 6 } },
+          h2(
+            "div",
+            { style: { display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+            h2("strong", { style: { fontWeight: 500 } }, candidate.pattern || candidate.id),
+            h2(
+              Button2,
+              { variant: "outline", size: "sm", disabled: checkBusy, onClick: () => void generateCheck(candidate) },
+              t("rulesetGenerateCheck")
+            )
+          ),
+          h2("div", { style: { ...styles.note, wordBreak: "break-word" } }, candidate.summary),
+          suggestion?.candidateId === candidate.id ? suggestionBlock(candidate, suggestion.suggestion) : null
+        )
+      )
+    ) : null
   );
 }
 
@@ -3115,6 +3309,9 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
     const [rulesetBusy, setRulesetBusy] = React2.useState(false);
     const [rulesetMessage, setRulesetMessage] = React2.useState(void 0);
     const [rulesetError, setRulesetError] = React2.useState(void 0);
+    const [rulesetCandidates, setRulesetCandidates] = React2.useState(void 0);
+    const [rulesetSuggestion, setRulesetSuggestion] = React2.useState(void 0);
+    const [rulesetCheckBusy, setRulesetCheckBusy] = React2.useState(false);
     const loadGeneration = React2.useRef(0);
     const loadAbort = React2.useRef(void 0);
     const [narrow, setNarrow] = React2.useState(() => {
@@ -3421,11 +3618,17 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       rulesetMessage,
       rulesetError,
       narrow,
+      candidates: rulesetCandidates,
+      suggestion: rulesetSuggestion,
+      checkBusy: rulesetCheckBusy,
       setRuleset,
       setRulesetOpen,
       setRulesetBusy,
       setRulesetMessage,
       setRulesetError,
+      setRulesetCandidates,
+      setRulesetSuggestion,
+      setRulesetCheckBusy,
       get,
       send
     };
