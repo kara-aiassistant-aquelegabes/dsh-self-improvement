@@ -153,7 +153,7 @@
 | --- | --- | --- | --- |
 | `read` | 19-19 | `file: string` | Read one repository file as UTF-8 text. |
 | `constantOf` | 33-37 | `name: string` | Read one single-quoted string constant declared in the client data source. |
-| `placeholders` | 62-64 | `text: string` | List the sorted {name} placeholders in one text. |
+| `placeholders` | 63-65 | `text: string` | List the sorted {name} placeholders in one text. |
 
 ### `recall.test.ts`
 

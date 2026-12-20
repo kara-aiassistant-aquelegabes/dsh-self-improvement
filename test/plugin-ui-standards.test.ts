@@ -44,6 +44,7 @@ const clientSources = [
   'src/client/data.ts',
   'src/client/shared.ts',
   'src/client/panel.ts',
+  'src/client/panel-header.ts',
   'src/client/panel-shared.ts',
   'src/client/panel-entries.ts',
   'src/client/panel-promotions.ts',
@@ -110,6 +111,7 @@ test('every literal t() key exists in all four dictionaries', () => {
   for (const file of [
     'src/client/entry.ts',
     'src/client/panel.ts',
+    'src/client/panel-header.ts',
     'src/client/panel-shared.ts',
     'src/client/panel-entries.ts',
     'src/client/panel-promotions.ts',
@@ -151,7 +153,7 @@ test('every literal t() key exists in all four dictionaries', () => {
 });
 
 test('UI follows the host locale and removes the panel-local language override', () => {
-  const panel = read('src/client/panel.ts');
+  const panel = read('src/client/panel.ts') + read('src/client/panel-header.ts');
   const judgePanel = read('src/client/panel-judge.ts');
   const settings = read('src/client/settings.ts') + read('src/client/settings-panels.ts');
   assert.equal(panel.includes('languageControl'), false);
@@ -171,7 +173,7 @@ test('UI follows the host locale and removes the panel-local language override',
 });
 
 test('settings marker and gear shortcut follow the standards helper', () => {
-  const panel = read('src/client/panel.ts');
+  const panel = read('src/client/panel.ts') + read('src/client/panel-header.ts');
   const settings = read('src/client/settings.ts');
   const index = read('src/client/entry.ts');
 
@@ -182,6 +184,11 @@ test('settings marker and gear shortcut follow the standards helper', () => {
   assert.match(panel, /setSettingsError\(t\('settingsUnavailable'\)\)/);
   assert.equal(panel.includes('data-self-improvement-settings'), false);
   assert.equal(panel.includes('openBundleSettings'), false);
+  assert.match(panel, /IconRefreshOutlineRegular/);
+  assert.match(panel, /icon: h\(IconRefreshOutlineRegular, \{ size: 18 \}\)/);
+  assert.match(panel, /'aria-label': t\('refresh'\)/);
+  assert.match(panel, /label: t\('refresh'\), side: 'bottom'/);
+  assert.equal(panel.includes("h(Button, { variant: 'outline', onClick: load }, t('refresh'))"), false);
   assert.match(panel, /'aria-label': t\('pluginSettings'\)/);
   assert.ok(panel.indexOf("t('refresh')") < panel.indexOf('data-plugin-settings-shortcut'), 'gear must be the last header control');
 
@@ -279,6 +286,7 @@ test('all controls use native atoms or the local searchable components', () => {
 
   const panel =
     read('src/client/panel.ts') +
+    read('src/client/panel-header.ts') +
     read('src/client/panel-shared.ts') +
     read('src/client/panel-entries.ts') +
     read('src/client/panel-promotions.ts') +
@@ -350,6 +358,7 @@ test('generated client bundle is current and exposes the standards markers', () 
   assert.match(bundle, /@deepseek-ai\/dsh-client-ui-primitives\/client/);
   assert.match(bundle, /data-plugin-settings-shortcut/);
   assert.match(bundle, /data-plugin-settings/);
+  assert.match(bundle, /IconRefreshOutlineRegular/);
   assert.match(bundle, /IconSettingsOutlineRegular/);
   assert.equal(bundle.includes('data-self-improvement-settings'), false);
   assert.equal(bundle.includes('openBundleSettings'), false);

@@ -13,8 +13,8 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `Icon` | 61-69 | none | Sidebar navigation icon of the panel. |
-| `apply` | 80-121 | `ctx: ClientContext, config?: ClientConfig` | Register the dictionaries and the panel, settings and main slots. |
+| `Icon` | 63-71 | none | Sidebar navigation icon of the panel. |
+| `apply` | 82-123 | `ctx: ClientContext, config?: ClientConfig` | Register the dictionaries and the panel, settings and main slots. |
 
 ### `logic.ts`
 
@@ -50,6 +50,12 @@
 | `entriesPane.openRow` | 62-82 | `row: LearningRow` | Toggle one entry row open, seeding the edit draft from the row, or close it when already open. |
 | `entriesPane.save` | 85-95 | `id: string` | Save the open entry draft, mark the row as saved, close the editor and reload the list. |
 | `entriesPane.remove` | 98-107 | `id: string` | Delete the entry by id, close the editor and reload the list. |
+
+### `panel-header.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `panelHeader` | 24-77 | `{ h, ui }: PanelHeaderDeps, props: PanelHeaderProps` | Render the panel header with its title, store line and icon-only actions. |
 
 ### `panel-judge.ts`
 
@@ -135,16 +141,16 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createPanel` | 22-398 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
-| `createPanel.Panel` | 28-395 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
-| `createPanel.Panel.update` | 87-87 | none | Sync the narrow layout flag from the current media query match. |
-| `createPanel.Panel.send` | 171-180 | `path: string, body: unknown` | POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. |
-| `createPanel.Panel.get` | 183-188 | `path: string` | GET a JSON payload from a panel endpoint, throwing on an error response. |
-| `createPanel.Panel.updateFilter` | 211-214 | `patch: Partial<PanelFilter>` | Merge a filter patch into the current filter and reset paging to the first page. |
-| `createPanel.Panel.applyEntries` | 217-223 | `patch: Partial<PanelFilter> = {}` | Switch to the entries tab with a fresh filter built from the patch and no open row. |
-| `createPanel.Panel.applyPromotions` | 226-232 | `patch: Partial<PanelFilter> = {}` | Switch to the promotions tab with a fresh filter built from the patch and no open row. |
-| `createPanel.Panel.applyAwaiting` | 235-241 | none | Switch to the awaiting tab with the empty filter and no open row. |
-| `createPanel.Panel.switchTab` | 244-248 | `next: string` | Switch to the named tab, applying that tab's default filter. |
+| `createPanel` | 23-368 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
+| `createPanel.Panel` | 29-365 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
+| `createPanel.Panel.update` | 88-88 | none | Sync the narrow layout flag from the current media query match. |
+| `createPanel.Panel.send` | 172-181 | `path: string, body: unknown` | POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. |
+| `createPanel.Panel.get` | 184-189 | `path: string` | GET a JSON payload from a panel endpoint, throwing on an error response. |
+| `createPanel.Panel.updateFilter` | 212-215 | `patch: Partial<PanelFilter>` | Merge a filter patch into the current filter and reset paging to the first page. |
+| `createPanel.Panel.applyEntries` | 218-224 | `patch: Partial<PanelFilter> = {}` | Switch to the entries tab with a fresh filter built from the patch and no open row. |
+| `createPanel.Panel.applyPromotions` | 227-233 | `patch: Partial<PanelFilter> = {}` | Switch to the promotions tab with a fresh filter built from the patch and no open row. |
+| `createPanel.Panel.applyAwaiting` | 236-242 | none | Switch to the awaiting tab with the empty filter and no open row. |
+| `createPanel.Panel.switchTab` | 245-249 | `next: string` | Switch to the named tab, applying that tab's default filter. |
 
 ### `searchable-multi-select.ts`
 

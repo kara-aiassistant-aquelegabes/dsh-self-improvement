@@ -11,6 +11,7 @@ import { awaitingView, promotionsPane } from './panel-promotions.js';
 import { judgeSection, runJudge } from './panel-judge.js';
 import { consolidateSection, openConsolidate, openReview, reviewSection } from './panel-review.js';
 import { rulesetSection } from './panel-ruleset.js';
+import { panelHeader } from './panel-header.js';
 import type {
   ApiErrorPayload, ConsolidateState, EntryDraft, EntryListPayload, JudgeConfig, JudgeRunResult,
   JudgeState, LearningRow, PanelDeps, PanelFilter, PanelProps, PanelSharedDeps, ProbeState,
@@ -22,7 +23,7 @@ import type { RulesetSuggestion } from './panel-types.js';
 export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps): (
   props: PanelProps,
 ) => React.ReactElement {
-  const { Button, Tooltip, SegmentedTabs, IconSettingsOutlineRegular } = ui;
+  const { Button, SegmentedTabs } = ui;
 
   /** Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. */
   function Panel({ t, refreshSeconds, openSettings }: PanelProps): React.ReactElement {
@@ -304,40 +305,9 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     return h(
       'div',
       { style: { ...styles.page, ...(narrow ? { padding: '14px 14px 32px' } : {}) }, 'data-self-improvement-panel': true },
-      h(
-        'div',
-        { style: { ...styles.head, ...(narrow ? { flexDirection: 'column', alignItems: 'stretch' } : {}) } },
-        h(
-          'div',
-          null,
-          h('h1', { style: styles.title }, t('title')),
-          h('p', { style: styles.sub }, t(agentMode ? 'agentSubtitle' : 'subtitle')),
-          stats === undefined
-            ? null
-            : h('p', { style: { ...styles.sub, ...styles.mono } }, `${t('store')}: ${stats.dir}`),
-        ),
-        h(
-          'div',
-          { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-          loading ? h('span', { style: styles.pill }, t('indexing')) : null,
-          h(Button, { variant: 'outline', onClick: load }, t('refresh')),
-          h(
-            Tooltip,
-            { label: t('pluginSettings'), side: 'bottom' },
-            h(Button, { variant: 'ghost', 'aria-label': t('pluginSettings'), 'data-plugin-settings-shortcut': true, icon: h(IconSettingsOutlineRegular, { size: 18 }),
-              onClick: () => {
-                setSettingsError(undefined);
-                let opened = false;
-                try {
-                  opened = typeof openSettings === 'function' && openSettings() === true;
-                } catch {
-                  opened = false;
-                }
-                if (!opened) setSettingsError(t('settingsUnavailable'));
-              },
-            }),
-          ),
-        ),
+      panelHeader(
+        { h, ui },
+        { t, narrow, loading, agentMode, storeDir: stats?.dir, load, openSettings, setSettingsError },
       ),
 
       settingsError === undefined
