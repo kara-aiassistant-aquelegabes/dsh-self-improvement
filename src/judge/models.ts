@@ -202,9 +202,9 @@ export async function listJudgeModels(llm: JudgeCatalogService | undefined | nul
   for (const provider of providers) {
     const entry: JudgeProviderCatalog = { id: provider.id, name: provider.name ?? provider.id, models: [] };
     try {
-      // A missing `listModels` throws here and is reported per provider, as before.
-      const listModels = llm.listModels as (providerId: string) => Promise<JudgeModelInfo[] | undefined>;
-      const models = await listModels(provider.id);
+      // Call the method on the service object: the host implementation reads its own registry through `this`.
+      if (typeof llm.listModels !== 'function') throw new Error('llm.listModels is not available');
+      const models = await llm.listModels(provider.id);
       entry.models = (models ?? []).map((model) => ({ id: model.id, name: model.name ?? model.id }));
     } catch (error) {
       entry.problem = errorMessage(error).slice(0, 200);
