@@ -196,3 +196,58 @@ test('a rule past its review date produces one review notice per session', () =>
   fake.emit('agent/turn-stopping', { agent, turn: 2 });
   assert.equal(steered.length, 1, 'the notice is once per session');
 });
+
+test('mount reconciles checked applied promotions into an empty policy exactly once', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-ruleset-'));
+  const dshHome = path.join(root, 'dsh');
+  const dir = path.join(root, 'store');
+  fs.mkdirSync(path.join(dshHome, 'workspace'), { recursive: true });
+  const policyPath = path.join(dshHome, 'workspace', 'policy.yaml');
+  fs.writeFileSync(policyPath, `${JSON.stringify({ version: 1, rules: [] }, null, 2)}\n`);
+  const store = openStore({ dir });
+  store.ensure();
+  const entry = store.log({
+    type: 'correction',
+    pattern: 'mount-reconcile-check',
+    summary: 'A checked rule waiting for its first export.',
+    details: 'Seeded before mount.',
+    action: 'Read the exit code first.',
+  }).entry;
+  const record = store.proposePromotion(entry.id, {
+    target: 'agents-global',
+    rule: 'Read the exit code first.',
+    check: JSON.stringify({ type: 'regex', sources: 'commands', pattern: '^git push', target: 'cmd' }),
+    snippet: '- Read the exit code first.',
+  });
+  store.update(record.id, { state: 'applied' });
+  const previousHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = dshHome;
+  try {
+    /** Mount the plugin once against the seeded home and store. */
+    const mountOnce = (): void => {
+      const fake = fakeContext();
+      resetLiveConfig();
+      // The fake implements only the host surface apply reads here, so it cannot structurally satisfy PluginContext.
+      apply(fake.ctx as unknown as PluginContext, {
+        dataDir: dir,
+        exposeSkill: false,
+        ruleset: { enabled: true, autoExport: true, exportOnlyChecked: true },
+      });
+    };
+    mountOnce();
+    const policy = JSON.parse(fs.readFileSync(policyPath, 'utf8')) as { rules: { id: string }[] };
+    assert.ok(policy.rules.some((rule) => rule.id.startsWith('si-')), 'the checked promotion must reach the empty policy on mount');
+    const mtime = fs.statSync(policyPath).mtimeMs;
+    const backupsAfterFirst = fs.readdirSync(path.join(dshHome, 'workspace')).filter((name) => name.includes('.bak-'));
+    mountOnce();
+    assert.equal(fs.statSync(policyPath).mtimeMs, mtime, 'a second mount must not rewrite an unchanged policy');
+    assert.deepEqual(
+      fs.readdirSync(path.join(dshHome, 'workspace')).filter((name) => name.includes('.bak-')),
+      backupsAfterFirst,
+      'a second mount must not add another backup',
+    );
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+  }
+});

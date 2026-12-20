@@ -47,6 +47,7 @@ const VERSION = (() => {
         return 'unknown';
     }
 })();
+/** Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. */
 /**
  * @param {object} ctx
  * @param {object} applied - configuration from the patch.
@@ -56,6 +57,7 @@ export function apply(ctx, applied) {
     // The loader hands apply the parsed configuration; anything else is treated
     // as an empty object and the schema defaults in live reads take over.
     const fallbackConfig = (applied !== null && typeof applied === 'object' ? applied : {});
+    /** Return the effective plugin configuration, reading live overrides over the applied fallback. */
     const configOf = () => liveConfig(ctx, name, fallbackConfig);
     const start = configOf();
     const dshHome = resolveDshHome();
@@ -115,11 +117,18 @@ export function apply(ctx, applied) {
         }
     }
     maintenancePass();
+    // Reconcile once on mount: promotions applied before a policy existed (or
+    // while the policy file was emptied) reach the ruleset without waiting for
+    // the next application. The export is idempotent, so a policy already in
+    // sync costs no write, no backup and no stale-audit reminder.
+    if (storeProblem === undefined)
+        rulesetAutoExport();
     const safeStore = guard(store, () => storeProblem);
     // The judge talks to two optional services: the model service for the text
     // stage and the default-model selection for the default judge. Both are read
     // through `ctx.get`, and both may be absent in a bare composition.
     const llmOf = () => readService(ctx, 'llm');
+    /** Read the host's current default-model selection for the default judge, returning undefined when that service is unavailable. */
     const defaultModelOf = () => {
         try {
             const service = readService(ctx, 'agentDefaultModel');
@@ -129,6 +138,7 @@ export function apply(ctx, applied) {
             return undefined;
         }
     };
+    /** Resolve a named credential through the host credentials service, returning undefined when it is absent or malformed. */
     const resolveCredential = async (credentialName) => {
         try {
             const credentials = readService(ctx, 'credentials');
@@ -153,6 +163,7 @@ export function apply(ctx, applied) {
         scrub,
         logger,
         onAutoResult: (item, result) => {
+            /** Forward one notice to the session watch for delivery to a session when it is known. */
             const notify = (sessionId, text) => watchRef?.notify(sessionId, text);
             const agentMode = configOf()?.promotion?.mode === 'agent';
             for (const entry of result?.judged ?? []) {
@@ -196,6 +207,7 @@ export function apply(ctx, applied) {
     // pays no context for it.
     const systemPrompt = readService(ctx, 'systemPrompt');
     if (typeof systemPrompt?.section === 'function') {
+        /** Register the recall system-prompt section that injects relevant stored lessons into a turn. */
         const register = () => systemPrompt.section({
             name: 'self-improvement:recall',
             // 9000 is the reserved DELIVERABLE_FILE_REFERENCES slot; the nudge after
@@ -221,6 +233,7 @@ export function apply(ctx, applied) {
     // touches a matching file. The section is per session, so two tabs cannot leak
     // each other's rules.
     if (typeof systemPrompt?.section === 'function') {
+        /** Register the scoped-rules system-prompt section that injects rules activated in the current session. */
         const registerScoped = () => systemPrompt.section({
             name: 'self-improvement:scoped',
             order: 9100,

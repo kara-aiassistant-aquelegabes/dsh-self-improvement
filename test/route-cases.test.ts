@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { RuleReviewItem } from '../dist/judge/prompt.js';
@@ -211,4 +212,93 @@ test('the entries route accepts kind and returns the split counters', async () =
   const summary = await (await fetch(`${base}/summary`)).json();
   assert.equal(summary.stats.entriesTotal, 1);
   assert.equal(summary.stats.promotions.byState.applied, 1);
+});
+
+const RULESET_CHECK = { type: 'regex', sources: 'commands', pattern: '^git push', target: 'cmd' };
+
+/** Seed one promotion in the given state, with or without a check. */
+function seedPromotion(
+  store: Awaited<ReturnType<typeof start>>['store'],
+  pattern: string,
+  options: { state: string; check?: string } = { state: 'applied' },
+): string {
+  const seeded = store.log({
+    type: 'correction',
+    pattern,
+    summary: `Rule for ${pattern}.`,
+    details: 'Seeded for the ruleset route tests.',
+    action: `Follow ${pattern}.`,
+  }).entry;
+  const record = store.proposePromotion(seeded.id, {
+    target: 'agents-global',
+    rule: `Follow ${pattern}.`,
+    snippet: `- Follow ${pattern}.`,
+    ...(options.check !== undefined ? { check: options.check } : {}),
+  });
+  store.update(record.id, { state: options.state });
+  return record.id;
+}
+
+/** POST one JSON body to a panel route. */
+async function postJson(base: string, route: string, body: unknown): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const response = await fetch(`${base}${route}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, payload: (await response.json()) as Record<string, unknown> };
+}
+
+test('GET /ruleset includes coverage and candidates list unchecked applied promotions', async () => {
+  const { base, store } = await start();
+  seedPromotion(store, 'coverage-checked', { state: 'applied', check: JSON.stringify(RULESET_CHECK) });
+  const unchecked = seedPromotion(store, 'coverage-unchecked', { state: 'applied' });
+  const verified = seedPromotion(store, 'coverage-verified', { state: 'verified' });
+  seedPromotion(store, 'coverage-pending', { state: 'pending', check: JSON.stringify(RULESET_CHECK) });
+  const status = await (await fetch(`${base}/ruleset`)).json();
+  assert.deepEqual(status.coverage, { applied: 3, checked: 1, unchecked: 2 });
+  const candidates = await (await fetch(`${base}/ruleset/candidates`)).json();
+  assert.deepEqual(
+    (candidates.items as { id: string }[]).map((item) => item.id),
+    [unchecked, verified],
+  );
+});
+
+test('POST /ruleset/check saves the check and exports the policy', async () => {
+  const { base, store, dir } = await start();
+  const id = seedPromotion(store, 'check-save', { state: 'applied' });
+  const { status, payload } = await postJson(base, '/ruleset/check', { id, check: RULESET_CHECK });
+  assert.equal(status, 200);
+  assert.equal(payload.saved, true);
+  assert.equal(payload.exported, true);
+  assert.match(store.get(id)?.check ?? '', /regex/);
+  const policy = JSON.parse(fs.readFileSync(path.join(dir, 'workspace', 'policy.yaml'), 'utf8')) as { rules: { observe: { bind?: { type?: string } } }[] };
+  assert.ok(policy.rules.some((rule) => rule.observe.bind?.type === 'regex'));
+});
+
+test('POST /ruleset/check reports an export failure without rolling back the saved check', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ruleset-check-home-'));
+  fs.writeFileSync(path.join(home, 'workspace'), 'not a directory');
+  const { base, store } = await start({ dshHome: home });
+  const id = seedPromotion(store, 'check-export-fails', { state: 'applied' });
+  const { status, payload } = await postJson(base, '/ruleset/check', { id, check: RULESET_CHECK });
+  assert.equal(status, 200);
+  assert.equal(payload.saved, true);
+  assert.equal(payload.exported, false);
+  assert.equal(typeof payload.exportError, 'string');
+  assert.match(store.get(id)?.check ?? '', /regex/);
+});
+
+test('POST /ruleset/check refuses pending, missing and malformed checks', async () => {
+  const { base, store } = await start();
+  const pending = seedPromotion(store, 'check-pending', { state: 'pending' });
+  const applied = seedPromotion(store, 'check-malformed', { state: 'applied' });
+  const refusedState = await postJson(base, '/ruleset/check', { id: pending, check: RULESET_CHECK });
+  assert.equal(refusedState.status, 400);
+  assert.equal((refusedState.payload.error as { code: string }).code, 'bad-state');
+  const missing = await postJson(base, '/ruleset/check', { id: 'PMO-404', check: RULESET_CHECK });
+  assert.equal(missing.status, 404);
+  const malformed = await postJson(base, '/ruleset/check', { id: applied, check: { pattern: '^git push' } });
+  assert.equal(malformed.status, 400);
+  assert.equal((malformed.payload.error as { code: string }).code, 'bad-body');
 });

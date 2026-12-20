@@ -16,3 +16,17 @@ export declare function rulesetExport(deps: RouteDeps): {
     status: number;
     payload: unknown;
 };
+/** GET /ruleset/candidates: applied or verified promotions that carry no check yet. */
+export declare function rulesetCandidatesRoute(deps: RouteDeps): {
+    status: number;
+    payload: unknown;
+};
+/**
+ * POST /ruleset/check: attach a generated check to one applied promotion,
+ * save it in the store, then export the policy. An export failure never
+ * rolls the saved check back; the payload says so instead.
+ */
+export declare function rulesetSaveCheck(deps: RouteDeps, body: Record<string, unknown>): {
+    status: number;
+    payload: unknown;
+};

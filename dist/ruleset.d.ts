@@ -15,7 +15,7 @@
  *
  * @module dsh-self-improvement/ruleset
  */
-import type { LoggerLike, StoreLike } from './types.js';
+import type { EntryRow, LoggerLike, StoreLike } from './types.js';
 export { readRulesetReport, reportSummary, rulesetFreshness, rulesetPaths } from './ruleset-report.js';
 export type { ReportSummary, ReportSummaryRow, RulesetFreshness, RulesetPaths, RulesetReportResult } from './ruleset-report.js';
 /** Options of `buildRulesetPolicy` and `exportRulesetPolicy`. */
@@ -48,6 +48,7 @@ export interface RulesetPolicy {
 /** Result of `exportRulesetPolicy`. */
 export interface RulesetExportResult {
     written: boolean;
+    unchanged?: boolean;
     path: string;
     merged: boolean;
     sidecar?: boolean;
@@ -58,7 +59,21 @@ export interface RulesetExportResult {
         reason: string;
     }[];
     removed: string[];
+    preserved: string[];
     instructions: string;
+}
+/** How many applied or verified promotions carry a ruleset check. */
+export interface RulesetCoverage {
+    applied: number;
+    checked: number;
+    unchecked: number;
+}
+/** One applied or verified promotion that carries no check yet. */
+export interface RulesetCandidate {
+    id: string;
+    pattern: string;
+    summary: string;
+    state: string;
 }
 /**
  * Normalize an optional predicate for a rule. The value is the bind object from
@@ -71,12 +86,35 @@ export declare function normalizeCheck(value: unknown): string | undefined;
  * A rule without a check is exported without a bind: dsh-ruleset keeps it
  * `unknown`, which is the correct outcome for a semantic rule.
  */
+/**
+ * Every promotion in the store, paging past the search page cap of 200.
+ *
+ * @param store - the learning store.
+ * @returns all promotion rows in store order.
+ */
+export declare function allPromotions(store: StoreLike): EntryRow[];
 export declare function buildRulesetPolicy(store: StoreLike, options?: RulesetExportOptions): RulesetPolicy;
+/**
+ * Count check coverage over every applied or verified promotion.
+ *
+ * @param store - the learning store.
+ * @returns totals of applied promotions, with and without a check.
+ */
+export declare function rulesetCoverage(store: StoreLike): RulesetCoverage;
+/**
+ * Applied or verified promotions that carry no check yet, ordered by id.
+ *
+ * @param store - the learning store.
+ * @returns candidate rows for the panel's check workflow.
+ */
+export declare function rulesetCandidates(store: StoreLike): RulesetCandidate[];
 /**
  * Write the policy for the ruleset.
  *
  * - no policy: writes JSON (valid YAML) to the policy path;
- * - a JSON policy: merges the `si-` rules and backs up the old file;
- * - a YAML policy: writes a sidecar and never touches the user's file.
+ * - a JSON policy: merges the managed rules and backs up the old file, but
+ *   only when the merged content actually differs from what is on disk;
+ * - a YAML policy: writes a sidecar and never touches the user's file, with
+ *   the same no-change skip when the sidecar already matches.
  */
 export declare function exportRulesetPolicy(dshHome: string, store: StoreLike, logger?: LoggerLike, options?: RulesetExportOptions): RulesetExportResult;

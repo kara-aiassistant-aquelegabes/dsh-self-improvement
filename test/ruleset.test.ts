@@ -155,7 +155,7 @@ test('applyPromotion calls the post-apply hook after settling the records', () =
 });
 
 
-test('an old unbound managed rule is removed and a ruleset edit is preserved as a conflict', () => {
+test('a foreign si- rule without managed metadata is preserved and a ruleset edit is preserved as a conflict', () => {
   const { dshHome, store } = setup();
   const { policy: policyPath } = rulesetPaths(dshHome);
   exportRulesetPolicy(dshHome, store);
@@ -166,8 +166,8 @@ test('an old unbound managed rule is removed and a ruleset edit is preserved as 
   fs.writeFileSync(policyPath, JSON.stringify(policy, null, 2));
   const result = exportRulesetPolicy(dshHome, store);
   assert.equal(result.conflicts.length, 1);
-  assert.equal(result.removed.includes('si-old-unbound'), true);
+  assert.equal(result.removed.includes('si-old-unbound'), false);
   const after = JSON.parse(fs.readFileSync(policyPath, 'utf8')) as { rules: { id: string; text: string }[] };
-  assert.equal(after.rules.some((rule) => rule.id === 'si-old-unbound'), false);
+  assert.equal(after.rules.some((rule) => rule.id === 'si-old-unbound'), true);
   assert.equal(after.rules.find((rule) => rule.id === managed.id)!.text, 'Edited in the ruleset panel.');
 });

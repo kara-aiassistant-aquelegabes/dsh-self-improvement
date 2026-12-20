@@ -20,7 +20,7 @@ import { StoreError } from './store.js';
 import { applyAccepted, judgeEligible, keepApplied, retireApplied, reviewCandidates, reviseApplied } from './review.js';
 import { clusterEntries } from './consolidate.js';
 import { configOf, fail, readJson, send, strField, trusted } from './route-http.js';
-import { rulesetStatus, rulesetExport } from './route-ruleset.js';
+import { rulesetStatus, rulesetExport, rulesetCandidatesRoute, rulesetSaveCheck } from './route-ruleset.js';
 import { judgeStatus, judgeOp } from './route-judge.js';
 import type { JudgeConfigFile, JudgeRunResult, ReviewRulesResult, RouteJudge } from './route-judge.js';
 import type { ConfigShape, EntryPatch, LoggerLike, StoreLike } from './types.js';
@@ -145,6 +145,10 @@ async function get(url: URL, res: ServerResponse, deps: RouteDeps): Promise<void
       const { status, payload } = rulesetStatus(deps);
       return send(res, status, payload);
     }
+    if (route === '/ruleset/candidates') {
+      const { status, payload } = rulesetCandidatesRoute(deps);
+      return send(res, status, payload);
+    }
     if (route === '/review') {
       const config = configOf(deps);
       if (config.review?.enabled === false) {
@@ -265,6 +269,10 @@ async function post(url: URL, req: IncomingMessage, res: ServerResponse, deps: R
     }
     if (route === '/ruleset/export') {
       const { status, payload } = rulesetExport(deps);
+      return send(res, status, payload);
+    }
+    if (route === '/ruleset/check') {
+      const { status, payload } = rulesetSaveCheck(deps, body);
       return send(res, status, payload);
     }
     if (route === '/review') {

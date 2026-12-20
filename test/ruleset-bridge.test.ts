@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { buildRulesetPolicy, exportRulesetPolicy, rulesetPaths } from '../dist/ruleset.js';
+import * as rulesetBridge from '../dist/ruleset.js';
 import type { LoggerLike, StoreLike } from '../dist/types.js';
 
 /** One applied promotion row, narrowed to the fields the bridge reads. */
@@ -75,4 +76,68 @@ test('export pages past the 200-entry store cap', () => {
   }));
   const policy = buildRulesetPolicy(stubStore(promotions), { onlyChecked: true });
   assert.equal(policy.rules.length, 205);
+});
+
+test('a managed rule whose promotion record vanished is preserved and reported', () => {
+  const { dshHome } = tempHome();
+  const { policy: policyPath } = rulesetPaths(dshHome);
+  const managedRule = {
+    id: 'si-alpha-beta-pmo-9',
+    kind: 'protocol',
+    title: 'alpha-beta',
+    text: 'Do alpha.',
+    observe: { metric: 'alpha-beta', expect: 0, bind: JSON.parse(CHECK) as unknown },
+    meta: { managedBy: 'dsh-self-improvement', source: 'PMO-9' },
+  };
+  fs.writeFileSync(policyPath, `${JSON.stringify({ version: 1, rules: [managedRule] }, null, 2)}\n`);
+  const result = exportRulesetPolicy(dshHome, stubStore([]), null as unknown as LoggerLike, { onlyChecked: true });
+  assert.deepEqual(result.preserved, ['si-alpha-beta-pmo-9']);
+  assert.equal(result.removed.includes('si-alpha-beta-pmo-9'), false);
+  assert.ok(result.conflicts.some((conflict) => conflict.id === 'si-alpha-beta-pmo-9'));
+  const after = JSON.parse(fs.readFileSync(policyPath, 'utf8')) as { rules: { id: string }[] };
+  assert.ok(after.rules.some((rule) => rule.id === 'si-alpha-beta-pmo-9'));
+});
+
+test('a rejected promotion removes its managed rule from the policy', () => {
+  const { dshHome } = tempHome();
+  const { policy: policyPath } = rulesetPaths(dshHome);
+  const managedRule = {
+    id: 'si-alpha-beta-pmo-9',
+    kind: 'protocol',
+    title: 'alpha-beta',
+    text: 'Do alpha.',
+    observe: { metric: 'alpha-beta', expect: 0, bind: JSON.parse(CHECK) as unknown },
+    meta: { managedBy: 'dsh-self-improvement', source: 'PMO-9' },
+  };
+  fs.writeFileSync(policyPath, `${JSON.stringify({ version: 1, rules: [managedRule] }, null, 2)}\n`);
+  const rejected: StubPromotion = { id: 'PMO-9', pattern: 'alpha-beta', summary: 'Do alpha.', state: 'rejected', check: CHECK };
+  const result = exportRulesetPolicy(dshHome, stubStore([rejected]), null as unknown as LoggerLike, { onlyChecked: true });
+  assert.deepEqual(result.removed, ['si-alpha-beta-pmo-9']);
+  const after = JSON.parse(fs.readFileSync(policyPath, 'utf8')) as { rules: { id: string }[] };
+  assert.equal(after.rules.some((rule) => rule.id === 'si-alpha-beta-pmo-9'), false);
+});
+
+test('coverage counts applied and verified promotions by check presence', () => {
+  const promotions: StubPromotion[] = [
+    { id: 'PMO-1', pattern: 'one-checked', summary: 'One.', state: 'applied', check: CHECK },
+    { id: 'PMO-2', pattern: 'two-unchecked', summary: 'Two.', state: 'applied', check: '' },
+    { id: 'PMO-3', pattern: 'three-unchecked', summary: 'Three.', state: 'verified', check: '' },
+    { id: 'PMO-4', pattern: 'four-pending', summary: 'Four.', state: 'pending', check: CHECK },
+    { id: 'PMO-5', pattern: 'five-rejected', summary: 'Five.', state: 'rejected', check: '' },
+  ];
+  assert.deepEqual(rulesetBridge.rulesetCoverage(stubStore(promotions)), { applied: 3, checked: 1, unchecked: 2 });
+});
+
+test('candidates lists applied or verified promotions without a check', () => {
+  const promotions: StubPromotion[] = [
+    { id: 'PMO-1', pattern: 'one-checked', summary: 'One.', state: 'applied', check: CHECK },
+    { id: 'PMO-2', pattern: 'two-unchecked', summary: 'Two.', state: 'applied', check: '' },
+    { id: 'PMO-3', pattern: 'three-unchecked', summary: 'Three.', state: 'verified', check: '' },
+    { id: 'PMO-4', pattern: 'four-pending', summary: 'Four.', state: 'pending', check: '' },
+  ];
+  const candidates = rulesetBridge.rulesetCandidates(stubStore(promotions));
+  assert.deepEqual(
+    candidates.map((candidate) => candidate.id),
+    ['PMO-2', 'PMO-3'],
+  );
 });

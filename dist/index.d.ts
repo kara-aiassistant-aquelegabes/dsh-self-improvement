@@ -22,6 +22,7 @@ export { Config, setConfig, setLanguage, setPromotionMode, settingsReport };
 export declare const name = "self-improvement";
 /** Services the plugin cannot work without. */
 export declare const inject: string[];
+/** Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. */
 /**
  * @param {object} ctx
  * @param {object} applied - configuration from the patch.

@@ -19,25 +19,13 @@
 import { StoreError } from './store.js';
 import { applyAccepted, judgeEligible, keepApplied, retireApplied, reviewCandidates, reviseApplied } from './review.js';
 import { clusterEntries } from './consolidate.js';
-import { fail, readJson, send, trusted } from './route-http.js';
-import { rulesetStatus, rulesetExport } from './route-ruleset.js';
+import { configOf, fail, readJson, send, strField, trusted } from './route-http.js';
+import { rulesetStatus, rulesetExport, rulesetCandidatesRoute, rulesetSaveCheck } from './route-ruleset.js';
 import { judgeStatus, judgeOp } from './route-judge.js';
 export { readJudgeLog } from './judge/log.js';
 /** Route prefix registered on the host web server. */
 export const PREFIX = '/self-improvement';
-/** Resolve the effective configuration from a function or a plain object. */
-function configOf(deps) {
-    if (typeof deps.config === 'function')
-        return deps.config();
-    // A missing object reads as an empty configuration; every access below is
-    // optional-chained, exactly as the untyped handler behaved.
-    return deps.config ?? {};
-}
-/** Read one string field from a JSON body, or undefined when absent or not a string. */
-function strField(body, key) {
-    const value = body[key];
-    return typeof value === 'string' ? value : undefined;
-}
+/** Build the panel HTTP handler, rejecting bad URLs, unknown prefixes and untrusted origins before dispatching GET or POST requests. */
 /**
  * @param {object} deps
  * @param {object} deps.store
@@ -51,6 +39,7 @@ function strField(body, key) {
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
  */
 export function createRouteHandler(deps) {
+    /** Handle one panel request by parsing its URL, checking the prefix and origin, and dispatching to GET or POST. */
     return async function handler(req, res) {
         let url;
         try {
@@ -73,6 +62,7 @@ export function createRouteHandler(deps) {
         return send(res, 405, { error: { code: 'method-not-allowed', message: 'use GET or POST' } });
     };
 }
+/** Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status. */
 /**
  * @param {URL} url @param {object} res @param {object} deps
  */
@@ -134,6 +124,10 @@ async function get(url, res, deps) {
             const { status, payload } = rulesetStatus(deps);
             return send(res, status, payload);
         }
+        if (route === '/ruleset/candidates') {
+            const { status, payload } = rulesetCandidatesRoute(deps);
+            return send(res, status, payload);
+        }
         if (route === '/review') {
             const config = configOf(deps);
             if (config.review?.enabled === false) {
@@ -180,6 +174,7 @@ async function get(url, res, deps) {
         return fail(res, error, deps.logger);
     }
 }
+/** Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations. */
 /**
  * @param {URL} url @param {object} req @param {object} res @param {object} deps
  */
@@ -262,6 +257,10 @@ async function post(url, req, res, deps) {
         }
         if (route === '/ruleset/export') {
             const { status, payload } = rulesetExport(deps);
+            return send(res, status, payload);
+        }
+        if (route === '/ruleset/check') {
+            const { status, payload } = rulesetSaveCheck(deps, body);
             return send(res, status, payload);
         }
         if (route === '/review') {

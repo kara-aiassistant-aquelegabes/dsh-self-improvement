@@ -133,6 +133,12 @@ export function apply(ctx: PluginContext, applied?: unknown): void {
 
   maintenancePass();
 
+  // Reconcile once on mount: promotions applied before a policy existed (or
+  // while the policy file was emptied) reach the ruleset without waiting for
+  // the next application. The export is idempotent, so a policy already in
+  // sync costs no write, no backup and no stale-audit reminder.
+  if (storeProblem === undefined) rulesetAutoExport();
+
   const safeStore = guard(store, () => storeProblem);
 
   // The judge talks to two optional services: the model service for the text

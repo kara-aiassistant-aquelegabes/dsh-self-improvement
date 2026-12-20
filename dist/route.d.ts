@@ -23,6 +23,7 @@ export interface RouteDeps {
     setConfig?: (patch: Record<string, unknown>) => Promise<unknown>;
     onApplied?: () => void;
 }
+/** Build the panel HTTP handler, rejecting bad URLs, unknown prefixes and untrusted origins before dispatching GET or POST requests. */
 /**
  * @param {object} deps
  * @param {object} deps.store
