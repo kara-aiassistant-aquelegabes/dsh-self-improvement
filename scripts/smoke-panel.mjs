@@ -20,6 +20,7 @@ if (!url) {
   process.exit(0);
 }
 
+/** Resolve an existing Chromium executable from the environment, Playwright or its cache. */
 function chromiumPath() {
   const candidates = [process.env.DSH_CHROMIUM, chromium.executablePath()];
   const cache = path.join(os.homedir(), '.cache', 'ms-playwright');
@@ -42,6 +43,7 @@ page.on('console', (message) => {
   if (message.type() === 'error') errors.push(`console: ${message.text()}`);
 });
 
+/** Throw with the given message when the condition does not hold. */
 function check(condition, message) {
   if (!condition) throw new Error(message);
 }
