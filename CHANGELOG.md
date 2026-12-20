@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.9.0 - 2026-12-20
+
+TypeScript migration, plugin-standards alignment and the ruleset bridge fix
+(issue #30). 289 tests before this release; 307 after.
+
+### TypeScript and layout
+
+- **Strict TypeScript everywhere.** Host, browser client and tests are
+  TypeScript under `src/`; `dist/` carries the generated build output and the
+  lazy-CJS client bundle, committed so a tag install needs no build step.
+  Node 24 is now required (`engines.node >=24`), verified by CI with
+  `npm ci`, a lockfile-link guard and a dist-freshness check. The old Node
+  20/22 matrix is gone.
+- **Standards alignment.** Minimal `PluginContext` with one typed
+  `readService` accessor, no `any`, per-folder `AGENTS.md` function indexes,
+  every hand-written file at or below 400 lines (the store, judge, tools,
+  routes, panel and other large modules were split by responsibility behind
+  facades that preserve their public exports). Immutable internal limits
+  moved to `config.json` behind one typed loader; user settings stay in the
+  Host Config schema. The client now exports `FIELDS` metadata covering all
+  42 volatile schema fields, and `scripts/check-plugin.mjs` passes clean:
+  audit, form-schema, client-bundle and scaffold.
+- **One schema tightening to know about.** Volatile number fields declare
+  `.step()` now, which schemastery also enforces when resolving config, so
+  an off-step hand-edited value (a fractional count, a `minScore` with more
+  than two decimals) is rejected where it previously loaded. Values written
+  through the settings page are on-step by construction.
+
+### Ruleset bridge (issue #30)
+
+- **Safe ownership.** Only rules marked `meta.managedBy: dsh-self-improvement`
+  count as plugin-owned; a hand-written `si-*` rule is never touched.
+- **No silent deletion.** A managed rule whose promotion record is missing
+  from the store is preserved and reported as a conflict; removal happens
+  only when the record exists and is no longer exported (for example a
+  rejected promotion).
+- **Idempotent exports.** The merged policy is compared canonically before
+  writing: an unchanged export writes nothing, creates no backup and leaves
+  the mtime alone, for the JSON policy and the YAML sidecar alike.
+- **Paging.** Export, coverage and candidates page past the store's
+  200-entry search cap instead of truncating.
+- **Mount reconciliation.** With `ruleset.autoExport` on, `apply()` exports
+  once on mount, restoring checked promotions into an empty policy without
+  waiting for the next application.
+- **Coverage and candidates.** `GET /ruleset` reports
+  `{ applied, checked, unchecked }`; new `GET /ruleset/candidates` lists
+  applied promotions without a check.
+- **Attach a check from the panel.** Each candidate can generate a suggestion
+  through `/api/dsh-ruleset/parse`, shown with type, explanation and origin.
+  Saving through `POST /ruleset/check` updates the promotion, exports the
+  policy and re-audits; an audit failure still reports that the check was
+  saved. A semantic suggestion stays without a check, and no generation
+  happens in bulk. `learning_promote`, `learning_update`, the README and the
+  bundled skill now guide mechanically checkable rules to `ruleset_parse`.
+
+### Fixes along the way
+
+- `investigateEnabled()` was called but never defined; the handler catch
+  swallowed the ReferenceError, so tool calls were never remembered for
+  investigation prompts. It now returns the configured switch, as
+  `maybeInvestigate` already assumed.
+
 ## 0.8.1 - 2026-12-18
 
 - **Judge session id.** Every text-judge call in `lib/judge/llm.js` now passes a
