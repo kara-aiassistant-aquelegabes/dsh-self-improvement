@@ -12,6 +12,7 @@ import * as React from 'react';
 import {
   Button,
   Checkbox,
+  IconRefreshOutlineRegular,
   IconSettingsOutlineRegular,
   Input,
   Menu,
@@ -42,6 +43,7 @@ const ui: UiBag = {
   Checkbox,
   Input,
   Menu,
+  IconRefreshOutlineRegular,
   IconSettingsOutlineRegular,
 };
 

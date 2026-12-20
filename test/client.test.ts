@@ -6,7 +6,7 @@ import { suggestionOf } from '../src/client/logic.ts';
 // Load the built client bundle with the extra primitives its tests use.
 const handle = () =>
   loadClient({
-    primitiveNames: [...PRIMITIVE_NAMES, 'Tooltip', 'IconSettingsOutlineRegular'],
+    primitiveNames: [...PRIMITIVE_NAMES, 'Tooltip', 'IconRefreshOutlineRegular', 'IconSettingsOutlineRegular'],
   });
 
 test('the built client registers under the package id with react and primitives external', () => {

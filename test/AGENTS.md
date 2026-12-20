@@ -99,6 +99,14 @@
 | `setup.fetchImpl` | 98-102 | none | Answer fast-judge requests locally, counting calls and optionally failing. |
 | `judgeLogLines` | 158-168 | `dir: string, stage = 'text'` | Read one stage's rows from the judge log file in the given directory. |
 
+### `judge-models.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `ClassCatalogue.registration` | 13-17 | `provider: string` | Return the models registered for one provider route, failing when absent. |
+| `ClassCatalogue.listProviders` | 20-22 | none | Report the one provider this fake catalogue serves. |
+| `ClassCatalogue.listModels` | 25-27 | `provider: string` | Answer the provider catalogue through the instance registry. |
+
 ### `judge-route.test.ts`
 
 | Function | Lines | Parameters | Description |
@@ -145,7 +153,7 @@
 | --- | --- | --- | --- |
 | `read` | 19-19 | `file: string` | Read one repository file as UTF-8 text. |
 | `constantOf` | 33-37 | `name: string` | Read one single-quoted string constant declared in the client data source. |
-| `placeholders` | 62-64 | `text: string` | List the sorted {name} placeholders in one text. |
+| `placeholders` | 63-65 | `text: string` | List the sorted {name} placeholders in one text. |
 
 ### `recall.test.ts`
 

@@ -54,6 +54,7 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
     'aria-expanded'?: boolean;
     'aria-pressed'?: boolean;
     'data-plugin-settings-shortcut'?: boolean;
+    'data-refresh'?: boolean;
   }
 
   export interface TooltipProps {
@@ -106,5 +107,6 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
   export const Input: React.ComponentType<InputProps>;
   export const Checkbox: React.ComponentType<CheckboxProps>;
   export const Switch: React.ComponentType<SwitchProps>;
+  export const IconRefreshOutlineRegular: React.ComponentType<IconProps>;
   export const IconSettingsOutlineRegular: React.ComponentType<IconProps>;
 }
