@@ -4505,10 +4505,15 @@ var PluginSettings = createSettings({ React, h, ui, SearchableSelect });
 function Icon() {
   return h(
     "svg",
-    { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" },
-    h("path", { d: "M12 3a5 5 0 0 0-5 5v1.2A4 4 0 0 0 5 13a4 4 0 0 0 1.4 3A3.5 3.5 0 0 0 9 21h3" }),
-    h("path", { d: "M12 3a5 5 0 0 1 5 5v1.2A4 4 0 0 1 19 13a4 4 0 0 1-1.4 3A3.5 3.5 0 0 1 15 21h-3" }),
-    h("path", { d: "M9 9.5h6M9 14h6" })
+    { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
+    h("path", { d: "M6 18L18 6", strokeWidth: 1.5 }),
+    h("path", { d: "M7.5 3.6C6.9 2.8 5.6 2.7 4.8 3.4C4.2 3.9 4 4.6 4.2 5.3C3.2 5.6 2.6 6.5 2.8 7.5C3 8.4 3.8 9.1 4.7 9.3C5 10.2 5.8 10.9 6.8 11C7 11 7.3 10.9 7.5 10.7" }),
+    h("path", { d: "M7.5 3.6C8.1 2.8 9.4 2.7 10.2 3.4C10.8 3.9 11 4.6 10.8 5.3C11.8 5.6 12.4 6.5 12.2 7.5C12 8.4 11.2 9.1 10.3 9.3C10 10.2 9.2 10.9 8.2 11C8 11 7.7 10.9 7.5 10.7" }),
+    h("path", { d: "M7.5 3.8V10.5M5.1 6.6C5.7 6.1 6.5 6.1 7.1 6.5M9.9 8.5C9.3 8 8.5 8 7.9 8.4" }),
+    h("path", { d: "M18.6 18.3C18.8 17.5 19.2 16.9 19.7 16.4C20.2 15.9 20.5 15.4 20.5 15A3 3 0 0 0 14.5 15C14.5 15.4 14.8 15.9 15.3 16.4C15.8 16.9 16.2 17.5 16.4 18.3" }),
+    h("path", { d: "M15.3 19.7H19.7M16 21.5H19" }),
+    h("path", { d: "M18.7 12.9C19.2 13.2 19.5 13.8 19.6 14.4" }),
+    h("path", { d: "M17.5 11V9.8M19.9 12.6L20.9 11.6M21 15H22.2" })
   );
 }
 var inject = ["slots", "locale"];

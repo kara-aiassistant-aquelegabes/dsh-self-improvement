@@ -365,5 +365,14 @@ test('generated client bundle is current and exposes the standards markers', () 
   assert.doesNotMatch(bundle, /\bh\("(?:button|select|input)"/);
   assert.doesNotMatch(bundle, /"pt-BR"\s*:/);
   const manifest = JSON.parse(read('package.json'));
-  assert.equal(manifest.version, '0.9.1');
+  assert.equal(manifest.version, '0.9.2');
+});
+
+test('the sidebar icon and the packaged icon share the same drawing', () => {
+  const packaged = read('icon.svg');
+  const inline = read('src/client/entry.ts');
+  const packagedPaths = [...packaged.matchAll(/<path d="([^"]+)"/g)].map((match) => match[1] as string);
+  const inlinePaths = [...inline.matchAll(/h\('path', \{ d: '([^']+)'/g)].map((match) => match[1] as string);
+  assert.ok(packagedPaths.length > 0, 'icon.svg must contain at least one path');
+  assert.deepEqual(inlinePaths, packagedPaths);
 });
