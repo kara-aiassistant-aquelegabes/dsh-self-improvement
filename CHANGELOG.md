@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.2 - 2026-12-22
+
+Refresh the sidebar icon (issue #38): a brain and a lightbulb on opposite
+diagonals, split by a short bar, in the existing monochrome stroke. 310 tests
+before this release; 311 after.
+
+### Changed
+
+- **New sidebar icon.** The Learnings entry now shows a brain in the top left
+  and a lightbulb in the bottom right, separated by a short diagonal bar. The
+  bulb keeps three rays on the free side; the two left rays would cross the bar.
+  `icon.svg` carries the same drawing, and a test keeps both copies in sync.
+
 ## 0.9.1 - 2026-12-20
 
 Fix the judge provider catalogue broken by the TypeScript port (issue #34) and

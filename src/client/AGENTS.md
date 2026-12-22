@@ -13,8 +13,8 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `Icon` | 63-71 | none | Sidebar navigation icon of the panel. |
-| `apply` | 82-123 | `ctx: ClientContext, config?: ClientConfig` | Register the dictionaries and the panel, settings and main slots. |
+| `Icon` | 63-76 | none | Sidebar navigation icon of the panel. |
+| `apply` | 87-128 | `ctx: ClientContext, config?: ClientConfig` | Register the dictionaries and the panel, settings and main slots. |
 
 ### `logic.ts`
 
