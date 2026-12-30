@@ -33,6 +33,7 @@ function harness(options: { config?: Record<string, unknown>; dir?: string; star
   let now = options.startNow ?? 0;
   let seq = 0;
   const calls: { pending: PendingJournal; signal: AbortSignal }[] = [];
+  /** Replace the idle callback's answer in one test. */
   let behavior: (pending: PendingJournal, signal: AbortSignal) => Promise<IdleOutcome> = async () => ({ ok: true });
   const time = {
     advance: async (ms: number): Promise<void> => {
@@ -79,6 +80,7 @@ function harness(options: { config?: Record<string, unknown>; dir?: string; star
     calls,
     time,
     now: () => now,
+    /** Replace the idle callback's answer in one test. */
     setBehavior: (fn: typeof behavior) => {
       behavior = fn;
     },

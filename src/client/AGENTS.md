@@ -13,8 +13,30 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `Icon` | 63-76 | none | Sidebar navigation icon of the panel. |
-| `apply` | 87-128 | `ctx: ClientContext, config?: ClientConfig` | Register the dictionaries and the panel, settings and main slots. |
+| `Icon` | 69-82 | none | Sidebar navigation icon of the panel. |
+| `apply` | 93-145 | `ctx: ClientContext, config?: ClientConfig` | Register the dictionaries and the panel, settings and main slots. |
+
+### `journal-timer-logic.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `nonNegative` | 20-22 | `value: unknown` | Return a finite non-negative number, or undefined. |
+| `parseJournalTimerState` | 25-43 | `value: unknown` | Validate one Host timer payload, returning undefined when unusable. |
+| `timerRemainingMs` | 46-48 | `state: JournalTimerState, fetchedAt: number, now: number` | Remaining milliseconds after the time elapsed since the snapshot was fetched. |
+| `timerPollMs` | 51-55 | `state: JournalTimerState \| undefined` | Poll interval in milliseconds for the current timer phase. |
+| `defaultClock` | 58-64 | `epochMs: number` | Default clock text for one epoch timestamp. |
+| `countdownText` | 67-70 | `ms: number, t: Translate` | Localized compact countdown ("27 min", "45 s"). |
+| `journalTimerView` | 73-106 | `state: JournalTimerState \| undefined, remainingMs: number, t: Translate, formatTime: (epochMs: number) => string = defaultClock` | Build the pill label, tooltip and action flags for one timer snapshot. |
+
+### `journal-timer.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `createJournalTimer` | 37-183 | `deps: JournalTimerDeps` | Build the composer journal timer component. |
+| `createJournalTimer.JournalTimer` | 42-180 | `{ sessionId, t }: JournalTimerProps` | Render the composer journal timer pill and its action menu. |
+| `createJournalTimer.JournalTimer.apply` | 54-57 | `session: string, state: JournalTimerState \| undefined` | Store the snapshot for the session that produced it. |
+| `createJournalTimer.JournalTimer.refresh` | 70-88 | none | Fetch the current timer state for this session. |
+| `createJournalTimer.JournalTimer.act` | 104-124 | `action: TimerAction` | Post one action and adopt the Host's returned state. |
 
 ### `logic.ts`
 

@@ -101,6 +101,10 @@ export function createJournalEngine(deps) {
         config: () => readJournalConfig(dataDir),
         writeConfig: (input) => writeJournalConfig(dataDir, input),
         summary,
+        timerState: (sessionId) => capture.timerState(sessionId),
+        postpone: (sessionId) => capture.postpone(sessionId),
+        runNow: (sessionId) => capture.runNow(sessionId),
+        cancel: (sessionId) => capture.cancel(sessionId),
         maybeConsolidate: () => serial(() => consolidator.maybeConsolidate()),
     };
 }

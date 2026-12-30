@@ -79,6 +79,22 @@ var locales_journal_default = {
     journalResetCategories: "Restore defaults",
     journalCategoriesSaved: "Journal categories saved.",
     journalCategoriesReset: "Journal categories restored to defaults.",
+    journalTimerScheduled: "Journal in {time}",
+    journalTimerRetrying: "Journal failed, retrying in {time}",
+    journalTimerNow: "Journal now",
+    journalTimerRetryingNow: "Journal retrying now",
+    journalTimerRunning: "Journaling now",
+    journalTimerFailed: "Journal failed",
+    journalTimerMinutes: "{minutes} min",
+    journalTimerSeconds: "{seconds} s",
+    journalTimerTooltip: "Journal runs at {time}",
+    journalTimerRetryTooltip: "Next journal attempt at {time}",
+    journalTimerRunningTooltip: "The journal is being generated now",
+    journalTimerFailedTooltip: "Journal failed: {error}",
+    journalTimerPostpone: "Postpone {minutes} min",
+    journalTimerRunNow: "Run now",
+    journalTimerCancel: "Cancel journal",
+    journalTimerActionFailed: "Could not update the journal timer",
     fieldJournalEnabled: "Session journaling",
     fieldJournalIdleMinutes: "Idle minutes before journaling",
     fieldJournalMaxParagraphs: "Paragraph cap per journal",
@@ -118,6 +134,22 @@ var locales_journal_default = {
     journalResetCategories: "Restaurar padr\xF5es",
     journalCategoriesSaved: "Categorias do di\xE1rio salvas.",
     journalCategoriesReset: "Categorias do di\xE1rio restauradas para os padr\xF5es.",
+    journalTimerScheduled: "Di\xE1rio em {time}",
+    journalTimerRetrying: "Di\xE1rio falhou, nova tentativa em {time}",
+    journalTimerNow: "Di\xE1rio agora",
+    journalTimerRetryingNow: "Di\xE1rio tentando agora",
+    journalTimerRunning: "Di\xE1rio em andamento",
+    journalTimerFailed: "Di\xE1rio falhou",
+    journalTimerMinutes: "{minutes} min",
+    journalTimerSeconds: "{seconds} s",
+    journalTimerTooltip: "Di\xE1rio ser\xE1 executado \xE0s {time}",
+    journalTimerRetryTooltip: "Pr\xF3xima tentativa do di\xE1rio \xE0s {time}",
+    journalTimerRunningTooltip: "O di\xE1rio est\xE1 sendo gerado agora",
+    journalTimerFailedTooltip: "O di\xE1rio falhou: {error}",
+    journalTimerPostpone: "Adiar {minutes} min",
+    journalTimerRunNow: "Executar agora",
+    journalTimerCancel: "Cancelar di\xE1rio",
+    journalTimerActionFailed: "N\xE3o foi poss\xEDvel atualizar o di\xE1rio",
     fieldJournalEnabled: "Di\xE1rio de sess\xE3o",
     fieldJournalIdleMinutes: "Minutos de inatividade antes do di\xE1rio",
     fieldJournalMaxParagraphs: "Limite de par\xE1grafos por di\xE1rio",
@@ -157,6 +189,22 @@ var locales_journal_default = {
     journalResetCategories: "Restaurar valores predeterminados",
     journalCategoriesSaved: "Categor\xEDas del diario guardadas.",
     journalCategoriesReset: "Categor\xEDas del diario restauradas a los valores predeterminados.",
+    journalTimerScheduled: "Diario en {time}",
+    journalTimerRetrying: "El diario fall\xF3, reintento en {time}",
+    journalTimerNow: "Diario ahora",
+    journalTimerRetryingNow: "Reintentando el diario ahora",
+    journalTimerRunning: "Diario en curso",
+    journalTimerFailed: "El diario fall\xF3",
+    journalTimerMinutes: "{minutes} min",
+    journalTimerSeconds: "{seconds} s",
+    journalTimerTooltip: "El diario se ejecutar\xE1 a las {time}",
+    journalTimerRetryTooltip: "Pr\xF3ximo intento del diario a las {time}",
+    journalTimerRunningTooltip: "El diario se est\xE1 generando ahora",
+    journalTimerFailedTooltip: "El diario fall\xF3: {error}",
+    journalTimerPostpone: "Posponer {minutes} min",
+    journalTimerRunNow: "Ejecutar ahora",
+    journalTimerCancel: "Cancelar diario",
+    journalTimerActionFailed: "No se pudo actualizar el diario",
     fieldJournalEnabled: "Diario de sesi\xF3n",
     fieldJournalIdleMinutes: "Minutos de inactividad antes del diario",
     fieldJournalMaxParagraphs: "L\xEDmite de p\xE1rrafos por diario",
@@ -196,6 +244,22 @@ var locales_journal_default = {
     journalResetCategories: "\u6062\u590D\u9ED8\u8BA4\u503C",
     journalCategoriesSaved: "\u65E5\u5FD7\u5206\u7C7B\u5DF2\u4FDD\u5B58\u3002",
     journalCategoriesReset: "\u65E5\u5FD7\u5206\u7C7B\u5DF2\u6062\u590D\u4E3A\u9ED8\u8BA4\u503C\u3002",
+    journalTimerScheduled: "\u65E5\u5FD7\u5C06\u5728 {time} \u540E\u751F\u6210",
+    journalTimerRetrying: "\u65E5\u5FD7\u5931\u8D25\uFF0C{time} \u540E\u91CD\u8BD5",
+    journalTimerNow: "\u65E5\u5FD7\u5373\u5C06\u751F\u6210",
+    journalTimerRetryingNow: "\u65E5\u5FD7\u6B63\u5728\u91CD\u8BD5",
+    journalTimerRunning: "\u6B63\u5728\u751F\u6210\u65E5\u5FD7",
+    journalTimerFailed: "\u65E5\u5FD7\u5931\u8D25",
+    journalTimerMinutes: "{minutes} \u5206\u949F",
+    journalTimerSeconds: "{seconds} \u79D2",
+    journalTimerTooltip: "\u65E5\u5FD7\u5C06\u5728 {time} \u6267\u884C",
+    journalTimerRetryTooltip: "\u4E0B\u6B21\u5C1D\u8BD5\u751F\u6210\u65E5\u5FD7\uFF1A{time}",
+    journalTimerRunningTooltip: "\u6B63\u5728\u751F\u6210\u65E5\u5FD7",
+    journalTimerFailedTooltip: "\u65E5\u5FD7\u5931\u8D25\uFF1A{error}",
+    journalTimerPostpone: "\u63A8\u8FDF {minutes} \u5206\u949F",
+    journalTimerRunNow: "\u7ACB\u5373\u6267\u884C",
+    journalTimerCancel: "\u53D6\u6D88\u65E5\u5FD7",
+    journalTimerActionFailed: "\u65E0\u6CD5\u66F4\u65B0\u65E5\u5FD7\u8BA1\u65F6\u5668",
     fieldJournalEnabled: "\u4F1A\u8BDD\u65E5\u5FD7",
     fieldJournalIdleMinutes: "\u5199\u5165\u524D\u7684\u7A7A\u95F2\u5206\u949F\u6570",
     fieldJournalMaxParagraphs: "\u6BCF\u6761\u65E5\u5FD7\u7684\u6BB5\u843D\u4E0A\u9650",
@@ -4967,6 +5031,222 @@ var clearStyle = {
   height: "auto"
 };
 
+// src/client/journal-timer-logic.ts
+var PHASES = /* @__PURE__ */ new Set(["idle", "scheduled", "running", "retrying", "failed"]);
+function nonNegative(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : void 0;
+}
+function parseJournalTimerState(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return void 0;
+  const record = value;
+  if (typeof record.enabled !== "boolean") return void 0;
+  if (typeof record.phase !== "string" || !PHASES.has(record.phase)) return void 0;
+  const idleMinutes = nonNegative(record.idleMinutes);
+  if (idleMinutes === void 0 || idleMinutes <= 0) return void 0;
+  const state = {
+    enabled: record.enabled,
+    phase: record.phase,
+    idleMinutes
+  };
+  for (const key of ["dueAt", "remainingMs", "attempts"]) {
+    const number = nonNegative(record[key]);
+    if (number !== void 0) state[key] = number;
+  }
+  if (typeof record.lastError === "string" && record.lastError.length > 0) state.lastError = record.lastError;
+  return state;
+}
+function timerRemainingMs(state, fetchedAt, now) {
+  return Math.max(0, (state.remainingMs ?? 0) - Math.max(0, now - fetchedAt));
+}
+function timerPollMs(state) {
+  if (state?.enabled !== true) return 1e4;
+  if (state.phase === "running") return 1e3;
+  return state.phase === "idle" ? 1e4 : 5e3;
+}
+function defaultClock(epochMs) {
+  try {
+    return new Date(epochMs).toLocaleTimeString(void 0, { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return new Date(epochMs).toISOString().slice(11, 16);
+  }
+}
+function countdownText(ms, t) {
+  if (ms >= 6e4) return t("journalTimerMinutes", { minutes: String(Math.ceil(ms / 6e4)) });
+  return t("journalTimerSeconds", { seconds: String(Math.max(1, Math.ceil(ms / 1e3))) });
+}
+function journalTimerView(state, remainingMs, t, formatTime = defaultClock) {
+  if (state === void 0 || !state.enabled || state.phase === "idle") return void 0;
+  if (state.phase === "running") {
+    return {
+      label: t("journalTimerRunning"),
+      tooltip: t("journalTimerRunningTooltip"),
+      canPostpone: false,
+      canRunNow: false
+    };
+  }
+  if (state.phase === "failed") {
+    const label2 = t("journalTimerFailed");
+    const tooltip2 = state.lastError !== void 0 && state.lastError.length > 0 ? t("journalTimerFailedTooltip", { error: state.lastError }) : label2;
+    return { label: label2, tooltip: tooltip2, canPostpone: false, canRunNow: true };
+  }
+  const time = remainingMs > 0 ? countdownText(remainingMs, t) : void 0;
+  const clock = state.dueAt !== void 0 ? formatTime(state.dueAt) : void 0;
+  if (state.phase === "retrying") {
+    const label2 = time === void 0 ? t("journalTimerRetryingNow") : t("journalTimerRetrying", { time });
+    const tooltip2 = clock === void 0 ? label2 : t("journalTimerRetryTooltip", { time: clock });
+    return { label: label2, tooltip: tooltip2, canPostpone: true, canRunNow: true };
+  }
+  const label = time === void 0 ? t("journalTimerNow") : t("journalTimerScheduled", { time });
+  const tooltip = clock === void 0 ? label : t("journalTimerTooltip", { time: clock });
+  return { label, tooltip, canPostpone: true, canRunNow: true };
+}
+
+// src/client/journal-timer.ts
+function createJournalTimer(deps) {
+  const { React: React2, h: h2 } = deps;
+  const { Button: Button2, Menu: Menu2, Tooltip: Tooltip2, IconClockOutlineRegular: IconClockOutlineRegular2 } = deps.ui;
+  function JournalTimer2({ sessionId, t }) {
+    const [loaded, setLoaded] = React2.useState(void 0);
+    const [now, setNow] = React2.useState(() => Date.now());
+    const [open, setOpen] = React2.useState(false);
+    const [busy, setBusy] = React2.useState(false);
+    const [actionError, setActionError] = React2.useState(void 0);
+    const snapshotRef = React2.useRef(void 0);
+    const lastFetchRef = React2.useRef(0);
+    const sessionRef = React2.useRef(sessionId);
+    sessionRef.current = sessionId;
+    function apply2(session, state) {
+      snapshotRef.current = state;
+      setLoaded({ sessionId: session, state, fetchedAt: Date.now() });
+    }
+    React2.useEffect(() => {
+      let cancelled = false;
+      snapshotRef.current = void 0;
+      lastFetchRef.current = 0;
+      setLoaded(void 0);
+      setActionError(void 0);
+      setBusy(false);
+      setOpen(false);
+      setNow(Date.now());
+      async function refresh() {
+        if (cancelled) return;
+        lastFetchRef.current = Date.now();
+        try {
+          const response = await fetch(`${BASE}/journal/timer?session=${encodeURIComponent(sessionId)}`, {
+            headers: { accept: "application/json" }
+          });
+          if (cancelled) return;
+          if (!response.ok) {
+            apply2(sessionId, void 0);
+            return;
+          }
+          apply2(sessionId, parseJournalTimerState(await response.json()));
+          setActionError(void 0);
+          setNow(Date.now());
+        } catch {
+          if (!cancelled) apply2(sessionId, void 0);
+        }
+      }
+      void refresh();
+      const timer = setInterval(() => {
+        if (cancelled) return;
+        const current = Date.now();
+        setNow(current);
+        if (current - lastFetchRef.current >= timerPollMs(snapshotRef.current)) void refresh();
+      }, 1e3);
+      return () => {
+        cancelled = true;
+        clearInterval(timer);
+      };
+    }, [sessionId]);
+    async function act(action) {
+      setOpen(false);
+      setBusy(true);
+      try {
+        const response = await fetch(`${BASE}/journal/timer`, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ session: sessionId, action })
+        });
+        if (!response.ok) throw new Error(`journal timer action failed: ${response.status}`);
+        const state = parseJournalTimerState(await response.json());
+        if (sessionRef.current !== sessionId) return;
+        apply2(sessionId, state);
+        setActionError(void 0);
+        setNow(Date.now());
+      } catch {
+        if (sessionRef.current === sessionId) setActionError(t("journalTimerActionFailed"));
+      } finally {
+        if (sessionRef.current === sessionId) setBusy(false);
+      }
+    }
+    const snapshot = loaded?.sessionId === sessionId ? loaded.state : void 0;
+    const fetchedAt = loaded?.sessionId === sessionId ? loaded.fetchedAt : 0;
+    const remaining = snapshot === void 0 ? 0 : timerRemainingMs(snapshot, fetchedAt, Math.max(now, fetchedAt));
+    const view = journalTimerView(snapshot, remaining, t);
+    if (snapshot === void 0 || view === void 0) return null;
+    const tooltip = actionError ?? view.tooltip;
+    const items = [
+      {
+        id: "postpone",
+        label: t("journalTimerPostpone", { minutes: String(snapshot.idleMinutes) }),
+        disabled: busy || !view.canPostpone
+      },
+      { id: "run-now", label: t("journalTimerRunNow"), disabled: busy || !view.canRunNow },
+      { type: "separator", id: "journal-timer-separator" },
+      { id: "cancel", label: t("journalTimerCancel"), disabled: busy, danger: true }
+    ];
+    const anchor = h2(
+      Tooltip2,
+      { label: tooltip },
+      h2(
+        Button2,
+        {
+          variant: "ghost",
+          size: "sm",
+          "aria-label": tooltip,
+          "aria-haspopup": "menu",
+          "aria-expanded": open,
+          onClick: () => setOpen(!open),
+          style: pillStyle
+        },
+        h2(IconClockOutlineRegular2, { size: 14 }),
+        h2("span", { style: labelStyle3 }, view.label)
+      )
+    );
+    return h2(
+      "span",
+      { "data-journal-timer": snapshot.phase, style: rootStyle },
+      h2(Menu2, {
+        open,
+        anchor,
+        items,
+        onSelect: (id) => {
+          if (id === "postpone" || id === "run-now" || id === "cancel") void act(id);
+        },
+        onClose: () => setOpen(false),
+        portal: true,
+        align: "start",
+        side: "top"
+      })
+    );
+  }
+  return JournalTimer2;
+}
+var rootStyle = { display: "inline-flex", alignItems: "center", minWidth: 0 };
+var pillStyle = {
+  height: 22,
+  padding: "0 8px",
+  gap: 6,
+  fontSize: 12,
+  lineHeight: "20px",
+  color: "var(--dsw-alias-label-tertiary)",
+  fontVariantNumeric: "tabular-nums",
+  whiteSpace: "nowrap",
+  maxWidth: 260
+};
+var labelStyle3 = { overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 };
+
 // src/client/open-plugin-settings.ts
 function openPluginSettings(ctx, packageName, options = {}) {
   try {
@@ -5071,12 +5351,14 @@ var ui = {
   Input: import_client.Input,
   Menu: import_client.Menu,
   IconRefreshOutlineRegular: import_client.IconRefreshOutlineRegular,
-  IconSettingsOutlineRegular: import_client.IconSettingsOutlineRegular
+  IconSettingsOutlineRegular: import_client.IconSettingsOutlineRegular,
+  IconClockOutlineRegular: import_client.IconClockOutlineRegular
 };
 var SearchableSelect = createSearchableSelect({ React, Menu: import_client.Menu, Button: import_client.Button });
 var SearchableMultiSelect = createSearchableMultiSelect({ React, Input: import_client.Input, Checkbox: import_client.Checkbox, Button: import_client.Button });
 var Panel = createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelect });
 var PluginSettings = createSettings({ React, h, ui, SearchableSelect });
+var JournalTimer = createJournalTimer({ React, h, ui });
 function Icon() {
   return h(
     "svg",
@@ -5132,6 +5414,18 @@ function apply(ctx, config) {
         })
       },
       Panel
+    )
+  );
+  ctx.slots.inject(
+    "conversation.composer.dock",
+    () => ctx.slots.register(
+      {
+        name: "conversation.composer.dock",
+        id: "journal-timer",
+        order: 2,
+        locale: NS
+      },
+      JournalTimer
     )
   );
 }

@@ -8,37 +8,9 @@
  *
  * @module dsh-self-improvement/journal/capture
  */
-import { failureText, isFailure, userText } from '../detect.js';
 import { LIMITS } from '../config-loader.js';
-import { clip, trimPending } from './transcript.js';
 import { readPending, writePending } from './pending.js';
-/** Narrow an unknown value to a plain record. */
-function recordOf(value) {
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {};
-}
-/** Text blocks of a message content array. */
-function contentText(content) {
-    if (typeof content === 'string')
-        return content;
-    if (!Array.isArray(content))
-        return '';
-    const parts = [];
-    for (const block of content) {
-        const record = recordOf(block);
-        if (record.type === 'text' && typeof record.text === 'string')
-            parts.push(record.text);
-    }
-    return parts.join('\n');
-}
-/** Whether a `user/message` is a human prompt rather than synthetic context. */
-function isHumanMessage(data) {
-    const source = recordOf(data.source);
-    if (source.form !== undefined && ['instructions', 'catalog', 'snapshot', 'notice', 'relay', 'recall'].includes(String(source.form))) {
-        return false;
-    }
-    const kind = source.kind;
-    return kind === 'user' || kind === undefined;
-}
+import { observeJournalEvent, recordOf } from './capture-observer.js';
 /** Default timer that does not keep the process alive on its own. */
 function defaultSetTimer(callback, delayMs) {
     const handle = setTimeout(callback, delayMs);
@@ -59,16 +31,21 @@ export function createJournalCapture(deps) {
     const scrub = deps.scrub ?? ((text) => text);
     const logger = deps.logger;
     let tokenSeq = 0;
+    let runSeq = 0;
     let started = false;
     let disposed = false;
     /** Whether journaling is enabled right now. */
     function enabled() {
         return deps.configOf()?.journal?.enabled !== false;
     }
+    /** Idle window in minutes from the current config. */
+    function idleMinutes() {
+        const minutes = Number(deps.configOf()?.journal?.idleMinutes ?? 30);
+        return Math.max(1, Number.isFinite(minutes) ? minutes : 30);
+    }
     /** Idle delay in milliseconds from the current config. */
     function idleMs() {
-        const minutes = Number(deps.configOf()?.journal?.idleMinutes ?? 30);
-        return Math.max(1, Number.isFinite(minutes) ? minutes : 30) * 60_000;
+        return idleMinutes() * 60_000;
     }
     /** Persist every pending buffer, tolerating a lock or disk failure. */
     function persist() {
@@ -87,6 +64,10 @@ export function createJournalCapture(deps) {
         clearTimer(current.handle);
         timers.delete(sessionId);
     }
+    /** Deadline of a pending buffer, honoring retry and postpone floors. */
+    function dueOf(pending) {
+        return Math.max(pending.nextAttemptAt ?? pending.lastActivityAt + idleMs(), pending.deferUntil ?? 0);
+    }
     /** Schedule one session after a delay, replacing its previous timer. */
     function schedule(sessionId, delayMs) {
         if (disposed || !enabled())
@@ -94,50 +75,28 @@ export function createJournalCapture(deps) {
         cancelTimer(sessionId);
         tokenSeq += 1;
         const token = tokenSeq;
+        const delay = Math.max(0, delayMs);
         const handle = setTimer(() => {
             const current = timers.get(sessionId);
             if (current?.token !== token)
                 return;
             timers.delete(sessionId);
             void fire(sessionId);
-        }, Math.max(0, delayMs));
-        timers.set(sessionId, { handle, token });
+        }, delay);
+        timers.set(sessionId, { handle, token, dueAt: now() + delay });
     }
     /** Schedule from the session's current pending state. */
     function scheduleFromState(sessionId, startupDelayMs = 0) {
         const pending = sessions.get(sessionId);
         if (pending === undefined || !enabled())
             return;
-        const due = pending.nextAttemptAt ?? pending.lastActivityAt + idleMs();
-        const remaining = due - now();
+        const remaining = dueOf(pending) - now();
         schedule(sessionId, remaining > 0 ? remaining : startupDelayMs);
     }
     /** Abort an in-flight generation and cancel the timer after new activity. */
     function interrupt(sessionId) {
         cancelTimer(sessionId);
-        const controller = inFlight.get(sessionId);
-        if (controller !== undefined)
-            controller.abort();
-    }
-    /** Add one event to a pending buffer, with scrubbing and size limits. */
-    function pushEvent(pending, event) {
-        const clean = { ...event };
-        if (clean.text !== undefined)
-            clean.text = scrub(clean.text);
-        if (clean.arguments !== undefined)
-            clean.arguments = scrub(clean.arguments);
-        pending.events.push(clean);
-        pending.lastActivityAt = now();
-        trimPending(pending);
-    }
-    /** Find the tool name remembered for a call id. */
-    function nameOfCall(pending, callId) {
-        for (let index = pending.events.length - 1; index >= 0; index -= 1) {
-            const event = pending.events[index];
-            if (event?.callId === callId && event.name !== undefined)
-                return event.name;
-        }
-        return undefined;
+        inFlight.get(sessionId)?.controller.abort();
     }
     /** Get or create the pending state for one session. */
     function pendingFor(session, sessionId) {
@@ -169,7 +128,9 @@ export function createJournalCapture(deps) {
             return;
         const snapshot = structuredClone(pending);
         const controller = new AbortController();
-        inFlight.set(sessionId, controller);
+        runSeq += 1;
+        const run = runSeq;
+        inFlight.set(sessionId, { controller, run });
         let outcome;
         try {
             outcome = await deps.onIdle(snapshot, controller.signal);
@@ -177,8 +138,9 @@ export function createJournalCapture(deps) {
         catch (error) {
             outcome = { ok: false, error: error instanceof Error ? error.message : String(error) };
         }
-        if (inFlight.get(sessionId) === controller)
-            inFlight.delete(sessionId);
+        if (inFlight.get(sessionId)?.run !== run)
+            return;
+        inFlight.delete(sessionId);
         if (disposed)
             return;
         const current = sessions.get(sessionId);
@@ -215,13 +177,9 @@ export function createJournalCapture(deps) {
             schedule(sessionId, 1000);
             return;
         }
-        if (pending.nextAttemptAt !== undefined && pending.nextAttemptAt > now()) {
-            schedule(sessionId, pending.nextAttemptAt - now());
-            return;
-        }
         if (pending.attempts >= LIMITS.journal.maxAttempts)
             return;
-        const remaining = pending.lastActivityAt + idleMs() - now();
+        const remaining = dueOf(pending) - now();
         if (remaining > 0) {
             schedule(sessionId, remaining);
             return;
@@ -243,105 +201,21 @@ export function createJournalCapture(deps) {
         for (const [sessionId, pending] of sessions) {
             if (pending.attempts >= LIMITS.journal.maxAttempts)
                 continue;
-            const remaining = pending.lastActivityAt + idleMs() - now();
-            schedule(sessionId, remaining > 0 ? remaining : 2000);
+            scheduleFromState(sessionId, 2000);
         }
     }
-    /** Observe one session event. Never throws into the host listener. */
-    function observe(sessionRaw, eventRaw) {
-        try {
-            if (disposed || !enabled())
-                return;
-            const session = recordOf(sessionRaw);
-            const id = session.id;
-            if (typeof id !== 'string' || id.length === 0)
-                return;
-            if (deps.isChildSession?.(id) === true)
-                return;
-            const header = recordOf(session.header);
-            if (header.origin === 'subagent' || header.origin === 'side' || header.origin === 'rewind')
-                return;
-            const event = recordOf(eventRaw);
-            const type = event.type;
-            const data = recordOf(event.data);
-            const existing = sessions.get(id);
-            if (type === 'user/message') {
-                if (!isHumanMessage(data))
-                    return;
-                const pending = existing ?? pendingFor(session, id);
-                const turn = typeof data.turn === 'number' ? data.turn : pending.turns.last;
-                const text = clip(userText(data), 4000);
-                interrupt(id);
-                pending.attempts = 0;
-                delete pending.nextAttemptAt;
-                delete pending.lastError;
-                pushEvent(pending, { kind: 'user', at: now(), ...(turn !== undefined ? { turn } : {}), text });
-                if (pending.turns.first === undefined && turn !== undefined)
-                    pending.turns.first = turn;
-                if (turn !== undefined)
-                    pending.turns.last = turn;
-                persist();
-                return;
-            }
-            if (existing === undefined)
-                return;
-            if (type === 'turn/start' || type === 'turn/end') {
-                interrupt(id);
-                const turn = typeof data.turn === 'number' ? data.turn : undefined;
-                if (turn !== undefined) {
-                    if (existing.turns.first === undefined)
-                        existing.turns.first = turn;
-                    existing.turns.last = turn;
-                }
-                existing.lastActivityAt = now();
-                if (type === 'turn/end') {
-                    persist();
-                    scheduleFromState(id);
-                }
-                return;
-            }
-            if (type === 'assistant/message') {
-                const text = clip(contentText(recordOf(data.message).content), 4000);
-                if (text.trim().length === 0)
-                    return;
-                const turn = typeof data.turn === 'number' ? data.turn : undefined;
-                pushEvent(existing, { kind: 'assistant', at: now(), ...(turn !== undefined ? { turn } : {}), text });
-                return;
-            }
-            if (type === 'tool/call') {
-                const name = typeof data.name === 'string' ? data.name : 'tool';
-                const callId = typeof data.callId === 'string' ? data.callId : undefined;
-                const turn = typeof data.turn === 'number' ? data.turn : undefined;
-                pushEvent(existing, {
-                    kind: 'tool',
-                    at: now(),
-                    ...(turn !== undefined ? { turn } : {}),
-                    ...(callId !== undefined ? { callId } : {}),
-                    name,
-                    arguments: clip(typeof data.arguments === 'string' ? data.arguments : JSON.stringify(data.arguments ?? ''), 500),
-                });
-                return;
-            }
-            if (type === 'tool/result' && isFailure(data)) {
-                const message = recordOf(data.message);
-                const rawCallId = message.callId ?? message.toolCallId;
-                const callId = typeof rawCallId === 'string' ? rawCallId : undefined;
-                const name = callId !== undefined ? nameOfCall(existing, callId) : undefined;
-                const turn = typeof data.turn === 'number' ? data.turn : undefined;
-                pushEvent(existing, {
-                    kind: 'tool-error',
-                    at: now(),
-                    ...(turn !== undefined ? { turn } : {}),
-                    ...(callId !== undefined ? { callId } : {}),
-                    ...(name !== undefined ? { name } : {}),
-                    text: clip(failureText(data, 800), 800),
-                });
-            }
-        }
-        catch (error) {
-            logger?.warn?.(`journal capture failed: ${error instanceof Error ? error.message : String(error)}`);
-        }
-    }
+    const eventSink = {
+        isActive: () => !disposed && enabled(),
+        isChildSession: (id) => deps.isChildSession?.(id) === true,
+        pendingOf: (sessionId) => sessions.get(sessionId),
+        ensurePending: pendingFor,
+        interrupt,
+        persist,
+        scheduleFromState,
+        scrub,
+        now,
+        logger,
+    };
     /** Stop timers and abort in-flight work, preserving pending buffers. */
     function dispose() {
         if (disposed)
@@ -350,8 +224,8 @@ export function createJournalCapture(deps) {
         for (const { handle } of timers.values())
             clearTimer(handle);
         timers.clear();
-        for (const controller of inFlight.values())
-            controller.abort();
+        for (const entry of inFlight.values())
+            entry.controller.abort();
         inFlight.clear();
         persist();
     }
@@ -367,8 +241,80 @@ export function createJournalCapture(deps) {
         }
         return message;
     }
+    /** Snapshot of one session's timer, used by the composer route. */
+    function timerState(sessionId) {
+        const minutes = idleMinutes();
+        if (!enabled())
+            return { enabled: false, phase: 'idle', idleMinutes: minutes };
+        const pending = sessions.get(sessionId);
+        if (pending === undefined)
+            return { enabled: true, phase: 'idle', idleMinutes: minutes };
+        if (inFlight.has(sessionId))
+            return { enabled: true, phase: 'running', idleMinutes: minutes };
+        if (pending.attempts >= LIMITS.journal.maxAttempts) {
+            return {
+                enabled: true,
+                phase: 'failed',
+                idleMinutes: minutes,
+                attempts: pending.attempts,
+                ...(pending.lastError !== undefined ? { lastError: pending.lastError } : {}),
+            };
+        }
+        const dueAt = timers.get(sessionId)?.dueAt ?? dueOf(pending);
+        return {
+            enabled: true,
+            phase: pending.attempts > 0 && pending.nextAttemptAt !== undefined ? 'retrying' : 'scheduled',
+            idleMinutes: minutes,
+            dueAt,
+            remainingMs: Math.max(0, dueAt - now()),
+            attempts: pending.attempts,
+            ...(pending.lastError !== undefined ? { lastError: pending.lastError } : {}),
+        };
+    }
+    /** Snooze one session by its idle window without shortening a later deadline. */
+    function postpone(sessionId) {
+        if (!enabled())
+            return timerState(sessionId);
+        const pending = sessions.get(sessionId);
+        if (pending === undefined || inFlight.has(sessionId))
+            return timerState(sessionId);
+        if (pending.attempts >= LIMITS.journal.maxAttempts)
+            return timerState(sessionId);
+        pending.deferUntil = Math.max(dueOf(pending), now() + idleMs());
+        persist();
+        scheduleFromState(sessionId);
+        return timerState(sessionId);
+    }
+    /** Run one pending session's journal immediately. */
+    function runNow(sessionId) {
+        if (!enabled())
+            return timerState(sessionId);
+        const pending = sessions.get(sessionId);
+        if (pending === undefined || inFlight.has(sessionId))
+            return timerState(sessionId);
+        cancelTimer(sessionId);
+        pending.attempts = 0;
+        delete pending.nextAttemptAt;
+        delete pending.lastError;
+        delete pending.deferUntil;
+        persist();
+        void runIdle(sessionId);
+        return timerState(sessionId);
+    }
+    /** Discard one session's pending buffer and abort its in-flight generation. */
+    function cancel(sessionId) {
+        cancelTimer(sessionId);
+        const active = inFlight.get(sessionId);
+        if (active !== undefined) {
+            active.controller.abort();
+            inFlight.delete(sessionId);
+        }
+        if (sessions.delete(sessionId))
+            persist();
+        return timerState(sessionId);
+    }
     return {
-        observe,
+        observe: (sessionRaw, eventRaw) => observeJournalEvent(eventSink, sessionRaw, eventRaw),
         start,
         dispose,
         latestError,
@@ -376,5 +322,9 @@ export function createJournalCapture(deps) {
             const pending = sessions.get(sessionId);
             return pending === undefined ? undefined : structuredClone(pending);
         },
+        timerState,
+        postpone,
+        runNow,
+        cancel,
     };
 }

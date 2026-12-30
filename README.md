@@ -11,7 +11,8 @@ Two artifacts in one package:
   promoted, and what not to log.
 - **Plugin `dsh-self-improvement`**: the store, eight tools, a local signal
   detector, a promotion ledger, a panel in the Web UI, and automatic session
-  journaling with consolidation into learnings and rules.
+  journaling with consolidation into learnings and rules, plus a composer timer
+  with postpone, run-now and cancel controls.
 
 Nothing leaves the machine that the harness was not already sending. There is no
 telemetry and no network call of this plugin's own. Capture and promotion
@@ -506,6 +507,19 @@ with no human message never starts a journal. The pending buffer lives in
 is saved at turn boundaries, and is recovered after a restart. A failed call
 retries after five minutes, up to three attempts; a newer human message cancels
 both the timer and the retry count.
+
+The composer dock shows a compact timer pill for the open session while a
+journal is scheduled, retrying, running or failed. The pill counts down to the
+next run. Its menu postpones the journal by one idle window, runs it now or
+cancels that session's pending journal. Cancel discards only the open session's
+buffer and aborts an in-flight generation; global journaling stays enabled, and
+a new human turn starts a new window. The Host serves
+`GET /self-improvement/journal/timer?session=<id>` and
+`POST /self-improvement/journal/timer` with `{ session, action }`, where action
+is `postpone`, `run-now` or `cancel`. A postponed deadline is stored as
+`deferUntil` in `journal-pending.json` and survives a restart; new activity
+keeps it as a floor, so the deadline is
+`max(lastActivityAt + idleMinutes, deferUntil, nextAttemptAt)`.
 
 One model call produces the journal, using the judge model selection (the
 explicit judge models or the DSH default model). The transcript and configured
