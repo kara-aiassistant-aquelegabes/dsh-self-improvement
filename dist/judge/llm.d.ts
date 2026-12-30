@@ -71,6 +71,8 @@ export interface AskJudgeModelOptions {
     /** Originating DSH session id; a new UUID is used when absent or blank. */
     sessionId?: string;
     signal?: AbortSignal;
+    /** Stream purpose metadata; defaults to the judge purpose. */
+    purpose?: string;
 }
 /** A finished stream with an error terminal. */
 export declare class JudgeCallError extends Error {

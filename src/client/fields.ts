@@ -37,6 +37,7 @@ export interface TabDefinition {
 export const TABS: TabDefinition[] = [
   { value: 'general', labelKey: 'tabGeneral', id: 'self-improvement-settings-tab-general', panelId: 'self-improvement-settings-panel-general' },
   { value: 'memory', labelKey: 'tabMemory', id: 'self-improvement-settings-tab-memory', panelId: 'self-improvement-settings-panel-memory' },
+  { value: 'journal', labelKey: 'tabJournal', id: 'self-improvement-settings-tab-journal', panelId: 'self-improvement-settings-panel-journal' },
   { value: 'review', labelKey: 'tabReview', id: 'self-improvement-settings-tab-review', panelId: 'self-improvement-settings-panel-review' },
   { value: 'rules', labelKey: 'tabRules', id: 'self-improvement-settings-tab-rules', panelId: 'self-improvement-settings-panel-rules' },
 ];
@@ -76,6 +77,11 @@ export const FIELDS: FieldDefinition[] = [
   { key: 'fieldScopedEnabled', path: ['scoped', 'enabled'], kind: 'boolean', unit: null, category: 'memory', defaultValue: true, hidden: true },
   { key: 'fieldScopedMaxRules', path: ['scoped', 'maxRules'], kind: 'number', unit: null, min: 1, max: 5, step: 1, category: 'memory', hidden: true },
   { key: 'fieldScopedMaxChars', path: ['scoped', 'maxChars'], kind: 'number', unit: null, min: 200, max: 3000, step: 1, category: 'memory', hidden: true },
+  // Journal: automatic session journaling scalars.
+  { key: 'fieldJournalEnabled', path: ['journal', 'enabled'], kind: 'boolean', unit: null, category: 'journal', defaultValue: true, hidden: true },
+  { key: 'fieldJournalIdleMinutes', path: ['journal', 'idleMinutes'], kind: 'number', unit: null, min: 1, max: 1440, step: 1, category: 'journal', hidden: true },
+  { key: 'fieldJournalMaxParagraphs', path: ['journal', 'maxParagraphs'], kind: 'number', unit: null, min: 1, max: 7, step: 1, category: 'journal', hidden: true },
+  { key: 'fieldJournalConsolidateEvery', path: ['journal', 'consolidateEvery'], kind: 'number', unit: null, min: 0, max: 100, step: 1, category: 'journal', hidden: true },
   // Review: accepted-rule review cadence.
   { key: 'fieldReviewEnabled', path: ['review', 'enabled'], kind: 'boolean', unit: null, category: 'review', defaultValue: true, hidden: true },
   { key: 'fieldReviewMaxPerRun', path: ['review', 'maxPerRun'], kind: 'number', unit: null, min: 1, max: 20, step: 1, category: 'review', hidden: true },

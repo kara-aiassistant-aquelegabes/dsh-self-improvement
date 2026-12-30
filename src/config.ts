@@ -223,6 +223,14 @@ export const Config = z.object({
       afterDays: z.number().min(1).max(365).default(7).description('Days without a repeat before a single-sighting entry is closed.'),
     })
     .description('Automatic closing of entries that never repeated. A statement about elapsed time, not a verdict about the lesson.'),
+  journal: z
+    .object({
+      enabled: z.boolean().default(true).description('Write a session journal after each idle interaction window. Off stops capture, timers and consolidation.').volatile(),
+      idleMinutes: z.number().min(1).max(1440).step(1).default(30).description('Minutes of session inactivity after a completed turn before the journal is generated. Default 30.').volatile(),
+      maxParagraphs: z.number().min(1).max(7).step(1).default(7).description('Paragraph cap across every category of one journal. Default 7.').volatile(),
+      consolidateEvery: z.number().min(0).max(100).step(1).default(10).description('Unconsolidated journals needed before one consolidation run. Zero disables automatic consolidation.').volatile(),
+    })
+    .description('Session journaling: one small entry per idle interaction window, consolidated every N entries.'),
   judge: z
     .object({
       enabled: z.boolean().default(true).description('Master switch for the judge. Off hides the section and refuses both the panel button and the tool.'),

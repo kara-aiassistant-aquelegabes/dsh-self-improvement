@@ -15,6 +15,7 @@ export type {
   PanelDeps,
   PanelEntriesProps,
   PanelGet,
+  PanelJournalProps,
   PanelJudgeProps,
   PanelLoad,
   PanelPromotionsProps,
@@ -26,8 +27,8 @@ export type {
   SettingsPanelsDeps,
   SettingsPanelsProps,
 } from './panel-types.js';
-export type { PanelFilter, LearningRow, EntryDraft, EntryListPayload, PanelStats, SummaryConfig, SummaryState, JudgeModel, JudgeFast, JudgeEscalation, JudgeAuto, JudgePrivacy, JudgeConfig, JudgeProvider, JudgeState, JudgeRunResult, JudgeSavePayload, ProbeState } from './payload-types.js';
-export type { ReviewItem, ReviewState, ReviewRunState, ClusterEntry, Cluster, ConsolidateConflict, ConsolidateState, RulesetCandidate, RulesetExportPayload, RulesetRow, RulesetReport, RulesetState, ApiErrorPayload, RecallSettings, CaptureSettings, ScopedSettings, ConsolidateSettings, ReviewSettings, PromotionSettings, AutoResolveSettings, JudgeSettings, RulesetSettings, SettingsConfig, SettingsSectionName, SettingsSummary, SettingsSavePayload } from './state-types.js';
+export type { PanelFilter, LearningRow, EntryDraft, EntryListPayload, PanelStats, SummaryConfig, SummaryState, JudgeModel, JudgeFast, JudgeEscalation, JudgeAuto, JudgePrivacy, JudgeConfig, JudgeProvider, JudgeState, JudgeRunResult, JudgeSavePayload, ProbeState, JournalSummary, JournalIndicator, JournalCategory, JournalIndicatorAnswer, JournalCategoryEntry, JournalEntryPayload, JournalListPayload, JournalConfigPayload } from './payload-types.js';
+export type { ReviewItem, ReviewState, ReviewRunState, ClusterEntry, Cluster, ConsolidateConflict, ConsolidateState, RulesetCandidate, RulesetExportPayload, RulesetRow, RulesetReport, RulesetState, ApiErrorPayload, RecallSettings, CaptureSettings, ScopedSettings, ConsolidateSettings, ReviewSettings, PromotionSettings, AutoResolveSettings, JudgeSettings, RulesetSettings, JournalSettings, SettingsConfig, SettingsSectionName, SettingsSummary, SettingsSavePayload } from './state-types.js';
 
 /** Translation function bound to the plugin locale namespace. */
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;

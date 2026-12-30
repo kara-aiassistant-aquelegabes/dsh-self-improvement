@@ -81,7 +81,7 @@ export async function askJudgeModel(options) {
         sessionId,
         messages,
         system: options.system,
-        purpose: 'self-improvement-judge',
+        purpose: options.purpose ?? 'self-improvement-judge',
         signal,
     });
     const collected = await collectText(stream);

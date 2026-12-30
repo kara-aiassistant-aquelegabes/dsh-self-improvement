@@ -24,7 +24,7 @@ function selectField(
 }
 
 /** Render a labeled switch row with its label text beside the switch control. */
-function switchRow(deps: SettingsPanelsDeps, label: string, checked: boolean, onChange: (value: boolean) => void): React.ReactElement {
+export function switchRow(deps: SettingsPanelsDeps, label: string, checked: boolean, onChange: (value: boolean) => void): React.ReactElement {
   const { h } = deps;
   const { Switch } = deps.ui;
   return h(
@@ -36,7 +36,7 @@ function switchRow(deps: SettingsPanelsDeps, label: string, checked: boolean, on
 }
 
 /** Render a labeled number input that reports edits on change and commits on blur. */
-function numberRow(
+export function numberRow(
   deps: SettingsPanelsDeps,
   label: string,
   value: number | undefined,
@@ -69,7 +69,7 @@ function numberRow(
 }
 
 /** Render a titled settings card containing the given child elements. */
-function card(deps: SettingsPanelsDeps, title: string, children: React.ReactNode[]): React.ReactElement {
+export function card(deps: SettingsPanelsDeps, title: string, children: React.ReactNode[]): React.ReactElement {
   const { h } = deps;
   return h(
     'div',

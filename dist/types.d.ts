@@ -358,6 +358,13 @@ export interface JudgeConfig {
     maxAgentsChars: number;
     minConfidenceToApply: number;
 }
+/** Session journaling block of the schema. */
+export interface JournalConfig {
+    enabled: boolean;
+    idleMinutes: number;
+    maxParagraphs: number;
+    consolidateEvery: number;
+}
 /** Effective plugin configuration after schema defaults and unwrapping. */
 export interface ConfigShape {
     language: string;
@@ -394,6 +401,7 @@ export interface ConfigShape {
         enabled: boolean;
         afterDays: number;
     };
+    journal: JournalConfig;
     judge: JudgeConfig;
     panel: {
         refreshSeconds: number;

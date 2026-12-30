@@ -33,10 +33,10 @@ test('apply registers the dictionaries and the three slots under the expected ke
 test('the bundle helpers export the settings form metadata', () => {
   const helpers = handle().module.helpers as { FIELDS?: unknown[]; TABS?: { value: string }[] } | undefined;
   assert.ok(Array.isArray(helpers?.FIELDS));
-  assert.equal(helpers?.FIELDS?.length, 42);
+  assert.equal(helpers?.FIELDS?.length, 46);
   assert.deepEqual(
     (helpers?.TABS ?? []).map((tab) => tab.value),
-    ['general', 'memory', 'review', 'rules'],
+    ['general', 'memory', 'journal', 'review', 'rules'],
   );
 });
 

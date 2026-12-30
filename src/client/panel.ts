@@ -12,6 +12,7 @@ import { judgeSection, runJudge } from './panel-judge.js';
 import { consolidateSection, openConsolidate, openReview, reviewSection } from './panel-review.js';
 import { rulesetSection } from './panel-ruleset.js';
 import { panelHeader } from './panel-header.js';
+import { createJournalPane } from './panel-journal.js';
 import type {
   ApiErrorPayload, ConsolidateState, EntryDraft, EntryListPayload, JudgeConfig, JudgeRunResult,
   JudgeState, LearningRow, PanelDeps, PanelFilter, PanelProps, PanelSharedDeps, ProbeState,
@@ -24,10 +25,12 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
   props: PanelProps,
 ) => React.ReactElement {
   const { Button, SegmentedTabs } = ui;
+  const JournalPane = createJournalPane({ React, h, ui, SearchableSelect, SearchableMultiSelect });
 
   /** Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. */
   function Panel({ t, refreshSeconds, openSettings }: PanelProps): React.ReactElement {
     const [summary, setSummary] = React.useState<SummaryState | undefined>(undefined);
+    const [journalRefresh, setJournalRefresh] = React.useState(0);
     const [rows, setRows] = React.useState<LearningRow[]>([]);
     const [error, setError] = React.useState<string | undefined>(undefined);
     const [settingsError, setSettingsError] = React.useState<string | undefined>(undefined);
@@ -97,6 +100,13 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       loadAbort.current = controller;
       try {
         const base = { headers: { accept: 'application/json' }, signal: controller.signal };
+        if (tab === 'journal') {
+          const nextSummary = await fetch(`${BASE}/summary`, base).then((r) => r.json() as Promise<SummaryState>);
+          if (generation !== loadGeneration.current) return;
+          setSummary(nextSummary);
+          setError(undefined);
+          return;
+        }
         if (tab === 'awaiting') {
           const [nextSummary, entryList, promoList, nextJudge, nextRuleset] = await Promise.all([
             fetch(`${BASE}/summary`, base).then((r) => r.json() as Promise<SummaryState>),
@@ -156,7 +166,10 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         if (errorName(failure) === 'AbortError' || generation !== loadGeneration.current) return;
         setError(errorMessage(failure));
       } finally {
-        if (generation === loadGeneration.current) setLoading(false);
+        if (generation === loadGeneration.current) {
+          setLoading(false);
+          setJournalRefresh((value) => value + 1);
+        }
       }
     }, [tab, page, pageSize, filter.q, filter.type, filter.memory, filter.status, filter.judgement, filter.state, filter.verdict, filter.due]);
     React.useEffect(() => {
@@ -245,6 +258,12 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
     function switchTab(next: string): void {
       if (next === 'entries') applyEntries();
       else if (next === 'promotions') applyPromotions();
+      else if (next === 'journal') {
+        setTab('journal');
+        setPage(1);
+        setOpen(undefined);
+        setDraft(undefined);
+      }
       else applyAwaiting();
     }
     const meterCards = [
@@ -261,6 +280,8 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
         id: 'self-improvement-tab-entries', panelId: 'self-improvement-panel-entries' },
       { value: 'promotions', label: tabLabel(sharedDeps, t('promotions'), stats?.promotions?.total ?? 0, tab === 'promotions'),
         id: 'self-improvement-tab-promotions', panelId: 'self-improvement-panel-promotions' },
+      { value: 'journal', label: tabLabel(sharedDeps, t('journal'), summary?.journal?.total ?? 0, tab === 'journal'),
+        id: 'self-improvement-tab-journal', panelId: 'self-improvement-panel-journal' },
       ...(!agentMode && awaitingCount > 0
         ? [
             { value: 'awaiting', label: tabLabel(sharedDeps, t('awaiting'), awaitingCount, tab === 'awaiting'),
@@ -356,7 +377,13 @@ export function createPanel({ React, h, ui, SearchableSelect, SearchableMultiSel
       h(
         'div',
         { role: 'tabpanel', id: activeTab.panelId, 'aria-labelledby': activeTab.id },
-        activeTab.value === 'entries' ? entriesPane(sharedDeps, entriesProps) : activeTab.value === 'promotions' ? promotionsPane(sharedDeps, promotionsProps) : awaitingView(sharedDeps, awaitingProps),
+        activeTab.value === 'journal'
+          ? h(JournalPane, { t, narrow, refreshSeconds, refreshKey: journalRefresh })
+          : activeTab.value === 'entries'
+            ? entriesPane(sharedDeps, entriesProps)
+            : activeTab.value === 'promotions'
+              ? promotionsPane(sharedDeps, promotionsProps)
+              : awaitingView(sharedDeps, awaitingProps),
       ),
 
       h('p', { style: styles.note }, t('privacy')),

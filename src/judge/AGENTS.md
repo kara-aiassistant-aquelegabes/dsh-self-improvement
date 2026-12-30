@@ -58,10 +58,10 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `JudgeCallError.constructor` | 89-93 | `message: string, kind?: string` | Create a judge-call error carrying an optional failure kind. |
-| `failureMessage` | 97-103 | `failure: unknown` | The message of an unknown thrown value, as the original `error?.message ?? |
-| `collectText` | 108-122 | `stream: AsyncIterable<LlmStreamChunk>` | Accumulate the visible text of one stream. |
-| `askJudgeModel` | 127-161 | `options: AskJudgeModelOptions` | Ask one model for one answer. |
+| `JudgeCallError.constructor` | 91-95 | `message: string, kind?: string` | Create a judge-call error carrying an optional failure kind. |
+| `failureMessage` | 99-105 | `failure: unknown` | The message of an unknown thrown value, as the original `error?.message ?? |
+| `collectText` | 110-124 | `stream: AsyncIterable<LlmStreamChunk>` | Accumulate the visible text of one stream. |
+| `askJudgeModel` | 129-163 | `options: AskJudgeModelOptions` | Ask one model for one answer. |
 
 ### `log.ts`
 

@@ -75,11 +75,16 @@ try {
   check((await page.locator('#self-improvement-panel-entries').count()) === 1, 'entries tabpanel did not activate');
   check((await panel.locator('[data-searchable-select]').count()) >= 3, 'entries filters are not searchable selects');
 
+  await panel.locator('#self-improvement-tab-journal').click();
+  await page.waitForTimeout(800);
+  check((await page.locator('#self-improvement-panel-journal').count()) === 1, 'journal tabpanel did not activate');
+  check((await page.locator('#self-improvement-panel-entries').count()) === 0, 'entries tabpanel leaked into journal');
+
   await panel.locator('[data-plugin-settings-shortcut]').click();
   await page.waitForSelector('[data-plugin-settings]', { timeout: 30000 });
   await page.waitForSelector('[data-plugin-settings] [data-searchable-select]', { timeout: 30000 });
   const settings = page.locator('[data-plugin-settings]');
-  check((await settings.locator('[role="tablist"] [role="tab"]').count()) === 4, 'settings must have four tabs');
+  check((await settings.locator('[role="tablist"] [role="tab"]').count()) === 5, 'settings must have five tabs');
   check((await settings.locator('[role="tabpanel"]').count()) === 1, 'settings tabpanel is missing');
   check((await settings.locator('[data-searchable-select]').count()) >= 2, 'General tab must render searchable selects');
   check((await settings.locator('input[type="checkbox"], select').count()) === 0, 'settings must not render raw selects or checkboxes');
@@ -88,6 +93,11 @@ try {
   await page.waitForTimeout(400);
   check((await page.locator('#self-improvement-settings-panel-memory').count()) === 1, 'memory settings tab did not activate');
   check((await page.locator('#self-improvement-settings-panel-general').count()) === 0, 'general settings panel leaked into memory');
+
+  await settings.locator('#self-improvement-settings-tab-journal').click();
+  await page.waitForTimeout(600);
+  check((await page.locator('#self-improvement-settings-panel-journal').count()) === 1, 'journal settings tab did not activate');
+  check((await page.locator('#self-improvement-settings-panel-memory').count()) === 0, 'memory settings panel leaked into journal');
 
   check(errors.length === 0, `page errors: ${errors.slice(0, 3).join(' | ')}`);
   if (process.env.DSH_SMOKE_SCREENSHOT) {
