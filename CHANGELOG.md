@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.11.0 - 2026-12-30
+
+Composer journal timer (issue #46): a countdown pill in the composer dock with
+postpone, run now and per-session cancel controls. 346 tests in 0.10.0; 360
+after this release.
+
+### Added
+
+- **Composer timer pill.** The client registers `conversation.composer.dock` as
+  `journal-timer` with order 2. The pill appears for a session with journaling
+  enabled while a journal is scheduled, retrying, running or failed, shows the
+  countdown (or the retry/failure state), and carries the exact run time in its
+  tooltip.
+- **Timer actions.** The pill menu postpones by one idle window (30 minutes by
+  default), runs the pending journal now or cancels that session's pending
+  journal. Run-now and postpone are disabled while generation is in flight;
+  cancel aborts an in-flight generation and discards only that session's
+  buffer, leaving global journaling on and new turns free to schedule again.
+- **Timer state and route.** `GET /self-improvement/journal/timer?session=<id>`
+  returns `{ enabled, phase, idleMinutes, dueAt, remainingMs, attempts,
+  lastError }`, and `POST /self-improvement/journal/timer` accepts
+  `{ session, action }` with `postpone`, `run-now` or `cancel`. Postpone stores
+  `deferUntil` in `journal-pending.json`; recovery honors it and new activity
+  keeps it as a floor.
+- **Timer copy.** Labels, tooltips and action names exist in English, Portuguese,
+  Spanish and Chinese.
+
+### Changed
+
+- The event observer is extracted to `src/journal/capture-observer.ts` so
+  `capture.ts` stays within the file-size ceiling while owning the timer state
+  and actions.
+- README and design notes document the composer timer, route and postpone
+  semantics.
+
 ## 0.10.0 - 2026-12-30
 
 Session journaling (issue #42): automatic entries for idle interaction windows,

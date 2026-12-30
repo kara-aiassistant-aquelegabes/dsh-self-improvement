@@ -9,7 +9,7 @@
  * @module dsh-self-improvement/journal/capture
  */
 import type { ConfigShape, LoggerLike } from '../types.js';
-import type { PendingJournal } from './types.js';
+import type { JournalTimerState, PendingJournal } from './types.js';
 /** Result reported by the generation runner after one attempt. */
 export interface IdleOutcome {
     ok: boolean;
@@ -35,6 +35,10 @@ export interface JournalCapture {
     dispose(): void;
     pendingOf(sessionId: string): PendingJournal | undefined;
     latestError(): string | undefined;
+    timerState(sessionId: string): JournalTimerState;
+    postpone(sessionId: string): JournalTimerState;
+    runNow(sessionId: string): JournalTimerState;
+    cancel(sessionId: string): JournalTimerState;
 }
 /** Create the per-session journal capture and idle scheduler. */
 export declare function createJournalCapture(deps: JournalCaptureDeps): JournalCapture;

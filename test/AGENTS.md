@@ -46,8 +46,8 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `handle` | 7-10 | none | Load the built client bundle with the extra primitives its tests use. |
-| `opts` | 26-27 | `name: string` | Read the registration options recorded under one slot name. |
+| `handle` | 7-16 | none | Load the built client bundle with the extra primitives its tests use. |
+| `opts` | 32-33 | `name: string` | Read the registration options recorded under one slot name. |
 
 ### `consolidate.test.ts`
 
@@ -128,6 +128,7 @@
 | `temp` | 13-13 | none | Create a fresh temporary directory for one route test. |
 | `config` | 22-30 | none | Configuration the journal engine reads during the test. |
 | `append` | 40-44 | `title: string, iso: string` | Append one journal entry and return its id. |
+| `config` | 123-131 | none | Configuration the journal engine reads during the test. |
 
 ### `journal-store.test.ts`
 
@@ -135,6 +136,23 @@
 | --- | --- | --- | --- |
 | `dir` | 9-9 | none | Create a fresh temporary journal store directory. |
 | `append` | 14-19 | `store: ReturnType<typeof openJournalStore>, title: string, now = new Date('2026-12-30T12:00:00-03:00')` | Append one simple journal entry. |
+
+### `journal-timer-capture.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `flush` | 13-13 | none | Flush pending microtasks and timer callbacks. |
+| `session` | 16-18 | `id = 's1'` | A session object as session/event delivers it. |
+| `human` | 21-24 | `text: string` | A human user/message event. |
+| `turnEnd` | 27-27 | `turn: number` | A turn/end event for the given turn. |
+| `harness` | 30-103 | `options: { config?: Record<string, unknown>; dir?: string; startNow?: number } = {}` | Fake clock and capture harness for timer tests. |
+| `harness.behavior` | 43-43 | none | Replace the idle callback's answer in one test. |
+
+### `journal-timer.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `read` | 20-20 | `file: string` | Read one repository file as UTF-8 text. |
 
 ### `judge-auto.test.ts`
 
@@ -214,7 +232,7 @@
 | --- | --- | --- | --- |
 | `read` | 19-19 | `file: string` | Read one repository file as UTF-8 text. |
 | `constantOf` | 33-37 | `name: string` | Read one single-quoted string constant declared in the client data source. |
-| `placeholders` | 65-67 | `text: string` | List the sorted {name} placeholders in one text. |
+| `placeholders` | 67-69 | `text: string` | List the sorted {name} placeholders in one text. |
 
 ### `recall.test.ts`
 

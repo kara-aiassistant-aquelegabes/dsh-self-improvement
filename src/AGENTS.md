@@ -244,8 +244,9 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `journalGet` | 27-53 | `url: URL, res: ServerResponse, deps: JournalRouteDeps` | Handle a GET under the journal prefix. |
-| `journalPost` | 58-82 | `url: URL, body: Record<string, unknown>, res: ServerResponse, deps: JournalRouteDeps` | Handle a POST under the journal prefix. |
+| `sessionParam` | 25-31 | `raw: string \| undefined` | Validate one session id from the query or body. |
+| `journalGet` | 36-67 | `url: URL, res: ServerResponse, deps: JournalRouteDeps` | Handle a GET under the journal prefix. |
+| `journalPost` | 72-112 | `url: URL, body: Record<string, unknown>, res: ServerResponse, deps: JournalRouteDeps` | Handle a POST under the journal prefix. |
 
 ### `route-judge.ts`
 

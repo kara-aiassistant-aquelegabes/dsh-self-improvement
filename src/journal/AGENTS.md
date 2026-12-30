@@ -3,31 +3,42 @@
 <!-- agents-index:begin -->
 ## Index
 
+### `capture-observer.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `recordOf` | 31-33 | `value: unknown` | Narrow an unknown value to a plain record. |
+| `contentText` | 36-45 | `content: unknown` | Text blocks of a message content array. |
+| `isHumanMessage` | 48-55 | `data: Record<string, unknown>` | Whether a `user/message` is a human prompt rather than synthetic context. |
+| `pushEvent` | 58-65 | `sink: JournalEventSink, pending: PendingJournal, event: PendingJournalEvent` | Add one event to a pending buffer, with scrubbing and size limits. |
+| `nameOfCall` | 68-74 | `pending: PendingJournal, callId: string` | Find the tool name remembered for a call id. |
+| `observeJournalEvent` | 77-159 | `sink: JournalEventSink, sessionRaw: unknown, eventRaw: unknown` | Observe one session event. |
+
 ### `capture.ts`
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `recordOf` | 49-51 | `value: unknown` | Narrow an unknown value to a plain record. |
-| `contentText` | 54-63 | `content: unknown` | Text blocks of a message content array. |
-| `isHumanMessage` | 66-73 | `data: Record<string, unknown>` | Whether a `user/message` is a human prompt rather than synthetic context. |
-| `defaultSetTimer` | 76-80 | `callback: () => void, delayMs: number` | Default timer that does not keep the process alive on its own. |
-| `createJournalCapture` | 83-392 | `deps: JournalCaptureDeps` | Create the per-session journal capture and idle scheduler. |
-| `createJournalCapture.enabled` | 101-103 | none | Whether journaling is enabled right now. |
-| `createJournalCapture.idleMs` | 106-109 | none | Idle delay in milliseconds from the current config. |
-| `createJournalCapture.persist` | 112-118 | none | Persist every pending buffer, tolerating a lock or disk failure. |
-| `createJournalCapture.cancelTimer` | 121-126 | `sessionId: string` | Cancel the timer for one session. |
-| `createJournalCapture.schedule` | 129-141 | `sessionId: string, delayMs: number` | Schedule one session after a delay, replacing its previous timer. |
-| `createJournalCapture.scheduleFromState` | 144-150 | `sessionId: string, startupDelayMs = 0` | Schedule from the session's current pending state. |
-| `createJournalCapture.interrupt` | 153-157 | `sessionId: string` | Abort an in-flight generation and cancel the timer after new activity. |
-| `createJournalCapture.pushEvent` | 160-167 | `pending: PendingJournal, event: PendingJournalEvent` | Add one event to a pending buffer, with scrubbing and size limits. |
-| `createJournalCapture.nameOfCall` | 170-176 | `pending: PendingJournal, callId: string` | Find the tool name remembered for a call id. |
-| `createJournalCapture.pendingFor` | 179-199 | `session: Record<string, unknown>, sessionId: string` | Get or create the pending state for one session. |
-| `createJournalCapture.runIdle` | 202-234 | `sessionId: string` | Run one idle journal attempt for a session. |
-| `createJournalCapture.fire` | 237-256 | `sessionId: string` | Timer callback: check that the session really stayed idle, then run. |
-| `createJournalCapture.start` | 259-272 | none | Load persisted buffers and schedule the ones that were waiting. |
-| `createJournalCapture.observe` | 275-357 | `sessionRaw: unknown, eventRaw: unknown` | Observe one session event. |
-| `createJournalCapture.dispose` | 360-368 | none | Stop timers and abort in-flight work, preserving pending buffers. |
-| `createJournalCapture.latestError` | 371-380 | none | Most recent generation error among the buffered sessions. |
+| `defaultSetTimer` | 53-57 | `callback: () => void, delayMs: number` | Default timer that does not keep the process alive on its own. |
+| `createJournalCapture` | 60-357 | `deps: JournalCaptureDeps` | Create the per-session journal capture and idle scheduler. |
+| `createJournalCapture.enabled` | 79-81 | none | Whether journaling is enabled right now. |
+| `createJournalCapture.idleMinutes` | 84-87 | none | Idle window in minutes from the current config. |
+| `createJournalCapture.idleMs` | 90-92 | none | Idle delay in milliseconds from the current config. |
+| `createJournalCapture.persist` | 95-101 | none | Persist every pending buffer, tolerating a lock or disk failure. |
+| `createJournalCapture.cancelTimer` | 104-109 | `sessionId: string` | Cancel the timer for one session. |
+| `createJournalCapture.dueOf` | 112-114 | `pending: PendingJournal` | Deadline of a pending buffer, honoring retry and postpone floors. |
+| `createJournalCapture.schedule` | 117-130 | `sessionId: string, delayMs: number` | Schedule one session after a delay, replacing its previous timer. |
+| `createJournalCapture.scheduleFromState` | 133-138 | `sessionId: string, startupDelayMs = 0` | Schedule from the session's current pending state. |
+| `createJournalCapture.interrupt` | 141-144 | `sessionId: string` | Abort an in-flight generation and cancel the timer after new activity. |
+| `createJournalCapture.pendingFor` | 147-167 | `session: Record<string, unknown>, sessionId: string` | Get or create the pending state for one session. |
+| `createJournalCapture.runIdle` | 170-205 | `sessionId: string` | Run one idle journal attempt for a session. |
+| `createJournalCapture.fire` | 208-223 | `sessionId: string` | Timer callback: check that the session really stayed idle, then run. |
+| `createJournalCapture.start` | 226-238 | none | Load persisted buffers and schedule the ones that were waiting. |
+| `createJournalCapture.dispose` | 254-262 | none | Stop timers and abort in-flight work, preserving pending buffers. |
+| `createJournalCapture.latestError` | 265-274 | none | Most recent generation error among the buffered sessions. |
+| `createJournalCapture.timerState` | 277-302 | `sessionId: string` | Snapshot of one session's timer, used by the composer route. |
+| `createJournalCapture.postpone` | 305-314 | `sessionId: string` | Snooze one session by its idle window without shortening a later deadline. |
+| `createJournalCapture.runNow` | 317-329 | `sessionId: string` | Run one pending session's journal immediately. |
+| `createJournalCapture.cancel` | 332-341 | `sessionId: string` | Discard one session's pending buffer and abort its in-flight generation. |
 
 ### `config.ts`
 
@@ -90,10 +101,10 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createJournalEngine` | 64-161 | `deps: JournalEngineDeps` | Create the journal engine for one mount. |
-| `createJournalEngine.serial` | 97-104 | `fn: () => Promise<T>` | Run one journal-related model job after every job already queued. |
-| `createJournalEngine.scheduleConsolidation` | 107-111 | none | Queue a consolidation pass after a successful journal write. |
-| `createJournalEngine.summary` | 131-143 | none | Summary from the store and the last consolidation run. |
+| `createJournalEngine` | 68-169 | `deps: JournalEngineDeps` | Create the journal engine for one mount. |
+| `createJournalEngine.serial` | 101-108 | `fn: () => Promise<T>` | Run one journal-related model job after every job already queued. |
+| `createJournalEngine.scheduleConsolidation` | 111-115 | none | Queue a consolidation pass after a successful journal write. |
+| `createJournalEngine.summary` | 135-147 | none | Summary from the store and the last consolidation run. |
 
 ### `mount.ts`
 

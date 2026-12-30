@@ -12,6 +12,7 @@ import * as React from 'react';
 import {
   Button,
   Checkbox,
+  IconClockOutlineRegular,
   IconRefreshOutlineRegular,
   IconSettingsOutlineRegular,
   Input,
@@ -25,6 +26,7 @@ import { createPanel } from './panel.js';
 import { createSettings } from './settings.js';
 import { createSearchableSelect } from './searchable-select.js';
 import { createSearchableMultiSelect } from './searchable-multi-select.js';
+import { createJournalTimer } from './journal-timer.js';
 import { openPluginSettings } from './open-plugin-settings.js';
 import type { ClientConfig, ClientContext, CreateElement, SettingsProps, UiBag } from './types.js';
 import { FIELDS, TABS } from './fields.js';
@@ -45,6 +47,7 @@ const ui: UiBag = {
   Menu,
   IconRefreshOutlineRegular,
   IconSettingsOutlineRegular,
+  IconClockOutlineRegular,
 };
 
 /** Searchable single-select built from the injected atoms. */
@@ -58,6 +61,9 @@ const Panel = createPanel({ React, h, ui, SearchableSelect, SearchableMultiSelec
 
 /** Bundle settings section component. */
 const PluginSettings = createSettings({ React, h, ui, SearchableSelect });
+
+/** Composer dock timer component. */
+const JournalTimer = createJournalTimer({ React, h, ui });
 
 /** Sidebar navigation icon of the panel. */
 function Icon(): React.ReactElement {
@@ -123,6 +129,17 @@ export function apply(ctx: ClientContext, config?: ClientConfig): void {
         }),
       },
       Panel,
+    ),
+  );
+  ctx.slots.inject('conversation.composer.dock', () =>
+    ctx.slots.register(
+      {
+        name: 'conversation.composer.dock',
+        id: 'journal-timer',
+        order: 2,
+        locale: NS,
+      },
+      JournalTimer,
     ),
   );
 }

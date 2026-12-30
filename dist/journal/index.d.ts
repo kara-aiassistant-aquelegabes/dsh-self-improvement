@@ -12,7 +12,7 @@ import type { ConfigShape, LoggerLike, StoreLike } from '../types.js';
 import type { JournalCapture } from './capture.js';
 import type { JournalModel } from './generate.js';
 import type { JudgeLlmService } from '../judge/llm.js';
-import type { JournalConfigFile, JournalConfigRead, JournalList, JournalStats } from './types.js';
+import type { JournalConfigFile, JournalConfigRead, JournalList, JournalStats, JournalTimerState } from './types.js';
 import type { ConsolidationRun } from './types.js';
 import type { JournalStore } from './store.js';
 /** Summary block returned to the panel route. */
@@ -51,6 +51,10 @@ export interface JournalEngine {
     config(): JournalConfigRead;
     writeConfig(input: unknown): JournalConfigFile;
     summary(): JournalSummary;
+    timerState(sessionId: string): JournalTimerState;
+    postpone(sessionId: string): JournalTimerState;
+    runNow(sessionId: string): JournalTimerState;
+    cancel(sessionId: string): JournalTimerState;
     maybeConsolidate(): Promise<ConsolidationRun | undefined>;
 }
 /** Create the journal engine for one mount. */

@@ -6,7 +6,13 @@ import { suggestionOf } from '../src/client/logic.ts';
 // Load the built client bundle with the extra primitives its tests use.
 const handle = () =>
   loadClient({
-    primitiveNames: [...PRIMITIVE_NAMES, 'Tooltip', 'IconRefreshOutlineRegular', 'IconSettingsOutlineRegular'],
+    primitiveNames: [
+      ...PRIMITIVE_NAMES,
+      'Tooltip',
+      'IconRefreshOutlineRegular',
+      'IconSettingsOutlineRegular',
+      'IconClockOutlineRegular',
+    ],
   });
 
 test('the built client registers under the package id with react and primitives external', () => {
@@ -17,17 +23,19 @@ test('the built client registers under the package id with react and primitives 
   assert.ok(client.requested.includes('@deepseek-ai/dsh-client-ui-primitives/client'));
 });
 
-test('apply registers the dictionaries and the three slots under the expected keys', () => {
+test('apply registers the dictionaries and the slots under the expected keys', () => {
   const applied = applyClient(handle().module);
   assert.deepEqual(Object.keys(applied.dictionaries[0]?.dicts ?? {}), ['en', 'pt', 'es', 'zh']);
   assert.equal(applied.dictionaries[0]?.ns, 'self-improvement');
   const bySlot = new Map(applied.registrations.map((registration) => [registration.options.name, registration]));
   // Read the registration options recorded under one slot name.
-  const opts = (name: string): { id?: string; key?: string } =>
-    (bySlot.get(name)?.options ?? {}) as { id?: string; key?: string };
+  const opts = (name: string): { id?: string; key?: string; order?: number } =>
+    (bySlot.get(name)?.options ?? {}) as { id?: string; key?: string; order?: number };
   assert.equal(opts('sidebar.panellist').id, 'self-improvement');
   assert.equal(opts('plugins.bundle.config').key, 'dsh-self-improvement');
   assert.equal(opts('main').key, 'self-improvement');
+  assert.equal(opts('conversation.composer.dock').id, 'journal-timer');
+  assert.equal(opts('conversation.composer.dock').order, 2);
 });
 
 test('the bundle helpers export the settings form metadata', () => {
