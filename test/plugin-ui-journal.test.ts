@@ -52,7 +52,13 @@ test('the Journal settings tab edits scalars and the category editor', () => {
 
 test('journal settings fields map into the schema and the settings tabs', () => {
   const client = loadClient({
-    primitiveNames: [...PRIMITIVE_NAMES, 'Tooltip', 'IconRefreshOutlineRegular', 'IconSettingsOutlineRegular'],
+    primitiveNames: [
+      ...PRIMITIVE_NAMES,
+      'Tooltip',
+      'IconRefreshOutlineRegular',
+      'IconSettingsOutlineRegular',
+      'IconClockOutlineRegular',
+    ],
   });
   const helpers = client.module.helpers as {
     FIELDS?: { key: string; path: string[]; category?: string; tab?: string }[];

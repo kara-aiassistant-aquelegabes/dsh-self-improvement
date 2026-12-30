@@ -57,6 +57,8 @@ const clientSources = [
   'src/client/settings-panels.ts',
   'src/client/searchable-select.ts',
   'src/client/searchable-multi-select.ts',
+  'src/client/journal-timer.ts',
+  'src/client/journal-timer-logic.ts',
   'src/client/open-plugin-settings.ts',
   'src/client/locales.ts',
 ];
@@ -125,6 +127,8 @@ test('every literal t() key exists in all four dictionaries', () => {
     'src/client/settings-journal.ts',
     'src/client/settings-panels.ts',
     'src/client/shared.ts',
+    'src/client/journal-timer.ts',
+    'src/client/journal-timer-logic.ts',
   ]) {
     const source = read(file);
     for (const match of source.matchAll(/\bt\(\s*'([^']+)'/g)) {
@@ -373,7 +377,7 @@ test('generated client bundle is current and exposes the standards markers', () 
   assert.doesNotMatch(bundle, /\bh\("(?:button|select|input)"/);
   assert.doesNotMatch(bundle, /"pt-BR"\s*:/);
   const manifest = JSON.parse(read('package.json'));
-  assert.equal(manifest.version, '0.10.0');
+  assert.equal(manifest.version, '0.11.0');
 });
 
 test('the sidebar icon and the packaged icon share the same drawing', () => {

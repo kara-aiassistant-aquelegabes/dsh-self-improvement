@@ -180,6 +180,20 @@ export interface JournalConfigPayload {
   problem?: string | null;
 }
 
+/** Lifecycle phase of one session's journal timer. */
+export type JournalTimerPhase = 'idle' | 'scheduled' | 'running' | 'retrying' | 'failed';
+
+/** Per-session journal timer state returned by the timer route. */
+export interface JournalTimerState {
+  enabled: boolean;
+  phase: JournalTimerPhase;
+  idleMinutes: number;
+  dueAt?: number;
+  remainingMs?: number;
+  attempts?: number;
+  lastError?: string;
+}
+
 /** One judge model reference. */
 export interface JudgeModel {
   provider: string;

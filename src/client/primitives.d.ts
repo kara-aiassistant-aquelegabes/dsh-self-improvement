@@ -19,12 +19,26 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
     id: string;
     label: string;
     disabled?: boolean;
+    danger?: boolean;
   }
+
+  export interface MenuSeparator {
+    type: 'separator';
+    id: string;
+  }
+
+  export interface MenuLabel {
+    type: 'label';
+    id: string;
+    text: string;
+  }
+
+  export type MenuEntry = MenuItem | MenuSeparator | MenuLabel;
 
   export interface MenuProps {
     open: boolean;
     anchor: React.ReactNode;
-    items: readonly MenuItem[];
+    items: readonly MenuEntry[];
     selectedId?: string;
     onSelect: (id: string) => void;
     onClose: () => void;
@@ -109,4 +123,5 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
   export const Switch: React.ComponentType<SwitchProps>;
   export const IconRefreshOutlineRegular: React.ComponentType<IconProps>;
   export const IconSettingsOutlineRegular: React.ComponentType<IconProps>;
+  export const IconClockOutlineRegular: React.ComponentType<IconProps>;
 }

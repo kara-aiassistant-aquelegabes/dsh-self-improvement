@@ -113,6 +113,18 @@ export interface PendingJournalEvent {
     arguments?: string;
     callId?: string;
 }
+/** Lifecycle phase of one session's journal timer. */
+export type JournalTimerPhase = 'idle' | 'scheduled' | 'running' | 'retrying' | 'failed';
+/** Per-session timer snapshot returned to the composer. */
+export interface JournalTimerState {
+    enabled: boolean;
+    phase: JournalTimerPhase;
+    idleMinutes: number;
+    dueAt?: number;
+    remainingMs?: number;
+    attempts?: number;
+    lastError?: string;
+}
 /** A session interaction window waiting for the idle timer. */
 export interface PendingJournal {
     sessionId: string;
@@ -128,6 +140,7 @@ export interface PendingJournal {
     truncated: boolean;
     attempts: number;
     nextAttemptAt?: number;
+    deferUntil?: number;
     lastError?: string;
 }
 /** Contents of `journal-pending.json`. */

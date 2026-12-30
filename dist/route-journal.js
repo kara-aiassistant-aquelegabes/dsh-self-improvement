@@ -7,18 +7,31 @@
  *
  * @module dsh-self-improvement/route-journal
  */
-import { send } from './route-http.js';
+import { send, strField } from './route-http.js';
 import { StoreError } from './store-constants.js';
 import { SUGGESTED_CATEGORIES, defaultCategories } from './journal/config.js';
+/** Validate one session id from the query or body. */
+function sessionParam(raw) {
+    const session = typeof raw === 'string' ? raw.trim() : '';
+    if (session.length === 0 || session.length > 200) {
+        throw new StoreError('invalid', 'session must be 1 to 200 characters');
+    }
+    return session;
+}
 /**
  * Handle a GET under the journal prefix. Returns true when it answered.
  */
 export function journalGet(url, res, deps) {
     const route = url.pathname.slice('/self-improvement'.length);
-    if (route !== '/journal' && route !== '/journal/config')
+    if (route !== '/journal' && route !== '/journal/config' && route !== '/journal/timer')
         return false;
     if (deps.journal === undefined)
         return false;
+    if (route === '/journal/timer') {
+        const session = sessionParam(url.searchParams.get('session') ?? undefined);
+        send(res, 200, deps.journal.timerState(session));
+        return true;
+    }
     if (route === '/journal') {
         const limitRaw = url.searchParams.get('limit');
         const offsetRaw = url.searchParams.get('offset');
@@ -43,6 +56,22 @@ export function journalGet(url, res, deps) {
  */
 export function journalPost(url, body, res, deps) {
     const route = url.pathname.slice('/self-improvement'.length);
+    if (route === '/journal/timer') {
+        if (deps.journal === undefined)
+            return false;
+        const session = sessionParam(strField(body, 'session'));
+        const action = body.action;
+        if (action !== 'postpone' && action !== 'run-now' && action !== 'cancel') {
+            throw new StoreError('invalid', 'action must be postpone, run-now or cancel');
+        }
+        const state = action === 'postpone'
+            ? deps.journal.postpone(session)
+            : action === 'run-now'
+                ? deps.journal.runNow(session)
+                : deps.journal.cancel(session);
+        send(res, 200, state);
+        return true;
+    }
     if (route !== '/journal/config')
         return false;
     if (deps.journal === undefined)
