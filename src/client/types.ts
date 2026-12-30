@@ -27,7 +27,7 @@ export type {
   SettingsPanelsDeps,
   SettingsPanelsProps,
 } from './panel-types.js';
-export type { PanelFilter, LearningRow, EntryDraft, EntryListPayload, PanelStats, SummaryConfig, SummaryState, JudgeModel, JudgeFast, JudgeEscalation, JudgeAuto, JudgePrivacy, JudgeConfig, JudgeProvider, JudgeState, JudgeRunResult, JudgeSavePayload, ProbeState, JournalSummary, JournalIndicator, JournalCategory, JournalIndicatorAnswer, JournalCategoryEntry, JournalEntryPayload, JournalListPayload, JournalConfigPayload } from './payload-types.js';
+export type { PanelFilter, LearningRow, EntryDraft, EntryListPayload, PanelStats, SummaryConfig, SummaryState, JudgeModel, JudgeFast, JudgeEscalation, JudgeAuto, JudgePrivacy, JudgeConfig, JudgeProvider, JudgeState, JudgeRunResult, JudgeSavePayload, ProbeState, JournalSummary, JournalIndicator, JournalCategory, JournalIndicatorAnswer, JournalCategoryEntry, JournalEntryPayload, JournalListPayload, JournalConfigPayload, JournalTimerPhase, JournalTimerState } from './payload-types.js';
 export type { ReviewItem, ReviewState, ReviewRunState, ClusterEntry, Cluster, ConsolidateConflict, ConsolidateState, RulesetCandidate, RulesetExportPayload, RulesetRow, RulesetReport, RulesetState, ApiErrorPayload, RecallSettings, CaptureSettings, ScopedSettings, ConsolidateSettings, ReviewSettings, PromotionSettings, AutoResolveSettings, JudgeSettings, RulesetSettings, JournalSettings, SettingsConfig, SettingsSectionName, SettingsSummary, SettingsSavePayload } from './state-types.js';
 
 /** Translation function bound to the plugin locale namespace. */
@@ -63,6 +63,7 @@ export interface UiBag {
   Menu: React.ComponentType<PrimitiveComponents.MenuProps>;
   IconRefreshOutlineRegular: React.ComponentType<PrimitiveComponents.IconProps>;
   IconSettingsOutlineRegular: React.ComponentType<PrimitiveComponents.IconProps>;
+  IconClockOutlineRegular: React.ComponentType<PrimitiveComponents.IconProps>;
 }
 
 /** One option of a searchable select or multi-select. */
@@ -181,8 +182,20 @@ export interface MainSlotOptions {
   inject: () => MainInjectedProps;
 }
 
+/** Composer dock slot registration options. */
+export interface ComposerDockSlotOptions {
+  name: 'conversation.composer.dock';
+  id: string;
+  order: number;
+  locale: string;
+}
+
 /** Slot registration options used by the plugin client. */
-export type SlotRegistrationOptions = SidebarSlotOptions | BundleConfigSlotOptions | MainSlotOptions;
+export type SlotRegistrationOptions =
+  | SidebarSlotOptions
+  | BundleConfigSlotOptions
+  | MainSlotOptions
+  | ComposerDockSlotOptions;
 
 /** Slot registry surface the client injects into. */
 export interface SlotService {
