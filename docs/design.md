@@ -321,3 +321,41 @@ wrong.
 - A per-rule compliance audit, in the style of the market's lesson counters.
 - Bucket the store by workspace when the same machine hosts unrelated projects.
 - A "why is this rule here" trace from an `AGENTS.md` line back to its entries.
+
+## Composer journal timer
+
+The journal timer was invisible: a pending journal only showed up in the
+Journal tab after it had already run. The composer now shows a timer for the
+open session and lets the user postpone it, run it now or cancel that pending
+journal.
+
+Three placements were considered:
+
+| Placement | Trade-off |
+|---|---|
+| Compact pill in `conversation.composer.dock` with a menu | Uses the composer's ambient row beside the activity and usage indicators, keeps composer height and editor behavior, and holds the three actions in the native Menu. Chosen. |
+| Countdown with inline action buttons in the dock | More discoverable, but adds three controls to a compact row and collides with the shipped indicators on narrow panels. |
+| Dedicated bar above the composer | More room for status and error text, but costs vertical space in every session and departs from the composer pattern. |
+
+Decisions worth defending:
+
+- **The Host owns the timer.** `GET /self-improvement/journal/timer?session=<id>`
+  returns `{enabled, phase, idleMinutes, dueAt, remainingMs, attempts,
+  lastError}`; `POST /self-improvement/journal/timer` with `{session, action}`
+  accepts `postpone`, `run-now` and `cancel`. The browser draws the countdown
+  from `remainingMs` and polls the route, so it never stores timer state.
+- **Postpone is a snooze with a floor.** It sets
+  `deferUntil = max(current due, now + idleMinutes)` and persists it with the
+  pending buffer. New activity keeps that value as a floor: the next deadline
+  is `max(lastActivityAt + idleMinutes, deferUntil, nextAttemptAt)`, so a
+  postpone can never move a journal earlier.
+- **Run now overrides waiting.** It clears attempts, retry and postpone state,
+  cancels the timer and starts generation immediately. While generation is in
+  flight it is a no-op.
+- **Cancel is per session.** It discards the pending buffer for the open
+  session and aborts an in-flight generation. Journaling stays enabled, and the
+  next human turn starts a new window. Turning journaling off remains in
+  Settings.
+- **New human activity still wins.** It aborts an in-flight generation and
+  resets the idle window; the timer pill reflects the retry and failure states
+  as well as the normal countdown.
