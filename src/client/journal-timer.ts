@@ -197,7 +197,7 @@ export function createJournalTimer(deps: JournalTimerDeps): (props: JournalTimer
   return JournalTimer;
 }
 
-const rootStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', minWidth: 0 };
+const rootStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', minWidth: 0, flex: 'none' };
 const pillStyle: React.CSSProperties = {
   height: 22,
   padding: '0 8px',

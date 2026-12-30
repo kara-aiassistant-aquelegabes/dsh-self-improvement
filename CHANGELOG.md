@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.1 - 2026-12-30
+
+### Fixed
+
+- The composer journal timer no longer overlaps the context meter on narrow
+  viewports. Its dock entry now keeps its width, so the native statistics pills
+  shrink first. 360 tests in 0.11.0; 361 after this release.
+
 ## 0.11.0 - 2026-12-30
 
 Composer journal timer (issue #46): a countdown pill in the composer dock with

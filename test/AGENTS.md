@@ -220,6 +220,12 @@
 | --- | --- | --- | --- |
 | `contextWith` | 18-20 | `settings: FakeSettings \| undefined` | A plugin context whose settings service is the given fake, if any. |
 
+### `plugin-ui-composer-timer.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `read` | 9-9 | `file: string` | Read one repository file as UTF-8 text. |
+
 ### `plugin-ui-journal.test.ts`
 
 | Function | Lines | Parameters | Description |

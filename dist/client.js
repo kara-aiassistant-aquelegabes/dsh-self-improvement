@@ -5248,7 +5248,7 @@ function createJournalTimer(deps) {
   }
   return JournalTimer2;
 }
-var rootStyle = { display: "inline-flex", alignItems: "center", minWidth: 0 };
+var rootStyle = { display: "inline-flex", alignItems: "center", minWidth: 0, flex: "none" };
 var pillStyle = {
   height: 22,
   padding: "0 8px",
