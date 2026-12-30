@@ -11,9 +11,9 @@ a lesson, where it goes, how it becomes a rule, and who is allowed to make it
 one.
 
 The store is Markdown in `$DSH_HOME/self-improvement/` (or wherever `dataDir`
-points): `LEARNINGS.md`, `ERRORS.md`, `PROMOTIONS.md`. Four tools read and write
-it. The files are the source of truth; the plugin is a validated convenience on
-top.
+points): `LEARNINGS.md`, `ERRORS.md`, `PROMOTIONS.md`. Eight tools read, write
+and configure the loop. The files are the source of truth; the plugin is a
+validated convenience on top.
 
 ## The loop
 
@@ -34,6 +34,7 @@ top.
 | A promotion is due for review | `learning_search` with `dueReview`, judge it, record `helped`, `neutral` or `hurt` |
 | The store has active entries that say nearly the same thing | `learning_consolidate` to see the groups, then `learning_merge` on a checked group |
 | The rule only matters for one kind of file | `learning_promote` with `target: agents-scoped` and a `paths` list |
+| The user asks what the automatic session journal covers | `journal_config` with no arguments to read the categories and indicators |
 
 Two calls cover most of it. Do not narrate the logging; one line in the reply at
 most, and only when the entry matters to the user.
@@ -70,6 +71,20 @@ unites tags and files and records the ids in `Supersedes`. Every write has a
 backup. An entry with a live promotion is refused; review or retire the rule
 first. A merged entry can be reopened later with `learning_update` if the merge
 was wrong.
+
+## Session journaling
+
+Journaling is automatic and does not need a tool call. After an idle interaction
+window the plugin writes a journal with the configured categories and indicator
+answers, and every batch is consolidated into learnings and possibly global
+rules. Do not create journals yourself and do not edit `journal-categories.json` by
+hand: read with `journal_config`, replace with a validated `categories` list, or
+restore the defaults with `reset: true`.
+
+Categories shape future journals only, never existing ones. A journal is raw
+session evidence, not a learning: leave deduplication and promotion to the
+normal loop. A `skipped-private` row means a privacy marker matched; do not ask
+the person to loosen the markers.
 
 ## Rules by path
 

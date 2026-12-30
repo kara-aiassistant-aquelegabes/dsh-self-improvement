@@ -12,9 +12,24 @@
     "maxRecords": 200,
     "recentCalls": 8
   },
+  "journal": {
+    "maxTranscriptChars": 16000,
+    "maxOutputTokens": 2400,
+    "timeoutMs": 60000,
+    "retryMinutes": 5,
+    "maxAttempts": 3,
+    "maxPendingSessions": 100,
+    "maxConsolidationChars": 24000,
+    "maxLearningsPerRun": 5,
+    "maxRulesPerRun": 3,
+    "maxConsolidationRecords": 100,
+    "maxCategories": 12,
+    "maxIndicators": 10
+  },
   "backups": {
     "agentsKept": 20,
-    "rulesetPolicyKept": 20
+    "rulesetPolicyKept": 20,
+    "journalKept": 20
   },
   "route": {
     "maxBodyBytes": 65536

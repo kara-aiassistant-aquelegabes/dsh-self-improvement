@@ -91,6 +91,7 @@ export interface SummaryConfig {
   promotion?: { mode?: string };
   judge?: { maxEntriesPerRun?: number };
   review?: { maxPerRun?: number };
+  journal?: Record<string, unknown>;
   language?: string;
   languages?: string[];
   dataDir?: string;
@@ -103,8 +104,80 @@ export interface SummaryState {
   stats?: PanelStats;
   approved?: Array<{ id: string }>;
   awaiting?: number;
+  journal?: JournalSummary;
   version?: string;
   [key: string]: unknown;
+}
+
+/** Journal counters and consolidation state in the summary payload. */
+export interface JournalSummary {
+  enabled?: boolean;
+  total?: number;
+  unconsolidated?: number;
+  consolidateEvery?: number;
+  lastConsolidationAt?: string | null;
+  lastError?: string | null;
+}
+
+/** One configured journal indicator. */
+export interface JournalIndicator {
+  id: string;
+  question: string;
+}
+
+/** One configured journal category. */
+export interface JournalCategory {
+  id?: string;
+  name: string;
+  description?: string;
+  indicators: JournalIndicator[];
+}
+
+/** One indicator answer stored with a journal entry. */
+export interface JournalIndicatorAnswer {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+/** One category section stored with a journal entry. */
+export interface JournalCategoryEntry {
+  id: string;
+  name: string;
+  paragraphs: string[];
+  indicators: JournalIndicatorAnswer[];
+}
+
+/** One journal entry returned by the journal list route. */
+export interface JournalEntryPayload {
+  id: string;
+  title: string;
+  slug: string;
+  createdAt: string;
+  session: string;
+  cwd?: string;
+  turns?: { first?: number; last?: number };
+  status: string;
+  transcriptTruncated?: boolean;
+  categories: JournalCategoryEntry[];
+  consolidation?: { id: string; at: string } | null;
+  model?: string;
+  skipReason?: string;
+}
+
+/** Paginated journal list payload. */
+export interface JournalListPayload {
+  total?: number;
+  entries?: JournalEntryPayload[];
+}
+
+/** Journal configuration payload. */
+export interface JournalConfigPayload {
+  categories?: JournalCategory[];
+  defaults?: JournalCategory[];
+  suggestions?: JournalCategory[];
+  source?: string;
+  problem?: string | null;
 }
 
 /** One judge model reference. */

@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { BASE, styles } from './data.js';
 import { errorMessage } from './shared.js';
 import { generalPanel, memoryPanel, reviewPanelContent, rulesPanel } from './settings-panels.js';
+import { createJournalSettings } from './settings-journal.js';
 import type {
   SettingsConfig,
   SettingsDeps,
@@ -20,7 +21,7 @@ import type {
  * patch to `/settings`; the host merges it into the profile patch and the
  * schema validates it. The markdown store is never touched here.
  *
- * The page has four tabs (General, Memory, Review, Rules) built with the
+ * The page has five tabs (General, Memory, Journal, Review, Rules) built with the
  * native SegmentedTabs atom. Draft state lives in this parent component, so
  * changing tabs never discards an unsaved edit. The four tab panels live in
  * `settings-panels.ts` and receive this draft state through one props object.
@@ -29,6 +30,7 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
   props: SettingsProps,
 ) => React.ReactElement {
   const { Button, SegmentedTabs } = ui;
+  const JournalSettingsPanel = createJournalSettings({ React, h, ui, SearchableSelect });
 
   /** Render the plugin settings page with its draft state, section tabs and save handling. */
   function PluginSettings({ t }: SettingsProps): React.ReactElement {
@@ -141,6 +143,7 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
     const consolidate = section('consolidate');
     const scoped = section('scoped');
     const ruleset = section('ruleset');
+    const journal = section('journal');
 
     const tabs = [
       {
@@ -154,6 +157,12 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
         label: t('tabMemory'),
         id: 'self-improvement-settings-tab-memory',
         panelId: 'self-improvement-settings-panel-memory',
+      },
+      {
+        value: 'journal',
+        label: t('tabJournal'),
+        id: 'self-improvement-settings-tab-journal',
+        panelId: 'self-improvement-settings-panel-journal',
       },
       {
         value: 'review',
@@ -173,12 +182,13 @@ export function createSettings({ React, h, ui, SearchableSelect }: SettingsDeps)
     const settingsDeps: SettingsPanelsDeps = { React, h, ui, SearchableSelect, t };
     const panelsProps: SettingsPanelsProps = {
       language, languageOptions, languageKnown, summary, promotion, recall, capture, scoped,
-      consolidate, review, autoResolve, judge, ruleset, toggle, number, setTop, setSection,
+      consolidate, review, autoResolve, judge, ruleset, journal, toggle, number, setTop, setSection,
     };
 
     /** Return the settings panel element for the currently active tab. */
     function activePanel() {
       if (activeTab.value === 'memory') return memoryPanel(settingsDeps, panelsProps);
+      if (activeTab.value === 'journal') return h(JournalSettingsPanel, { ...panelsProps, t });
       if (activeTab.value === 'review') return reviewPanelContent(settingsDeps, panelsProps);
       if (activeTab.value === 'rules') return rulesPanel(settingsDeps, panelsProps);
       return generalPanel(settingsDeps, panelsProps);

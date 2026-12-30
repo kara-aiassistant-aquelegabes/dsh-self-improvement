@@ -22,7 +22,9 @@ import { clusterEntries } from './consolidate.js';
 import { configOf, fail, readJson, send, strField, trusted } from './route-http.js';
 import { rulesetStatus, rulesetExport, rulesetCandidatesRoute, rulesetSaveCheck } from './route-ruleset.js';
 import { judgeStatus, judgeOp } from './route-judge.js';
+import { journalGet, journalPost } from './route-journal.js';
 import type { JudgeConfigFile, JudgeRunResult, ReviewRulesResult, RouteJudge } from './route-judge.js';
+import type { JournalEngine } from './journal/index.js';
 import type { ConfigShape, EntryPatch, LoggerLike, StoreLike } from './types.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 export { readJudgeLog } from './judge/log.js';
@@ -46,21 +48,10 @@ export interface RouteDeps {
   setMode?: (value: string) => Promise<string>;
   setConfig?: (patch: Record<string, unknown>) => Promise<unknown>;
   onApplied?: () => void;
+  journal?: JournalEngine;
 }
 
 /** Build the panel HTTP handler, rejecting bad URLs, unknown prefixes and untrusted origins before dispatching GET or POST requests. */
-/**
- * @param {object} deps
- * @param {object} deps.store
- * @param {object} deps.config
- * @param {string} deps.version
- * @param {object} [deps.logger]
- * @param {() => object} [deps.health]
- * @param {(value: string) => Promise<string>} [deps.setLanguage]
- * @param {(value: string) => Promise<string>} [deps.setMode]
- * @param {(patch: object) => Promise<object>} [deps.setConfig]
- * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
- */
 export function createRouteHandler(deps: RouteDeps): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   /** Handle one panel request by parsing its URL, checking the prefix and origin, and dispatching to GET or POST. */
   return async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -83,14 +74,16 @@ export function createRouteHandler(deps: RouteDeps): (req: IncomingMessage, res:
   };
 }
 
-/** Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status. */
 /**
+ * Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status.
+ *
  * @param {URL} url @param {object} res @param {object} deps
  */
 async function get(url: URL, res: ServerResponse, deps: RouteDeps): Promise<void> {
   const route = url.pathname.slice(PREFIX.length);
   const params = url.searchParams;
   try {
+    if (journalGet(url, res, deps)) return;
     if (route === '/health') {
       return send(res, 200, {
         route: true,
@@ -112,6 +105,7 @@ async function get(url: URL, res: ServerResponse, deps: RouteDeps): Promise<void
         stats,
         approved: deps.store.approved(),
         awaiting: (stats.byStatus?.pending ?? 0) + promotionsWaiting,
+        journal: deps.journal?.summary() ?? null,
         config: {
           language: config.language ?? 'en',
           languages: deps.languages ?? [],
@@ -126,6 +120,7 @@ async function get(url: URL, res: ServerResponse, deps: RouteDeps): Promise<void
           ruleset: config.ruleset ?? {},
           limits: config.limits ?? {},
           judge: config.judge ?? {},
+          journal: config.journal ?? {},
           refreshSeconds: config.panel?.refreshSeconds ?? 30,
         },
       });
@@ -194,8 +189,9 @@ async function get(url: URL, res: ServerResponse, deps: RouteDeps): Promise<void
   }
 }
 
-/** Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations. */
 /**
+ * Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations.
+ *
  * @param {URL} url @param {object} req @param {object} res @param {object} deps
  */
 async function post(url: URL, req: IncomingMessage, res: ServerResponse, deps: RouteDeps): Promise<void> {
@@ -208,6 +204,7 @@ async function post(url: URL, req: IncomingMessage, res: ServerResponse, deps: R
     return send(res, 400, { error: { code: 'bad-body', message } });
   }
   try {
+    if (journalPost(url, body, res, deps)) return;
     if (route === '/entry') {
       const id = String(body.id ?? '');
       if (id.length === 0) return send(res, 400, { error: { code: 'bad-body', message: 'id is required' } });

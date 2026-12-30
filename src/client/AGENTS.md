@@ -57,6 +57,15 @@
 | --- | --- | --- | --- |
 | `panelHeader` | 24-77 | `{ h, ui }: PanelHeaderDeps, props: PanelHeaderProps` | Render the panel header with its title, store line and icon-only actions. |
 
+### `panel-journal.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `statusKey` | 24-28 | `status: string` | Locale key for one journal status value. |
+| `createJournalPane` | 31-180 | `deps: PanelDeps` | Build the Journal pane component from injected host dependencies. |
+| `createJournalPane.JournalPane` | 35-177 | `{ t, narrow, refreshKey }: PanelJournalProps` | Render the paginated journal list. |
+| `createJournalPane.JournalPane.toggle` | 82-84 | `id: string` | Toggle one journal row open or closed. |
+
 ### `panel-judge.ts`
 
 | Function | Lines | Parameters | Description |
@@ -141,16 +150,16 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createPanel` | 23-368 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
-| `createPanel.Panel` | 29-365 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
-| `createPanel.Panel.update` | 88-88 | none | Sync the narrow layout flag from the current media query match. |
-| `createPanel.Panel.send` | 172-181 | `path: string, body: unknown` | POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. |
-| `createPanel.Panel.get` | 184-189 | `path: string` | GET a JSON payload from a panel endpoint, throwing on an error response. |
-| `createPanel.Panel.updateFilter` | 212-215 | `patch: Partial<PanelFilter>` | Merge a filter patch into the current filter and reset paging to the first page. |
-| `createPanel.Panel.applyEntries` | 218-224 | `patch: Partial<PanelFilter> = {}` | Switch to the entries tab with a fresh filter built from the patch and no open row. |
-| `createPanel.Panel.applyPromotions` | 227-233 | `patch: Partial<PanelFilter> = {}` | Switch to the promotions tab with a fresh filter built from the patch and no open row. |
-| `createPanel.Panel.applyAwaiting` | 236-242 | none | Switch to the awaiting tab with the empty filter and no open row. |
-| `createPanel.Panel.switchTab` | 245-249 | `next: string` | Switch to the named tab, applying that tab's default filter. |
+| `createPanel` | 24-395 | `{ React, h, ui, SearchableSelect, SearchableMultiSelect }: PanelDeps` | Build the self-improvement panel component from its injected host dependencies. |
+| `createPanel.Panel` | 31-392 | `{ t, refreshSeconds, openSettings }: PanelProps` | Render the self-improvement panel with its summary meters, tabs and entries, promotions and awaiting views. |
+| `createPanel.Panel.update` | 91-91 | none | Sync the narrow layout flag from the current media query match. |
+| `createPanel.Panel.send` | 185-194 | `path: string, body: unknown` | POST a JSON body to a panel endpoint and return the parsed payload, throwing on an error response. |
+| `createPanel.Panel.get` | 197-202 | `path: string` | GET a JSON payload from a panel endpoint, throwing on an error response. |
+| `createPanel.Panel.updateFilter` | 225-228 | `patch: Partial<PanelFilter>` | Merge a filter patch into the current filter and reset paging to the first page. |
+| `createPanel.Panel.applyEntries` | 231-237 | `patch: Partial<PanelFilter> = {}` | Switch to the entries tab with a fresh filter built from the patch and no open row. |
+| `createPanel.Panel.applyPromotions` | 240-246 | `patch: Partial<PanelFilter> = {}` | Switch to the promotions tab with a fresh filter built from the patch and no open row. |
+| `createPanel.Panel.applyAwaiting` | 249-255 | none | Switch to the awaiting tab with the empty filter and no open row. |
+| `createPanel.Panel.switchTab` | 258-268 | `next: string` | Switch to the named tab, applying that tab's default filter. |
 
 ### `searchable-multi-select.ts`
 
@@ -175,6 +184,18 @@
 | `createSearchableSelect.SearchableSelect` | 34-110 | `{ label, value, options, onChange, placeholder, searchLabel, emptyMessage, clearLabel, disabled = false, portal = false, }: SearchableSelectProps` | Render the searchable single-select field with its label, trigger button and options menu. |
 | `createSearchableSelect.SearchableSelect.close` | 57-60 | none | Close the options menu and clear the search query. |
 
+### `settings-journal.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `createJournalSettings` | 28-289 | `deps: SettingsDeps` | Build the journal settings component from injected dependencies. |
+| `createJournalSettings.JournalSettingsPanel` | 33-286 | `props: JournalSettingsPanelProps` | Render the journal settings tab with scalar controls and the category editor. |
+| `createJournalSettings.JournalSettingsPanel.patchCategory` | 63-66 | `index: number, patch: Partial<JournalCategory>` | Replace one category in the local draft and clear old messages. |
+| `createJournalSettings.JournalSettingsPanel.patchIndicator` | 69-81 | `categoryIndex: number, indicatorIndex: number, question: string` | Replace one indicator question of a category in the local draft. |
+| `createJournalSettings.JournalSettingsPanel.addCategory` | 84-90 | none | Append a blank category with one blank indicator row. |
+| `createJournalSettings.JournalSettingsPanel.addSuggestions` | 93-105 | none | Append the suggested categories that are not already present. |
+| `createJournalSettings.JournalSettingsPanel.saveCategories` | 108-127 | `body: Record<string, unknown>, savedMessage: string` | Save the local category draft through the journal config route. |
+
 ### `settings-panels.ts`
 
 | Function | Lines | Parameters | Description |
@@ -192,15 +213,15 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createSettings` | 28-213 | `{ React, h, ui, SearchableSelect }: SettingsDeps` | The plugin settings page in the Plugins panel. |
-| `createSettings.PluginSettings` | 34-210 | `{ t }: SettingsProps` | Render the plugin settings page with its draft state, section tabs and save handling. |
-| `createSettings.PluginSettings.persist` | 65-81 | `patch: Record<string, unknown>` | Persist a partial config patch to the settings endpoint and merge the saved config into the draft. |
-| `createSettings.PluginSettings.setTop` | 84-87 | `key: string, value: unknown` | Set one top-level draft field and persist it immediately. |
-| `createSettings.PluginSettings.setSection` | 90-93 | `key: string, value: unknown` | Replace one whole draft section and persist it immediately. |
-| `createSettings.PluginSettings.section` | 96-102 | `key: Key` | Read one draft section object, or an empty object when the section is not set. |
-| `createSettings.PluginSettings.toggle` | 105-107 | `key: SettingsSectionName, field: string, value: boolean` | Set one boolean field inside a draft section and persist the section. |
-| `createSettings.PluginSettings.number` | 110-114 | `key: SettingsSectionName, field: string, value: number, commit = false` | Set one numeric field inside a draft section, persisting it only on commit. |
-| `createSettings.PluginSettings.activePanel` | 180-185 | none | Return the settings panel element for the currently active tab. |
+| `createSettings` | 29-223 | `{ React, h, ui, SearchableSelect }: SettingsDeps` | The plugin settings page in the Plugins panel. |
+| `createSettings.PluginSettings` | 36-220 | `{ t }: SettingsProps` | Render the plugin settings page with its draft state, section tabs and save handling. |
+| `createSettings.PluginSettings.persist` | 67-83 | `patch: Record<string, unknown>` | Persist a partial config patch to the settings endpoint and merge the saved config into the draft. |
+| `createSettings.PluginSettings.setTop` | 86-89 | `key: string, value: unknown` | Set one top-level draft field and persist it immediately. |
+| `createSettings.PluginSettings.setSection` | 92-95 | `key: string, value: unknown` | Replace one whole draft section and persist it immediately. |
+| `createSettings.PluginSettings.section` | 98-104 | `key: Key` | Read one draft section object, or an empty object when the section is not set. |
+| `createSettings.PluginSettings.toggle` | 107-109 | `key: SettingsSectionName, field: string, value: boolean` | Set one boolean field inside a draft section and persist the section. |
+| `createSettings.PluginSettings.number` | 112-116 | `key: SettingsSectionName, field: string, value: number, commit = false` | Set one numeric field inside a draft section, persisting it only on commit. |
+| `createSettings.PluginSettings.activePanel` | 189-195 | none | Return the settings panel element for the currently active tab. |
 
 ### `shared.ts`
 

@@ -22,22 +22,11 @@ import { clusterEntries } from './consolidate.js';
 import { configOf, fail, readJson, send, strField, trusted } from './route-http.js';
 import { rulesetStatus, rulesetExport, rulesetCandidatesRoute, rulesetSaveCheck } from './route-ruleset.js';
 import { judgeStatus, judgeOp } from './route-judge.js';
+import { journalGet, journalPost } from './route-journal.js';
 export { readJudgeLog } from './judge/log.js';
 /** Route prefix registered on the host web server. */
 export const PREFIX = '/self-improvement';
 /** Build the panel HTTP handler, rejecting bad URLs, unknown prefixes and untrusted origins before dispatching GET or POST requests. */
-/**
- * @param {object} deps
- * @param {object} deps.store
- * @param {object} deps.config
- * @param {string} deps.version
- * @param {object} [deps.logger]
- * @param {() => object} [deps.health]
- * @param {(value: string) => Promise<string>} [deps.setLanguage]
- * @param {(value: string) => Promise<string>} [deps.setMode]
- * @param {(patch: object) => Promise<object>} [deps.setConfig]
- * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
- */
 export function createRouteHandler(deps) {
     /** Handle one panel request by parsing its URL, checking the prefix and origin, and dispatching to GET or POST. */
     return async function handler(req, res) {
@@ -62,14 +51,17 @@ export function createRouteHandler(deps) {
         return send(res, 405, { error: { code: 'method-not-allowed', message: 'use GET or POST' } });
     };
 }
-/** Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status. */
 /**
+ * Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status.
+ *
  * @param {URL} url @param {object} res @param {object} deps
  */
 async function get(url, res, deps) {
     const route = url.pathname.slice(PREFIX.length);
     const params = url.searchParams;
     try {
+        if (journalGet(url, res, deps))
+            return;
         if (route === '/health') {
             return send(res, 200, {
                 route: true,
@@ -91,6 +83,7 @@ async function get(url, res, deps) {
                 stats,
                 approved: deps.store.approved(),
                 awaiting: (stats.byStatus?.pending ?? 0) + promotionsWaiting,
+                journal: deps.journal?.summary() ?? null,
                 config: {
                     language: config.language ?? 'en',
                     languages: deps.languages ?? [],
@@ -105,6 +98,7 @@ async function get(url, res, deps) {
                     ruleset: config.ruleset ?? {},
                     limits: config.limits ?? {},
                     judge: config.judge ?? {},
+                    journal: config.journal ?? {},
                     refreshSeconds: config.panel?.refreshSeconds ?? 30,
                 },
             });
@@ -174,8 +168,9 @@ async function get(url, res, deps) {
         return fail(res, error, deps.logger);
     }
 }
-/** Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations. */
 /**
+ * Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations.
+ *
  * @param {URL} url @param {object} req @param {object} res @param {object} deps
  */
 async function post(url, req, res, deps) {
@@ -189,6 +184,8 @@ async function post(url, req, res, deps) {
         return send(res, 400, { error: { code: 'bad-body', message } });
     }
     try {
+        if (journalPost(url, body, res, deps))
+            return;
         if (route === '/entry') {
             const id = String(body.id ?? '');
             if (id.length === 0)

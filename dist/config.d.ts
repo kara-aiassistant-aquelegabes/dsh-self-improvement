@@ -167,6 +167,17 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
         enabled: z<boolean, boolean, "defined">;
         afterDays: z<number, number, "defined">;
     }>>, "plain">;
+    journal: z<Schemastery.ObjectS<NoInfer<{
+        enabled: z<boolean, boolean, "volatile-defined">;
+        idleMinutes: z<number, number, "volatile-defined">;
+        maxParagraphs: z<number, number, "volatile-defined">;
+        consolidateEvery: z<number, number, "volatile-defined">;
+    }>>, Schemastery.ObjectT<NoInfer<{
+        enabled: z<boolean, boolean, "volatile-defined">;
+        idleMinutes: z<number, number, "volatile-defined">;
+        maxParagraphs: z<number, number, "volatile-defined">;
+        consolidateEvery: z<number, number, "volatile-defined">;
+    }>>, "plain">;
     judge: z<Schemastery.ObjectS<NoInfer<{
         enabled: z<boolean, boolean, "defined">;
         maxEntriesPerRun: z<number, number, "defined">;
@@ -339,6 +350,17 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     }>>, Schemastery.ObjectT<NoInfer<{
         enabled: z<boolean, boolean, "defined">;
         afterDays: z<number, number, "defined">;
+    }>>, "plain">;
+    journal: z<Schemastery.ObjectS<NoInfer<{
+        enabled: z<boolean, boolean, "volatile-defined">;
+        idleMinutes: z<number, number, "volatile-defined">;
+        maxParagraphs: z<number, number, "volatile-defined">;
+        consolidateEvery: z<number, number, "volatile-defined">;
+    }>>, Schemastery.ObjectT<NoInfer<{
+        enabled: z<boolean, boolean, "volatile-defined">;
+        idleMinutes: z<number, number, "volatile-defined">;
+        maxParagraphs: z<number, number, "volatile-defined">;
+        consolidateEvery: z<number, number, "volatile-defined">;
     }>>, "plain">;
     judge: z<Schemastery.ObjectS<NoInfer<{
         enabled: z<boolean, boolean, "defined">;

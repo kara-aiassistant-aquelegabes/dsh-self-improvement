@@ -9,14 +9,17 @@ Two artifacts in one package:
 
 - **Skill `learning-loop`**: when to capture, how to deduplicate, how a pattern is
   promoted, and what not to log.
-- **Plugin `dsh-self-improvement`**: the store, seven tools, a local signal
-  detector, a promotion ledger and a panel in the Web UI.
+- **Plugin `dsh-self-improvement`**: the store, eight tools, a local signal
+  detector, a promotion ledger, a panel in the Web UI, and automatic session
+  journaling with consolidation into learnings and rules.
 
 Nothing leaves the machine that the harness was not already sending. There is no
-telemetry and no network call of this plugin's own, and no second model: the cost
-of the loop is the tool call the agent makes to log something. The one optional
-exception is the failure investigation, which is off by default and spends one
-child agent plus one judge call per repeated failure when it is on.
+telemetry and no network call of this plugin's own. Capture and promotion
+arithmetic are local; the agent's tool call to log a lesson is the usual cost.
+Session journaling, on by default, spends one model call per idle interaction
+window plus one consolidation call per batch, through the judge selection.
+Failure investigation, off by default, spends one child agent plus one judge
+call per repeated failure when it is on.
 
 ## Why this shape
 
@@ -105,6 +108,11 @@ plugin ships `en`, `pt`, `es` and `zh` dictionaries. The page reads the store
 files on every refresh, so a hand edit shows up there too, and every write goes
 through the store, which keeps a backup of the previous file.
 
+The **Journal** tab lists one entry per idle interaction window, newest first
+and paginated. Each row expands into its category paragraphs and indicator
+answers; a row skipped by a privacy marker says why. The same page is
+read-only; the settings editor is the write path.
+
 ### The tools
 
 | Tool | Use it when |
@@ -116,6 +124,7 @@ through the store, which keeps a backup of the previous file.
 | `learning_consolidate` | active entries look like near-duplicates; returns groups without writing |
 | `learning_merge` | merge one checked group into a canonical entry |
 | `learning_judge` | the user asks whether the pending entries are worth keeping |
+| `journal_config` | read, replace or reset the categories and indicators used by session journaling |
 
 ### The judge
 
@@ -479,6 +488,67 @@ merge, because the rule still points at the source entry. Duplicate detection is
 lexical; a paraphrase can be missed, and a suggested group is never merged
 without an explicit action.
 
+## Session journaling
+
+`learning_log` records what the agent noticed while working. Session journaling
+records the interaction itself: after a session completes a turn and stays idle
+for `journal.idleMinutes` (30 by default), the plugin writes one small journal
+of that interaction window. A new human message resets the window and aborts an
+in-flight journal call, so only a window that really went quiet becomes an
+entry.
+
+Capture keeps human messages, assistant text, tool calls and failed tool
+results, with the first and last turn numbers. Synthetic user messages
+(instructions, catalogue snapshots, notices, relays and recall) are ignored,
+and so are subagent, side, rewind and investigation child sessions. A session
+with no human message never starts a journal. The pending buffer lives in
+`journal-pending.json`, is scrubbed with the same secret patterns as the store,
+is saved at turn boundaries, and is recovered after a restart. A failed call
+retries after five minutes, up to three attempts; a newer human message cancels
+both the timer and the retry count.
+
+One model call produces the journal, using the judge model selection (the
+explicit judge models or the DSH default model). The transcript and configured
+categories are data; the call has no tools, opens no issue and changes no
+category. The answer is strict JSON with a title, an ASCII slug, at least one
+configured category, at least one paragraph per included category, and an
+answer to every indicator of each included category. The total paragraph count
+across categories is capped by `journal.maxParagraphs` (7 by default).
+`is it a tool we maintain?` and `can we open an issue?` are answered `yes`,
+`no` or `unknown`, without guessing ownership. When a judge privacy marker
+matches the transcript, no model sees it: the journal is stored as
+`skipped-private` with the reason.
+
+Categories and indicators live in `journal-categories.json`, not in the profile
+schema. The defaults are **Tool calling** and **Interaction summary**, each
+with the same three questions:
+
+- What could be improved?
+- Is it a tool we maintain?
+- Can we open an issue?
+
+Edit them in **Settings > Self-improvement > Journal** or with the
+`journal_config` tool: read with no arguments, replace the whole list with
+`categories`, or restore the defaults with `reset: true`. The editor also
+offers a small set of suggested categories with extra questions. Each journal
+snapshots the category names and questions it was written with, so a later
+configuration change shapes future journals only.
+
+When the number of `journaled` entries reaches `journal.consolidateEvery` (10
+by default), a consolidation pass takes the oldest batch up to that threshold
+and makes one model call. It may write learnings through the normal store
+(`source: journal`, tag `journal`, with the source journal ids in `Details`) and
+may propose global rules for existing or new patterns. Rules follow
+`promotion.mode`: manual mode leaves a `proposed` promotion for a person, agent
+mode applies an `agents-global` rule through the validated writer. Profile
+facts, hedged rules, hostile instructions and patterns with a live promotion
+are refused. A successful pass marks its journals `consolidated`; a failed pass
+leaves them `journaled` for the next attempt. Every run is recorded in
+`journal-consolidations.ndjson`, and the summary exposes the waiting count,
+the last consolidation time and the last error. Zero disables automatic
+consolidation while keeping journaling. Nothing here uses tools, opens issues
+or approves a pull request.
+
 ## Rules by path
 
 A rule that only matters for one kind of file does not need to sit in every
@@ -630,6 +700,10 @@ $DSH_HOME/self-improvement/
 ├── ERRORS.md         # ERR- entries: tool and command failures
 ├── PROMOTIONS.md     # PMO- ledger: what was promoted, where, and how it went
 ├── investigations.ndjson  # one line per failure investigation, last 200
+├── journal/          # JRN-*.json, one session journal per idle window
+├── journal-categories.json      # editable categories and indicators
+├── journal-pending.json   # idle windows waiting for journaling, scrubbed
+├── journal-consolidations.ndjson  # one line per consolidation run, last 100
 ├── index.json        # plugin cache, safe to delete
 └── backups/          # previous file versions, last 20 per file
 ```
@@ -671,19 +745,24 @@ each file is preserved and ignored, which is the safe place for your own notes.
 
 All defaults are in `src/config.ts`. The gear button in the panel header opens
 this bundle's page in the Plugins panel. That page registers a
-`plugins.bundle.config` section, keyed by the package name, with four tabs:
+`plugins.bundle.config` section, keyed by the package name, with five tabs:
 **General** (content language, decision mode, store directory and version),
-**Memory** (recall, capture, path rules, consolidation), **Review** (review of
+**Memory** (recall, capture, path rules, consolidation), **Journal** (session
+journaling scalars and the category/indicator editor), **Review** (review of
 accepted rules, promotion, judge) and **Rules** (the dsh-ruleset audit). The
 page uses the native segmented tabs, searchable selects and switches. Each
-change is written through `POST /settings`, which merges a partial patch into
-the profile value and lets the schema validate it. The same settings service is
-what the content language and decision mode fields use, so there is one source
-of truth.
+scalar change is written through `POST /settings`, which merges a partial patch
+into the profile value and lets the schema validate it. The category editor
+writes `journal-categories.json` through `POST /journal/config`. The same settings
+service is what the content language and decision mode fields use, so there is
+one source of truth.
 
 Everything the plugin reads when it mounts belongs in the profile patch (`config:`
 under the `self-improvement` entry) and applies on the next reload: `dataDir`,
-`exposeSkill`, `redact`, `limits`, `promotion`, `recall` and `review`.
+`exposeSkill`, `redact`, `limits`, `promotion`, `recall`, `review` and
+`journal`. Every `journal.*` field is volatile, so the settings page sees it
+live. Categories and indicators are the exception: they live in
+`journal-categories.json` and are read on each journal call.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -742,6 +821,10 @@ under the `self-improvement` entry) and applies on the next reload: `dataDir`,
 | `consolidate.maxClusters` | `20` | groups shown in one pass |
 | `autoResolve.enabled` | `false` | close pending entries that aged without repeating |
 | `autoResolve.afterDays` | `7` | days without a repeat before a single sighting is closed |
+| `journal.enabled` | `true` | write a journal after an idle interaction window; off stops capture, timers and consolidation |
+| `journal.idleMinutes` | `30` | minutes of inactivity after a completed turn before journaling |
+| `journal.maxParagraphs` | `7` | paragraph cap across every category of one journal |
+| `journal.consolidateEvery` | `10` | unconsolidated journals needed for one consolidation pass; zero disables it |
 | `judge.enabled` | `true` | master switch for the judge |
 | `judge.maxEntriesPerRun` | `5` | entries judged in one run |
 | `judge.maxOutputTokens` | `2000` | output cap per text judge call |
@@ -758,14 +841,21 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 
 ## Privacy
 
-- The store is local Markdown, and nothing is uploaded unless you turn the judge
-  on. The only network code in the plugin is the fast judge's call to the
-  endpoint you configure; the text judge goes through the model you already use
-  in this harness.
+- The store is local Markdown. The plugin makes no network call of its own: the
+  fast judge calls the endpoint you configure, and model calls go through the
+  model service you already use in this harness. Session journaling is on by
+  default and uses that service; `journal.enabled: false` stops it.
 - Judging sends entry text, the existing patterns and an excerpt of `AGENTS.md`
   to that endpoint. `judge.privacy.markers` keeps entries containing a listed
   string away from every model; a skipped entry stays pending and says so in the
   panel.
+- Session journaling sends the scrubbed transcript to the judge model
+  selection; the journal files and the pending buffer stay local. A privacy
+  marker in the transcript skips the model and stores a `skipped-private` row
+  with no content. Consolidation sends the stored journal text, existing
+  patterns and an `AGENTS.md` excerpt to the same model selection and checks
+  the same markers before calling it. Nothing here opens an issue or a pull
+  request.
 - The recall section puts lesson text into the system prompt of the model you are
   already talking to. It is not a new network call; the same provider sees it.
   `recall.enabled: false` removes it.
@@ -807,6 +897,17 @@ in the panel: `fast` (protocol, endpoint, path, model, key, headers, timeout),
 - Consolidation is lexical. A paraphrase can be missed; a suggested group can be
   wrong. It only lists, and the merge is explicit, with a backup and no delete.
   An entry with a live promotion is never merged.
+- Session journaling is on by default and spends one model call for each idle
+  interaction window plus one call per consolidation batch. Set
+  `journal.enabled: false` to stop the automatic calls, or raise
+  `journal.idleMinutes` to batch longer windows. A pending call is aborted by
+  new human activity; a failed call retries after five minutes, up to three
+  attempts, and the last error is visible in the summary.
+- A journal is an immutable snapshot of the category names and questions it was
+  written with. Editing `journal-categories.json` changes future journals only, and
+  consolidation records the ids of the journals it consumed. If a privacy
+  marker is added after journaling and matches a stored journal, consolidation
+  refuses that batch until the marker or the journal text changes.
 - A path rule is matched lexically against the file path. A glob that is too
   broad can inject the rule where it does not belong; the review and the file
   make it visible. A rule that needs the file content, not the path, stays a
@@ -888,8 +989,9 @@ src/session-events.ts session/event listener and turn-stopping notices
 src/store.ts        the Markdown store facade (read/write split alongside)
 src/parse.ts        block grammar, surgical edits
 src/promote.ts      target resolution, rule validation, snippets
-src/tools.ts        the seven model-callable tools (split by tool family)
-src/route.ts        panel HTTP dispatch; route-ruleset.ts and route-judge.ts hold the handlers
+src/tools.ts        the eight model-callable tools (split by tool family)
+src/route.ts        panel HTTP dispatch; route-ruleset.ts, route-judge.ts and route-journal.ts hold the handlers
+src/journal/        session journaling: capture, pending buffers, store, generation, consolidation, config
 src/ruleset.ts      the dsh-ruleset bridge: policy export
 src/judge/          the judge engine, its stages and its config file
 src/provider.ts     the bundled skill, read from disk

@@ -27,10 +27,10 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `recordOf` | 57-62 | `value: unknown, where: string` | Narrow an unknown value to a record, or fail naming the key. |
-| `positiveInt` | 65-71 | `record: Record<string, unknown>, key: string, where: string` | Read one positive integer field, or fail naming the key. |
-| `validateInternalLimits` | 74-103 | `raw: unknown` | Validate the parsed config.json content into the typed limits shape. |
-| `loadInternalLimits` | 111-115 | none | Read and validate config.json next to the package root. |
+| `recordOf` | 75-80 | `value: unknown, where: string` | Narrow an unknown value to a record, or fail naming the key. |
+| `positiveInt` | 83-89 | `record: Record<string, unknown>, key: string, where: string` | Read one positive integer field, or fail naming the key. |
+| `validateInternalLimits` | 92-137 | `raw: unknown` | Validate the parsed config.json content into the typed limits shape. |
+| `loadInternalLimits` | 145-149 | none | Read and validate config.json next to the package root. |
 
 ### `consolidate.ts`
 
@@ -86,16 +86,16 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `apply` | 71-384 | `ctx: PluginContext, applied?: unknown` | Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. |
-| `apply.configOf` | 77-77 | none | Return the effective plugin configuration, reading live overrides over the applied fallback. |
-| `apply.rulesetAutoExport` | 104-113 | none | Export the ruleset policy after an application, without failing the apply. |
-| `apply.maintenancePass` | 122-132 | none | One maintenance pass, in its own try: closing aged entries and applying a promotion are optional features, and a failure in either must not keep the plugin from mounting. |
-| `apply.llmOf` | 147-147 | none | The judge talks to two optional services: the model service for the text stage and the default-model selection for the default judge. |
-| `apply.defaultModelOf` | 149-156 | none | Read the host's current default-model selection for the default judge, returning undefined when that service is unavailable. |
-| `apply.resolveCredential` | 158-168 | `credentialName: string` | Resolve a named credential through the host credentials service, returning undefined when it is absent or malformed. |
-| `apply.notify` | 183-183 | `sessionId: string \| undefined, text: string` | Forward one notice to the session watch for delivery to a session when it is known. |
-| `apply.register` | 239-249 | none | Register the recall system-prompt section that injects relevant stored lessons into a turn. |
-| `apply.registerScoped` | 264-270 | none | Register the scoped-rules system-prompt section that injects rules activated in the current session. |
+| `apply` | 69-400 | `ctx: PluginContext, applied?: unknown` | Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. |
+| `apply.configOf` | 75-75 | none | Return the effective plugin configuration, reading live overrides over the applied fallback. |
+| `apply.rulesetAutoExport` | 102-111 | none | Export the ruleset policy after an application, without failing the apply. |
+| `apply.maintenancePass` | 120-130 | none | One maintenance pass, in its own try: closing aged entries and applying a promotion are optional features, and a failure in either must not keep the plugin from mounting. |
+| `apply.llmOf` | 145-145 | none | The judge talks to two optional services: the model service for the text stage and the default-model selection for the default judge. |
+| `apply.defaultModelOf` | 147-154 | none | Read the host's current default-model selection for the default judge, returning undefined when that service is unavailable. |
+| `apply.resolveCredential` | 156-166 | `credentialName: string` | Resolve a named credential through the host credentials service, returning undefined when it is absent or malformed. |
+| `apply.notify` | 181-181 | `sessionId: string \| undefined, text: string` | Forward one notice to the session watch for delivery to a session when it is known. |
+| `apply.register` | 252-262 | none | Register the recall system-prompt section that injects relevant stored lessons into a turn. |
+| `apply.registerScoped` | 277-283 | none | Register the scoped-rules system-prompt section that injects rules activated in the current session. |
 
 ### `investigate-prompt.ts`
 
@@ -240,6 +240,13 @@
 | `send` | 84-90 | `res: ServerResponse, status: number, payload: unknown` | Write a JSON response with the given status, a no-store cache header and a UTF-8 JSON content type. |
 | `trusted` | 100-113 | `req: IncomingMessage` | Reject cross-site callers. |
 
+### `route-journal.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `journalGet` | 27-53 | `url: URL, res: ServerResponse, deps: JournalRouteDeps` | Handle a GET under the journal prefix. |
+| `journalPost` | 58-82 | `url: URL, body: Record<string, unknown>, res: ServerResponse, deps: JournalRouteDeps` | Handle a POST under the journal prefix. |
+
 ### `route-judge.ts`
 
 | Function | Lines | Parameters | Description |
@@ -262,10 +269,10 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createRouteHandler` | 64-84 | `deps: RouteDeps` | Build the panel HTTP handler, rejecting bad URLs, unknown prefixes and untrusted origins before dispatching GET or POST requests. |
-| `createRouteHandler.handler` | 66-83 | `req: IncomingMessage, res: ServerResponse` | Handle one panel request by parsing its URL, checking the prefix and origin, and dispatching to GET or POST. |
-| `get` | 90-195 | `url: URL, res: ServerResponse, deps: RouteDeps` | Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status. |
-| `post` | 201-398 | `url: URL, req: IncomingMessage, res: ServerResponse, deps: RouteDeps` | Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations. |
+| `createRouteHandler` | 55-75 | `deps: RouteDeps` | Build the panel HTTP handler, rejecting bad URLs, unknown prefixes and untrusted origins before dispatching GET or POST requests. |
+| `createRouteHandler.handler` | 57-74 | `req: IncomingMessage, res: ServerResponse` | Handle one panel request by parsing its URL, checking the prefix and origin, and dispatching to GET or POST. |
+| `get` | 82-190 | `url: URL, res: ServerResponse, deps: RouteDeps` | Serve the panel read routes for health, summary, consolidate clusters, ruleset, review, entries, one entry and judge status. |
+| `post` | 197-395 | `url: URL, req: IncomingMessage, res: ServerResponse, deps: RouteDeps` | Serve the panel write routes for entry and promotion updates, merges, review decisions, settings, language, mode and judge operations. |
 
 ### `rules.ts`
 
@@ -482,9 +489,9 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `registerTools` | 65-115 | `ctx: PluginContext, deps: RegisterToolsDeps` | Register the model-callable learning tools and return sync and dispose handles for language changes and teardown. |
-| `registerTools.mount` | 74-92 | `language: string` | Register every tool once with the current language directive. |
-| `registerTools.sync` | 97-105 | none | Re-register the tools when the configured language changed. |
+| `registerTools` | 67-118 | `ctx: PluginContext, deps: RegisterToolsDeps` | Register the model-callable learning tools and return sync and dispose handles for language changes and teardown. |
+| `registerTools.mount` | 76-95 | `language: string` | Register every tool once with the current language directive. |
+| `registerTools.sync` | 100-108 | none | Re-register the tools when the configured language changed. |
 
 ### `types.ts`
 
@@ -492,3 +499,11 @@
 | --- | --- | --- | --- |
 | `readService` | 68-72 | `ctx: PluginContext, name: string` | Read one optional host service from the narrow plugin context. |
 <!-- agents-index:end -->
+
+<!-- folder-indexes:begin -->
+## Folder indexes
+
+- [src/client/AGENTS.md](client/AGENTS.md)
+- [src/journal/AGENTS.md](journal/AGENTS.md)
+- [src/judge/AGENTS.md](judge/AGENTS.md)
+<!-- folder-indexes:end -->

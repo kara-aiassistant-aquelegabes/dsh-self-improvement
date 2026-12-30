@@ -5,7 +5,10 @@
  * DSH locale ids; the four dictionaries keep full key parity.
  */
 
+import journal from './locales-journal.json' with { type: 'json' };
+
 export const es: Record<string, string> = {
+  ...journal.es,
   panel: 'Aprendizajes',
   title: 'Autoaprendizaje',
   subtitle: 'Lo que el agente aprendió, lo que espera aprobación y lo que hay que corregir a mano.',
@@ -204,7 +207,7 @@ export const es: Record<string, string> = {
   unreachable: 'El host no respondió.',
   updated: 'actualizado {value}',
   indexing: 'leyendo el almacén',
-  privacy: 'Todo se queda en esta máquina: el almacén es Markdown simple y el plugin no hace llamadas de red.',
+  privacy: 'El almacén es Markdown simple en esta máquina. El diario y el juez envían sus prompts por el modelo que configuraste; los marcadores de privacidad omiten una coincidencia.',
   footer: 'Edita a mano en el directorio del almacén, o aquí. El panel relee los archivos en cada actualización.',
   ruleHint: 'Una o dos líneas imperativas. Se inyecta en el contexto del agente, así que sé breve.',
   language: 'Idioma',

@@ -4,13 +4,14 @@
  * Four responsibilities, in the order they matter:
  *
  * 1. Own the store: one directory of Markdown the person can read and edit.
- * 2. Give the model seven tools so capture costs one call and never a paragraph.
+ * 2. Give the model eight tools so capture costs one call and never a paragraph.
  * 3. Watch the session for signals, and remind the agent once when it closes a
  *    turn with a lesson still unlogged.
  * 4. Serve the panel and publish the bundled skill.
  *
- * Everything local. No network call, no telemetry, no model invoked by this
- * plugin: the only cost of the loop is the tool call the agent makes.
+ * Everything local, no network call and no telemetry of this plugin's own. The
+ * only model calls are session journaling (on by default) and failure
+ * investigation (off by default), both through the judge selection.
  *
  * @module dsh-self-improvement
  */
@@ -32,6 +33,7 @@ import { compiler, errText, guard, resolveDshHome } from './host-helpers.js';
 import { ENTRY_ID, setConfig, setLanguage, setPromotionMode, settingsReport } from './settings-writes.js';
 import { createSessionWatch } from './session-watch.js';
 import { registerSessionEvents, registerTurnNotices } from './session-events.js';
+import { mountJournal } from './journal/mount.js';
 import { readService } from './types.js';
 export { Config, setConfig, setLanguage, setPromotionMode, settingsReport };
 /** Profile entry id; also the settings namespace and the panel id. */
@@ -48,10 +50,6 @@ const VERSION = (() => {
     }
 })();
 /** Mount the plugin: open the store, run maintenance, wire the judge, tools, session watch, prompt sections, routes and skills, and register teardown. */
-/**
- * @param {object} ctx
- * @param {object} applied - configuration from the patch.
- */
 export function apply(ctx, applied) {
     const logger = ctx.logger?.('self-improvement');
     // The loader hands apply the parsed configuration; anything else is treated
@@ -201,6 +199,20 @@ export function apply(ctx, applied) {
         servicesOf: () => ({ subagents: readService(ctx, 'subagents'), agents: readService(ctx, 'agents') }),
     });
     const watch = watchRef;
+    const journalMount = mountJournal({
+        ctx,
+        configOf,
+        dataDir,
+        dshHome,
+        store: safeStore,
+        judge,
+        llmOf,
+        scrub,
+        logger,
+        onApplied: rulesetAutoExport,
+        isChildSession: (id) => watch.isChildSession(id),
+    });
+    const journal = journalMount.engine;
     // A small, dynamic prompt section: the store is useful only when the agent
     // sees a relevant lesson without having to remember to search. The section
     // returns an empty string when nothing clears the bar, so an unrelated task
@@ -303,6 +315,7 @@ export function apply(ctx, applied) {
         version: VERSION,
         logger,
         judge,
+        journal,
         // The catalog service is a different optional host surface than the
         // judge llm service; listJudgeModels tolerates its absence per provider.
         judgeModels: () => listJudgeModels(llmOf()),
@@ -317,6 +330,7 @@ export function apply(ctx, applied) {
             sessions: watch.sessions.size,
             skill: skillName ?? null,
             recall: recallRegistered,
+            journal: journal.summary(),
             problem: storeProblem === undefined ? null : errText(storeProblem),
             settings: settingsReport(ctx, name),
         }),
@@ -346,6 +360,7 @@ export function apply(ctx, applied) {
     const disposeTurn = registerTurnNotices({ ctx, configOf, watch, store, dshHome, logger });
     ctx.effect?.(() => () => {
         mounted = false;
+        journalMount.dispose();
         disposeEvents?.();
         disposeTurn?.();
         registeredTools.dispose();

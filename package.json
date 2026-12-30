@@ -1,7 +1,7 @@
 {
   "name": "dsh-self-improvement",
-  "version": "0.9.2",
-  "description": "Self-improvement loop for the DSH agent: a Markdown learning store, seven tools, automatic recall, a promotion ledger that can stay manual or be settled by the agent, and a review of the rules already accepted.",
+  "version": "0.10.0",
+  "description": "Self-improvement loop for the DSH agent: a Markdown learning store, eight tools, automatic recall, session journaling with consolidation, a promotion ledger that can stay manual or be settled by the agent, and a review of the rules already accepted.",
   "type": "module",
   "main": "dist/index.js",
   "exports": {
@@ -60,7 +60,8 @@
     "url": "https://github.com/kara-aiassistant-aquelegabes/dsh-self-improvement/issues"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24",
+    "dsh": ">=0.3.0-rc.1"
   },
   "dsh": {
     "bundle": {

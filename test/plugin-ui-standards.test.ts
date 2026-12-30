@@ -44,6 +44,7 @@ const clientSources = [
   'src/client/data.ts',
   'src/client/shared.ts',
   'src/client/panel.ts',
+  'src/client/panel-journal.ts',
   'src/client/panel-header.ts',
   'src/client/panel-shared.ts',
   'src/client/panel-entries.ts',
@@ -52,6 +53,7 @@ const clientSources = [
   'src/client/panel-review.ts',
   'src/client/panel-ruleset.ts',
   'src/client/settings.ts',
+  'src/client/settings-journal.ts',
   'src/client/settings-panels.ts',
   'src/client/searchable-select.ts',
   'src/client/searchable-multi-select.ts',
@@ -80,7 +82,7 @@ test('locale dictionaries use the exact host ids and keep full parity', () => {
   }
   for (const [, dictionary] of localePairs) {
     assert.ok('languageFallback' in dictionary, 'languageFallback must exist');
-    for (const key of ['tabGeneral', 'tabMemory', 'tabReview', 'tabRules', 'contentLanguage', 'judgeUseDefault']) {
+    for (const key of ['tabGeneral', 'tabMemory', 'tabJournal', 'tabReview', 'tabRules', 'contentLanguage', 'judgeUseDefault']) {
       assert.ok(key in dictionary, `missing ${key}`);
     }
   }
@@ -111,6 +113,7 @@ test('every literal t() key exists in all four dictionaries', () => {
   for (const file of [
     'src/client/entry.ts',
     'src/client/panel.ts',
+    'src/client/panel-journal.ts',
     'src/client/panel-header.ts',
     'src/client/panel-shared.ts',
     'src/client/panel-entries.ts',
@@ -119,6 +122,7 @@ test('every literal t() key exists in all four dictionaries', () => {
     'src/client/panel-review.ts',
     'src/client/panel-ruleset.ts',
     'src/client/settings.ts',
+    'src/client/settings-journal.ts',
     'src/client/settings-panels.ts',
     'src/client/shared.ts',
   ]) {
@@ -227,13 +231,13 @@ test('openPluginSettings navigates, scrolls to the marker and fails closed', asy
   assert.equal(openPluginSettings({ get: () => { throw new Error('no service'); } }, PACKAGE_NAME), false);
 });
 
-test('settings page groups the cards into four SegmentedTabs tabs with tabpanels', () => {
+test('settings page groups the cards into five SegmentedTabs tabs with tabpanels', () => {
   const settings = read('src/client/settings.ts') + read('src/client/settings-panels.ts');
   assert.match(settings, /const \{ Button, SegmentedTabs \} = ui/);
   assert.match(settings, /const \{ Switch \} = deps\.ui/);
   assert.match(settings, /const \{ Input \} = deps\.ui/);
   assert.match(settings, /h\(SegmentedTabs,/);
-  for (const key of ['tabGeneral', 'tabMemory', 'tabReview', 'tabRules']) {
+  for (const key of ['tabGeneral', 'tabMemory', 'tabJournal', 'tabReview', 'tabRules']) {
     assert.match(settings, new RegExp(`t\\('${key}'\\)`));
   }
   assert.match(settings, /value: activeTab\.value/);
@@ -244,6 +248,7 @@ test('settings page groups the cards into four SegmentedTabs tabs with tabpanels
   assert.match(settings, /'aria-labelledby': activeTab\.id/);
   assert.match(settings, /panelId: 'self-improvement-settings-panel-general'/);
   assert.match(settings, /panelId: 'self-improvement-settings-panel-memory'/);
+  assert.match(settings, /panelId: 'self-improvement-settings-panel-journal'/);
   assert.match(settings, /panelId: 'self-improvement-settings-panel-review'/);
   assert.match(settings, /panelId: 'self-improvement-settings-panel-rules'/);
   assert.match(settings, /const \[draft, setDraft\] = React\.useState<[^>]*>\(undefined\)/);
@@ -268,10 +273,12 @@ test('panel uses SegmentedTabs with a dynamic awaiting tab and tabpanels', () =>
   assert.match(panel, /'aria-labelledby': activeTab\.id/);
   assert.match(panel, /value: 'entries'/);
   assert.match(panel, /value: 'promotions'/);
+  assert.match(panel, /value: 'journal'/);
   assert.match(panel, /value: 'awaiting'/);
   assert.match(panel, /!agentMode && awaitingCount > 0/);
   assert.match(panel, /panelId: 'self-improvement-panel-entries'/);
   assert.match(panel, /panelId: 'self-improvement-panel-promotions'/);
+  assert.match(panel, /panelId: 'self-improvement-panel-journal'/);
   assert.match(panel, /panelId: 'self-improvement-panel-awaiting'/);
 });
 
@@ -286,6 +293,7 @@ test('all controls use native atoms or the local searchable components', () => {
 
   const panel =
     read('src/client/panel.ts') +
+    read('src/client/panel-journal.ts') +
     read('src/client/panel-header.ts') +
     read('src/client/panel-shared.ts') +
     read('src/client/panel-entries.ts') +
@@ -293,7 +301,7 @@ test('all controls use native atoms or the local searchable components', () => {
     read('src/client/panel-judge.ts') +
     read('src/client/panel-review.ts') +
     read('src/client/panel-ruleset.ts');
-  const settings = read('src/client/settings.ts') + read('src/client/settings-panels.ts');
+  const settings = read('src/client/settings.ts') + read('src/client/settings-panels.ts') + read('src/client/settings-journal.ts');
   const select = read('src/client/searchable-select.ts');
   const multiSelect = read('src/client/searchable-multi-select.ts');
 
@@ -365,7 +373,7 @@ test('generated client bundle is current and exposes the standards markers', () 
   assert.doesNotMatch(bundle, /\bh\("(?:button|select|input)"/);
   assert.doesNotMatch(bundle, /"pt-BR"\s*:/);
   const manifest = JSON.parse(read('package.json'));
-  assert.equal(manifest.version, '0.9.2');
+  assert.equal(manifest.version, '0.10.0');
 });
 
 test('the sidebar icon and the packaged icon share the same drawing', () => {

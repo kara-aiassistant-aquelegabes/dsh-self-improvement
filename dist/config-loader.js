@@ -33,6 +33,7 @@ export function validateInternalLimits(raw) {
     const sessions = recordOf(root.sessions, 'sessions');
     const liveConfig = recordOf(root.liveConfig, 'liveConfig');
     const investigations = recordOf(root.investigations, 'investigations');
+    const journal = recordOf(root.journal, 'journal');
     const backups = recordOf(root.backups, 'backups');
     const route = recordOf(root.route, 'route');
     return Object.freeze({
@@ -49,9 +50,24 @@ export function validateInternalLimits(raw) {
             maxRecords: positiveInt(investigations, 'maxRecords', 'investigations'),
             recentCalls: positiveInt(investigations, 'recentCalls', 'investigations'),
         }),
+        journal: Object.freeze({
+            maxTranscriptChars: positiveInt(journal, 'maxTranscriptChars', 'journal'),
+            maxOutputTokens: positiveInt(journal, 'maxOutputTokens', 'journal'),
+            timeoutMs: positiveInt(journal, 'timeoutMs', 'journal'),
+            retryMinutes: positiveInt(journal, 'retryMinutes', 'journal'),
+            maxAttempts: positiveInt(journal, 'maxAttempts', 'journal'),
+            maxPendingSessions: positiveInt(journal, 'maxPendingSessions', 'journal'),
+            maxConsolidationChars: positiveInt(journal, 'maxConsolidationChars', 'journal'),
+            maxLearningsPerRun: positiveInt(journal, 'maxLearningsPerRun', 'journal'),
+            maxRulesPerRun: positiveInt(journal, 'maxRulesPerRun', 'journal'),
+            maxConsolidationRecords: positiveInt(journal, 'maxConsolidationRecords', 'journal'),
+            maxCategories: positiveInt(journal, 'maxCategories', 'journal'),
+            maxIndicators: positiveInt(journal, 'maxIndicators', 'journal'),
+        }),
         backups: Object.freeze({
             agentsKept: positiveInt(backups, 'agentsKept', 'backups'),
             rulesetPolicyKept: positiveInt(backups, 'rulesetPolicyKept', 'backups'),
+            journalKept: positiveInt(backups, 'journalKept', 'backups'),
         }),
         route: Object.freeze({
             maxBodyBytes: positiveInt(route, 'maxBodyBytes', 'route'),

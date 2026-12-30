@@ -33,10 +33,27 @@ export interface InvestigationLimits {
   readonly recentCalls: number;
 }
 
+/** Session journaling bounds. */
+export interface JournalLimits {
+  readonly maxTranscriptChars: number;
+  readonly maxOutputTokens: number;
+  readonly timeoutMs: number;
+  readonly retryMinutes: number;
+  readonly maxAttempts: number;
+  readonly maxPendingSessions: number;
+  readonly maxConsolidationChars: number;
+  readonly maxLearningsPerRun: number;
+  readonly maxRulesPerRun: number;
+  readonly maxConsolidationRecords: number;
+  readonly maxCategories: number;
+  readonly maxIndicators: number;
+}
+
 /** Backup retention for files the plugin rewrites. */
 export interface BackupLimits {
   readonly agentsKept: number;
   readonly rulesetPolicyKept: number;
+  readonly journalKept: number;
 }
 
 /** HTTP route input bound. */
@@ -49,6 +66,7 @@ export interface InternalLimits {
   readonly sessions: SessionLimits;
   readonly liveConfig: LiveConfigLimits;
   readonly investigations: InvestigationLimits;
+  readonly journal: JournalLimits;
   readonly backups: BackupLimits;
   readonly route: RouteLimits;
 }
@@ -76,6 +94,7 @@ export function validateInternalLimits(raw: unknown): InternalLimits {
   const sessions = recordOf(root.sessions, 'sessions');
   const liveConfig = recordOf(root.liveConfig, 'liveConfig');
   const investigations = recordOf(root.investigations, 'investigations');
+  const journal = recordOf(root.journal, 'journal');
   const backups = recordOf(root.backups, 'backups');
   const route = recordOf(root.route, 'route');
   return Object.freeze({
@@ -92,9 +111,24 @@ export function validateInternalLimits(raw: unknown): InternalLimits {
       maxRecords: positiveInt(investigations, 'maxRecords', 'investigations'),
       recentCalls: positiveInt(investigations, 'recentCalls', 'investigations'),
     }),
+    journal: Object.freeze({
+      maxTranscriptChars: positiveInt(journal, 'maxTranscriptChars', 'journal'),
+      maxOutputTokens: positiveInt(journal, 'maxOutputTokens', 'journal'),
+      timeoutMs: positiveInt(journal, 'timeoutMs', 'journal'),
+      retryMinutes: positiveInt(journal, 'retryMinutes', 'journal'),
+      maxAttempts: positiveInt(journal, 'maxAttempts', 'journal'),
+      maxPendingSessions: positiveInt(journal, 'maxPendingSessions', 'journal'),
+      maxConsolidationChars: positiveInt(journal, 'maxConsolidationChars', 'journal'),
+      maxLearningsPerRun: positiveInt(journal, 'maxLearningsPerRun', 'journal'),
+      maxRulesPerRun: positiveInt(journal, 'maxRulesPerRun', 'journal'),
+      maxConsolidationRecords: positiveInt(journal, 'maxConsolidationRecords', 'journal'),
+      maxCategories: positiveInt(journal, 'maxCategories', 'journal'),
+      maxIndicators: positiveInt(journal, 'maxIndicators', 'journal'),
+    }),
     backups: Object.freeze({
       agentsKept: positiveInt(backups, 'agentsKept', 'backups'),
       rulesetPolicyKept: positiveInt(backups, 'rulesetPolicyKept', 'backups'),
+      journalKept: positiveInt(backups, 'journalKept', 'backups'),
     }),
     route: Object.freeze({
       maxBodyBytes: positiveInt(route, 'maxBodyBytes', 'route'),

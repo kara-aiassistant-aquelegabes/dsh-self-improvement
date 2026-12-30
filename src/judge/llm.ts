@@ -80,6 +80,8 @@ export interface AskJudgeModelOptions {
   /** Originating DSH session id; a new UUID is used when absent or blank. */
   sessionId?: string;
   signal?: AbortSignal;
+  /** Stream purpose metadata; defaults to the judge purpose. */
+  purpose?: string;
 }
 
 /** A finished stream with an error terminal. */
@@ -153,7 +155,7 @@ export async function askJudgeModel(options: AskJudgeModelOptions): Promise<{ te
     sessionId,
     messages,
     system: options.system,
-    purpose: 'self-improvement-judge',
+    purpose: options.purpose ?? 'self-improvement-judge',
     signal,
   });
   const collected = await collectText(stream);
