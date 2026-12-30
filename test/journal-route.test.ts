@@ -115,3 +115,76 @@ test('the journal route pages entries, edits config and exposes the summary', as
     journal.dispose();
   }
 });
+
+test('the journal timer route reads and controls one session', async () => {
+  const dir = temp();
+  const store = openStore({ dir, limits });
+  store.ensure();
+  const config = () =>
+    ({
+      dataDir: dir,
+      language: 'en',
+      limits,
+      journal: { enabled: true, idleMinutes: 30, maxParagraphs: 7, consolidateEvery: 10 },
+      promotion: { mode: 'manual', reviewAfterDays: 30 },
+      review: { enabled: true },
+    }) as unknown as ConfigShape;
+  const journal = createJournalEngine({
+    configOf: config,
+    dataDir: dir,
+    dshHome: dir,
+    store,
+    modelOf: () => undefined,
+    llmOf: () => undefined,
+  });
+  const handler = createRouteHandler({ store, config: config(), version: '0.11.0-test', journal, dshHome: dir });
+  const server = http.createServer(handler);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('no server address');
+  const base = `http://127.0.0.1:${address.port}/self-improvement`;
+  try {
+    const session = { id: 's1', header: { agentPreset: 'web' } };
+    journal.capture.observe(session, {
+      type: 'user/message',
+      data: { content: [{ type: 'text', text: 'hello' }], source: { kind: 'user' } },
+    });
+    journal.capture.observe(session, { type: 'turn/end', data: { turn: 1 } });
+    const scheduled = (await (await fetch(`${base}/journal/timer?session=s1`)).json()) as {
+      phase: string; idleMinutes: number; remainingMs: number;
+    };
+    assert.equal(scheduled.phase, 'scheduled');
+    assert.equal(scheduled.idleMinutes, 30);
+    assert.ok(scheduled.remainingMs > 29 * 60_000 && scheduled.remainingMs <= 30 * 60_000);
+    const postponed = (await (await fetch(`${base}/journal/timer`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: 's1', action: 'postpone' }),
+    })).json()) as { phase: string; remainingMs: number };
+    assert.ok(postponed.remainingMs > 29 * 60_000 && postponed.remainingMs <= 30 * 60_000);
+    const ran = (await (await fetch(`${base}/journal/timer`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: 's1', action: 'run-now' }),
+    })).json()) as { phase: string };
+    assert.equal(ran.phase, 'running');
+    const cancelled = (await (await fetch(`${base}/journal/timer`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: 's1', action: 'cancel' }),
+    })).json()) as { phase: string };
+    assert.equal(cancelled.phase, 'idle');
+    assert.equal(journal.capture.pendingOf('s1'), undefined);
+    assert.equal((await fetch(`${base}/journal/timer`)).status, 400);
+    assert.equal((await fetch(`${base}/journal/timer?session=other`)).status, 200);
+    assert.equal((await fetch(`${base}/journal/timer`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: 's1', action: 'pause' }),
+    })).status, 400);
+    assert.equal((await fetch(`${base}/journal/timer?session=s1`, { headers: { origin: 'http://evil.example' } })).status, 403);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    journal.dispose();
+  }
+});

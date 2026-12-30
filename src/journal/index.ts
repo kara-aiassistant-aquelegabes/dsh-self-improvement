@@ -18,7 +18,7 @@ import type { ConfigShape, LoggerLike, StoreLike } from '../types.js';
 import type { JournalCapture } from './capture.js';
 import type { JournalModel } from './generate.js';
 import type { JudgeLlmService } from '../judge/llm.js';
-import type { JournalConfigFile, JournalConfigRead, JournalList, JournalStats } from './types.js';
+import type { JournalConfigFile, JournalConfigRead, JournalList, JournalStats, JournalTimerState } from './types.js';
 import type { ConsolidationRun } from './types.js';
 import type { JournalStore } from './store.js';
 
@@ -57,6 +57,10 @@ export interface JournalEngine {
   config(): JournalConfigRead;
   writeConfig(input: unknown): JournalConfigFile;
   summary(): JournalSummary;
+  timerState(sessionId: string): JournalTimerState;
+  postpone(sessionId: string): JournalTimerState;
+  runNow(sessionId: string): JournalTimerState;
+  cancel(sessionId: string): JournalTimerState;
   maybeConsolidate(): Promise<ConsolidationRun | undefined>;
 }
 
@@ -156,6 +160,10 @@ export function createJournalEngine(deps: JournalEngineDeps): JournalEngine {
     config: () => readJournalConfig(dataDir),
     writeConfig: (input) => writeJournalConfig(dataDir, input),
     summary,
+    timerState: (sessionId) => capture.timerState(sessionId),
+    postpone: (sessionId) => capture.postpone(sessionId),
+    runNow: (sessionId) => capture.runNow(sessionId),
+    cancel: (sessionId) => capture.cancel(sessionId),
     maybeConsolidate: () => serial(() => consolidator.maybeConsolidate()),
   };
 }
