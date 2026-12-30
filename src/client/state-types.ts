@@ -190,6 +190,14 @@ export interface RulesetSettings {
   remindAfterChange?: boolean;
 }
 
+/** Journal section of the settings draft. */
+export interface JournalSettings {
+  enabled?: boolean;
+  idleMinutes?: number;
+  maxParagraphs?: number;
+  consolidateEvery?: number;
+}
+
 /** Settings draft edited by the settings page. */
 export interface SettingsConfig {
   language?: string;
@@ -204,6 +212,7 @@ export interface SettingsConfig {
   autoResolve?: AutoResolveSettings;
   judge?: JudgeSettings;
   ruleset?: RulesetSettings;
+  journal?: JournalSettings;
   [key: string]: unknown;
 }
 
@@ -217,7 +226,8 @@ export type SettingsSectionName =
   | 'promotion'
   | 'autoResolve'
   | 'judge'
-  | 'ruleset';
+  | 'ruleset'
+  | 'journal';
 
 /** Summary payload of the settings routes. */
 export interface SettingsSummary {

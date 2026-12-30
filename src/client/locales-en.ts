@@ -5,7 +5,10 @@
  * DSH locale ids; the four dictionaries keep full key parity.
  */
 
+import journal from './locales-journal.json' with { type: 'json' };
+
 export const en: Record<string, string> = {
+  ...journal.en,
   panel: 'Learnings',
   title: 'Self-improvement',
   subtitle: 'What the agent learned, what is waiting for approval, and what to fix by hand.',
@@ -204,7 +207,7 @@ export const en: Record<string, string> = {
   unreachable: 'The host did not answer.',
   updated: 'updated {value}',
   indexing: 'reading the store',
-  privacy: 'Everything stays on this machine: the store is plain Markdown and the plugin makes no network call.',
+  privacy: 'The store is plain Markdown on this machine. Journaling and the judge send their prompts through the model you configured; privacy markers skip a match.',
   footer: 'Edit by hand in the store directory, or here. The panel rescans the files on every refresh.',
   ruleHint: 'One or two imperative lines. It is injected into the agent context, so keep it short.',
   language: 'Language',

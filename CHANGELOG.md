@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.10.0 - 2026-12-30
+
+Session journaling (issue #42): automatic entries for idle interaction windows,
+configurable categories and indicators, and consolidation into learnings and
+optional rules. 311 tests in 0.9.2; 346 after this release.
+
+### Added
+
+- **One journal per idle window.** After a completed turn the plugin waits
+  `journal.idleMinutes` (default 30); new human activity resets the timer and
+  aborts an in-flight call. Capture keeps human prompts, assistant text, tool
+  calls and failed tool results, ignores synthetic messages and child/side/
+  rewind sessions, and persists a scrubbed pending buffer for recovery after a
+  restart. Failed calls retry after five minutes, up to three attempts.
+- **One-shot journal generation.** The transcript and configured categories go
+  to the judge model selection. The answer is strict JSON with a title, an ASCII
+  slug, category paragraphs within `journal.maxParagraphs` (default 7) and an
+  answer to every indicator. A privacy marker skips the model and stores a
+  `skipped-private` entry with no content.
+- **Category and indicator editor.** `journal-categories.json` holds the categories,
+  defaulting to Tool calling and Interaction summary with the three requested
+  indicators. The Settings **Journal** tab and the `journal_config` tool read,
+  replace or reset the list; entries snapshot the category names and questions
+  they were written with. Suggested categories with extra indicators are
+  available in the editor.
+- **Automatic consolidation.** When `journal.consolidateEvery` (default 10)
+  journals are waiting, the oldest batch goes to one model call. Learnings are
+  written with `source: journal`; rules follow `promotion.mode` (manual leaves a
+  proposal, agent applies an `agents-global` rule through the validated
+  writer). Profile facts, hedged rules, hostile instructions and live
+  promotions are refused. Runs are recorded in `journal-consolidations.ndjson`;
+  failed runs leave journals `journaled` for retry.
+- **Journal UI.** The Learnings panel has a read-only **Journal** tab with
+  pagination and expandable category paragraphs and indicator answers. The
+  summary reports the journal count, waiting count, last consolidation time and
+  last error. The settings page now has five tabs, and `FIELDS` covers 46
+  volatile fields.
+- **Local files and audit.** Journals live in `journal/JRN-*.json`; pending
+  work in `journal-pending.json`; configuration backups in `backups/`; run
+  records bounded to the newest 100. Journaling never opens an issue or a pull
+  request and never changes categories during generation.
+
+### Changed
+
+- The plugin now registers eight tools, including `journal_config`.
+- README, skill and locale metadata document session journaling, consolidation
+  and the model cost; the panel privacy line now states that journaling and the
+  judge use the configured model.
+
 ## 0.9.2 - 2026-12-22
 
 Refresh the sidebar icon (issue #38): a brain and a lightbulb on opposite

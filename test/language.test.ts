@@ -95,10 +95,10 @@ test('sync does nothing while the language is unchanged', () => {
   // Fake host boundary: the registry only records tool names.
   const ctx = { tools: { register: (tool: FakeTool) => (registered.push(tool.name), () => {}) } } as unknown as PluginContext;
   const { sync } = registerTools(ctx, { configOf: () => ({ language: 'en' }) as unknown as ConfigShape, store, dshHome: dir, note: () => {} });
-  assert.equal(registered.length, 6);
+  assert.equal(registered.length, 7);
   sync();
   sync();
-  assert.equal(registered.length, 6, 'an unchanged setting must not churn the registry');
+  assert.equal(registered.length, 7, 'an unchanged setting must not churn the registry');
 });
 
 test('dispose unregisters what this mount registered', () => {
@@ -115,7 +115,7 @@ test('dispose unregisters what this mount registered', () => {
     },
   } as unknown as PluginContext;
   const handle = registerTools(ctx, { configOf: () => ({ language: 'en' }) as unknown as ConfigShape, store, dshHome: dir, note: () => {} });
-  assert.equal(live.size, 6);
+  assert.equal(live.size, 7);
   handle.dispose();
   assert.equal(live.size, 0, 'a patch reload must not leave the old registrations behind');
 });

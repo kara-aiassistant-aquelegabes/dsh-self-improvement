@@ -9,7 +9,7 @@ export type JudgeEngine = ReturnType<typeof createJudge>;
  *
  * A tool description is fixed when the tool is registered, and the language
  * instruction lives in those descriptions, so a language change swaps the
- * registrations: the returned `sync` disposes the four and registers them again
+ * registrations: the returned `sync` disposes the set and registers it again
  * with the new instruction. Registering is cheap, and a turn boundary is the
  * earliest point where a new description reaches the model.
  *

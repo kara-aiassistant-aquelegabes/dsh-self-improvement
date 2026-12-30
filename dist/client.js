@@ -43,8 +43,169 @@ module.exports = __toCommonJS(entry_exports);
 var React = __toESM(require("react"), 1);
 var import_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
 
+// src/client/locales-journal.json
+var locales_journal_default = {
+  en: {
+    journal: "Journal",
+    tabJournal: "Journal",
+    journalStatusJournaled: "Journaled",
+    journalStatusConsolidated: "Consolidated",
+    journalStatusSkipped: "Skipped (private)",
+    journalLoading: "Loading journal entries...",
+    journalEmpty: "No journal entries yet. One appears after a session stays idle for the configured time.",
+    journalNoCategories: "No categories",
+    journalTruncated: "The transcript was truncated before journaling.",
+    journalConsolidatedRun: "Consolidated in {id}",
+    journalSkippedPrivate: "A privacy marker matched this session; no model saw it.",
+    settingsJournal: "Session journaling",
+    settingsJournalEnabled: "Write a journal after idle sessions",
+    settingsJournalIdle: "Idle minutes before journaling",
+    settingsJournalParagraphs: "Paragraph cap per journal",
+    settingsJournalEvery: "Journal entries per consolidation",
+    settingsJournalHint: "30 minutes is the idle window. Zero disables automatic consolidation. Generation uses the judge model selection.",
+    settingsJournalCategories: "Journal categories and indicators",
+    settingsJournalCategoriesHint: "Categories shape every future journal entry. Existing entries keep the categories they were written with.",
+    journalCategoryName: "Category name",
+    journalCategoryNamePlaceholder: "e.g. Tool calling",
+    journalCategoryDescription: "Description",
+    journalCategoryDescriptionPlaceholder: "What this category covers",
+    journalIndicators: "Indicators",
+    journalAddIndicator: "Add indicator",
+    journalIndicatorQuestion: "Question",
+    journalIndicatorPlaceholder: "What should this category answer?",
+    journalRemoveCategory: "Remove category",
+    journalAddCategory: "Add category",
+    journalAddSuggestions: "Add suggested categories",
+    journalResetCategories: "Restore defaults",
+    journalCategoriesSaved: "Journal categories saved.",
+    journalCategoriesReset: "Journal categories restored to defaults.",
+    fieldJournalEnabled: "Session journaling",
+    fieldJournalIdleMinutes: "Idle minutes before journaling",
+    fieldJournalMaxParagraphs: "Paragraph cap per journal",
+    fieldJournalConsolidateEvery: "Journal entries per consolidation"
+  },
+  pt: {
+    journal: "Di\xE1rio",
+    tabJournal: "Di\xE1rio",
+    journalStatusJournaled: "Registrado",
+    journalStatusConsolidated: "Consolidado",
+    journalStatusSkipped: "Ignorado (privado)",
+    journalLoading: "Carregando di\xE1rios...",
+    journalEmpty: "Nenhum di\xE1rio ainda. Um aparece depois que uma sess\xE3o fica inativa pelo tempo configurado.",
+    journalNoCategories: "Sem categorias",
+    journalTruncated: "O transcript foi truncado antes do registro.",
+    journalConsolidatedRun: "Consolidado em {id}",
+    journalSkippedPrivate: "Um marcador de privacidade correspondeu a esta sess\xE3o; nenhum modelo a leu.",
+    settingsJournal: "Di\xE1rio de sess\xE3o",
+    settingsJournalEnabled: "Gravar um di\xE1rio ap\xF3s sess\xF5es inativas",
+    settingsJournalIdle: "Minutos de inatividade antes do di\xE1rio",
+    settingsJournalParagraphs: "Limite de par\xE1grafos por di\xE1rio",
+    settingsJournalEvery: "Di\xE1rios por consolida\xE7\xE3o",
+    settingsJournalHint: "30 minutos \xE9 a janela de inatividade. Zero desliga a consolida\xE7\xE3o autom\xE1tica. A gera\xE7\xE3o usa os modelos do judge.",
+    settingsJournalCategories: "Categorias e indicadores do di\xE1rio",
+    settingsJournalCategoriesHint: "As categorias moldam todo di\xE1rio futuro. Di\xE1rios existentes mant\xEAm as categorias com que foram escritos.",
+    journalCategoryName: "Nome da categoria",
+    journalCategoryNamePlaceholder: "ex.: Chamadas de ferramentas",
+    journalCategoryDescription: "Descri\xE7\xE3o",
+    journalCategoryDescriptionPlaceholder: "O que esta categoria cobre",
+    journalIndicators: "Indicadores",
+    journalAddIndicator: "Adicionar indicador",
+    journalIndicatorQuestion: "Pergunta",
+    journalIndicatorPlaceholder: "O que esta categoria deve responder?",
+    journalRemoveCategory: "Remover categoria",
+    journalAddCategory: "Adicionar categoria",
+    journalAddSuggestions: "Adicionar categorias sugeridas",
+    journalResetCategories: "Restaurar padr\xF5es",
+    journalCategoriesSaved: "Categorias do di\xE1rio salvas.",
+    journalCategoriesReset: "Categorias do di\xE1rio restauradas para os padr\xF5es.",
+    fieldJournalEnabled: "Di\xE1rio de sess\xE3o",
+    fieldJournalIdleMinutes: "Minutos de inatividade antes do di\xE1rio",
+    fieldJournalMaxParagraphs: "Limite de par\xE1grafos por di\xE1rio",
+    fieldJournalConsolidateEvery: "Di\xE1rios por consolida\xE7\xE3o"
+  },
+  es: {
+    journal: "Diario",
+    tabJournal: "Diario",
+    journalStatusJournaled: "Registrado",
+    journalStatusConsolidated: "Consolidado",
+    journalStatusSkipped: "Omitido (privado)",
+    journalLoading: "Cargando diarios...",
+    journalEmpty: "A\xFAn no hay diarios. Aparece uno despu\xE9s de que una sesi\xF3n quede inactiva el tiempo configurado.",
+    journalNoCategories: "Sin categor\xEDas",
+    journalTruncated: "El transcript se trunc\xF3 antes de registrar.",
+    journalConsolidatedRun: "Consolidado en {id}",
+    journalSkippedPrivate: "Un marcador de privacidad coincidi\xF3 con esta sesi\xF3n; ning\xFAn modelo la vio.",
+    settingsJournal: "Diario de sesi\xF3n",
+    settingsJournalEnabled: "Escribir un diario tras sesiones inactivas",
+    settingsJournalIdle: "Minutos de inactividad antes del diario",
+    settingsJournalParagraphs: "L\xEDmite de p\xE1rrafos por diario",
+    settingsJournalEvery: "Diarios por consolidaci\xF3n",
+    settingsJournalHint: "30 minutos es la ventana de inactividad. Cero desactiva la consolidaci\xF3n autom\xE1tica. La generaci\xF3n usa los modelos del judge.",
+    settingsJournalCategories: "Categor\xEDas e indicadores del diario",
+    settingsJournalCategoriesHint: "Las categor\xEDas moldean cada diario futuro. Los diarios existentes conservan las categor\xEDas con las que se escribieron.",
+    journalCategoryName: "Nombre de la categor\xEDa",
+    journalCategoryNamePlaceholder: "p. ej. Llamadas a herramientas",
+    journalCategoryDescription: "Descripci\xF3n",
+    journalCategoryDescriptionPlaceholder: "Qu\xE9 cubre esta categor\xEDa",
+    journalIndicators: "Indicadores",
+    journalAddIndicator: "A\xF1adir indicador",
+    journalIndicatorQuestion: "Pregunta",
+    journalIndicatorPlaceholder: "\xBFQu\xE9 debe responder esta categor\xEDa?",
+    journalRemoveCategory: "Quitar categor\xEDa",
+    journalAddCategory: "A\xF1adir categor\xEDa",
+    journalAddSuggestions: "A\xF1adir categor\xEDas sugeridas",
+    journalResetCategories: "Restaurar valores predeterminados",
+    journalCategoriesSaved: "Categor\xEDas del diario guardadas.",
+    journalCategoriesReset: "Categor\xEDas del diario restauradas a los valores predeterminados.",
+    fieldJournalEnabled: "Diario de sesi\xF3n",
+    fieldJournalIdleMinutes: "Minutos de inactividad antes del diario",
+    fieldJournalMaxParagraphs: "L\xEDmite de p\xE1rrafos por diario",
+    fieldJournalConsolidateEvery: "Diarios por consolidaci\xF3n"
+  },
+  zh: {
+    journal: "\u65E5\u5FD7",
+    tabJournal: "\u65E5\u5FD7",
+    journalStatusJournaled: "\u5DF2\u8BB0\u5F55",
+    journalStatusConsolidated: "\u5DF2\u6574\u5408",
+    journalStatusSkipped: "\u5DF2\u8DF3\u8FC7\uFF08\u79C1\u5BC6\uFF09",
+    journalLoading: "\u6B63\u5728\u52A0\u8F7D\u65E5\u5FD7...",
+    journalEmpty: "\u8FD8\u6CA1\u6709\u65E5\u5FD7\u3002\u4F1A\u8BDD\u7A7A\u95F2\u8FBE\u5230\u914D\u7F6E\u65F6\u95F4\u540E\u4F1A\u751F\u6210\u4E00\u6761\u3002",
+    journalNoCategories: "\u65E0\u5206\u7C7B",
+    journalTruncated: "\u8BB0\u5F55\u524D\u5BF9\u8BDD\u5DF2\u622A\u65AD\u3002",
+    journalConsolidatedRun: "\u5DF2\u5728 {id} \u4E2D\u6574\u5408",
+    journalSkippedPrivate: "\u6B64\u4F1A\u8BDD\u547D\u4E2D\u9690\u79C1\u6807\u8BB0\uFF1B\u6CA1\u6709\u6A21\u578B\u770B\u5230\u5B83\u3002",
+    settingsJournal: "\u4F1A\u8BDD\u65E5\u5FD7",
+    settingsJournalEnabled: "\u7A7A\u95F2\u4F1A\u8BDD\u540E\u5199\u5165\u65E5\u5FD7",
+    settingsJournalIdle: "\u5199\u5165\u524D\u7684\u7A7A\u95F2\u5206\u949F\u6570",
+    settingsJournalParagraphs: "\u6BCF\u6761\u65E5\u5FD7\u7684\u6BB5\u843D\u4E0A\u9650",
+    settingsJournalEvery: "\u6BCF\u6B21\u6574\u5408\u7684\u65E5\u5FD7\u6761\u6570",
+    settingsJournalHint: "30 \u5206\u949F\u662F\u7A7A\u95F2\u7A97\u53E3\u3002\u8BBE\u4E3A 0 \u5173\u95ED\u81EA\u52A8\u6574\u5408\u3002\u751F\u6210\u4F7F\u7528 judge \u7684\u6A21\u578B\u9009\u62E9\u3002",
+    settingsJournalCategories: "\u65E5\u5FD7\u5206\u7C7B\u4E0E\u6307\u6807",
+    settingsJournalCategoriesHint: "\u5206\u7C7B\u4F1A\u4F5C\u7528\u4E8E\u4E4B\u540E\u5199\u5165\u7684\u6BCF\u6761\u65E5\u5FD7\u3002\u5DF2\u6709\u65E5\u5FD7\u4FDD\u7559\u5199\u5165\u65F6\u7684\u5206\u7C7B\u3002",
+    journalCategoryName: "\u5206\u7C7B\u540D\u79F0",
+    journalCategoryNamePlaceholder: "\u4F8B\u5982\uFF1A\u5DE5\u5177\u8C03\u7528",
+    journalCategoryDescription: "\u63CF\u8FF0",
+    journalCategoryDescriptionPlaceholder: "\u6B64\u5206\u7C7B\u8986\u76D6\u7684\u5185\u5BB9",
+    journalIndicators: "\u6307\u6807",
+    journalAddIndicator: "\u6DFB\u52A0\u6307\u6807",
+    journalIndicatorQuestion: "\u95EE\u9898",
+    journalIndicatorPlaceholder: "\u6B64\u5206\u7C7B\u9700\u8981\u56DE\u7B54\u4EC0\u4E48\uFF1F",
+    journalRemoveCategory: "\u5220\u9664\u5206\u7C7B",
+    journalAddCategory: "\u6DFB\u52A0\u5206\u7C7B",
+    journalAddSuggestions: "\u6DFB\u52A0\u5EFA\u8BAE\u5206\u7C7B",
+    journalResetCategories: "\u6062\u590D\u9ED8\u8BA4\u503C",
+    journalCategoriesSaved: "\u65E5\u5FD7\u5206\u7C7B\u5DF2\u4FDD\u5B58\u3002",
+    journalCategoriesReset: "\u65E5\u5FD7\u5206\u7C7B\u5DF2\u6062\u590D\u4E3A\u9ED8\u8BA4\u503C\u3002",
+    fieldJournalEnabled: "\u4F1A\u8BDD\u65E5\u5FD7",
+    fieldJournalIdleMinutes: "\u5199\u5165\u524D\u7684\u7A7A\u95F2\u5206\u949F\u6570",
+    fieldJournalMaxParagraphs: "\u6BCF\u6761\u65E5\u5FD7\u7684\u6BB5\u843D\u4E0A\u9650",
+    fieldJournalConsolidateEvery: "\u6BCF\u6B21\u6574\u5408\u7684\u65E5\u5FD7\u6761\u6570"
+  }
+};
+
 // src/client/locales-en.ts
 var en = {
+  ...locales_journal_default.en,
   panel: "Learnings",
   title: "Self-improvement",
   subtitle: "What the agent learned, what is waiting for approval, and what to fix by hand.",
@@ -243,7 +404,7 @@ var en = {
   unreachable: "The host did not answer.",
   updated: "updated {value}",
   indexing: "reading the store",
-  privacy: "Everything stays on this machine: the store is plain Markdown and the plugin makes no network call.",
+  privacy: "The store is plain Markdown on this machine. Journaling and the judge send their prompts through the model you configured; privacy markers skip a match.",
   footer: "Edit by hand in the store directory, or here. The panel rescans the files on every refresh.",
   ruleHint: "One or two imperative lines. It is injected into the agent context, so keep it short.",
   language: "Language",
@@ -417,6 +578,7 @@ var en = {
 
 // src/client/locales-pt.ts
 var pt = {
+  ...locales_journal_default.pt,
   panel: "Aprendizados",
   title: "Auto-aprendizado",
   subtitle: "O que o agente aprendeu, o que espera aprova\xE7\xE3o e o que corrigir \xE0 m\xE3o.",
@@ -615,7 +777,7 @@ var pt = {
   unreachable: "O host n\xE3o respondeu.",
   updated: "atualizado {value}",
   indexing: "lendo o store",
-  privacy: "Tudo fica nesta m\xE1quina: o store \xE9 Markdown comum e o plugin n\xE3o faz chamada de rede.",
+  privacy: "O store \xE9 Markdown comum nesta m\xE1quina. O di\xE1rio e o judge enviam seus prompts pelo modelo que voc\xEA configurou; marcadores de privacidade ignoram uma correspond\xEAncia.",
   footer: "Edite \xE0 m\xE3o no diret\xF3rio do store, ou aqui. O painel rel\xEA os arquivos a cada atualiza\xE7\xE3o.",
   ruleHint: "Uma ou duas linhas imperativas. Isso entra no contexto do agente, ent\xE3o seja curto.",
   language: "Idioma",
@@ -789,6 +951,7 @@ var pt = {
 
 // src/client/locales-es.ts
 var es = {
+  ...locales_journal_default.es,
   panel: "Aprendizajes",
   title: "Autoaprendizaje",
   subtitle: "Lo que el agente aprendi\xF3, lo que espera aprobaci\xF3n y lo que hay que corregir a mano.",
@@ -987,7 +1150,7 @@ var es = {
   unreachable: "El host no respondi\xF3.",
   updated: "actualizado {value}",
   indexing: "leyendo el almac\xE9n",
-  privacy: "Todo se queda en esta m\xE1quina: el almac\xE9n es Markdown simple y el plugin no hace llamadas de red.",
+  privacy: "El almac\xE9n es Markdown simple en esta m\xE1quina. El diario y el juez env\xEDan sus prompts por el modelo que configuraste; los marcadores de privacidad omiten una coincidencia.",
   footer: "Edita a mano en el directorio del almac\xE9n, o aqu\xED. El panel relee los archivos en cada actualizaci\xF3n.",
   ruleHint: "Una o dos l\xEDneas imperativas. Se inyecta en el contexto del agente, as\xED que s\xE9 breve.",
   language: "Idioma",
@@ -1161,6 +1324,7 @@ var es = {
 
 // src/client/locales-zh.ts
 var zh = {
+  ...locales_journal_default.zh,
   panel: "\u5B66\u4E60\u8BB0\u5F55",
   title: "\u81EA\u6211\u6539\u8FDB",
   subtitle: "\u667A\u80FD\u4F53\u5B66\u5230\u4E86\u4EC0\u4E48\u3001\u4EC0\u4E48\u5728\u7B49\u5F85\u6279\u51C6\uFF0C\u4EE5\u53CA\u54EA\u4E9B\u9700\u8981\u624B\u52A8\u4FEE\u6B63\u3002",
@@ -1359,7 +1523,7 @@ var zh = {
   unreachable: "\u4E3B\u673A\u6CA1\u6709\u54CD\u5E94\u3002",
   updated: "\u5DF2\u66F4\u65B0 {value}",
   indexing: "\u6B63\u5728\u8BFB\u53D6\u5B58\u50A8",
-  privacy: "\u4E00\u5207\u90FD\u5728\u672C\u673A\uFF1A\u5B58\u50A8\u662F\u7EAF Markdown\uFF0C\u63D2\u4EF6\u4E0D\u53D1\u8D77\u7F51\u7EDC\u8BF7\u6C42\u3002",
+  privacy: "\u5B58\u50A8\u662F\u672C\u673A\u4E0A\u7684\u7EAF Markdown\u3002\u65E5\u5FD7\u548C\u8BC4\u5BA1\u901A\u8FC7\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u53D1\u9001\u63D0\u793A\u8BCD\uFF1B\u9690\u79C1\u6807\u8BB0\u4F1A\u8DF3\u8FC7\u5339\u914D\u9879\u3002",
   footer: "\u53EF\u5728\u5B58\u50A8\u76EE\u5F55\u624B\u52A8\u7F16\u8F91\uFF0C\u4E5F\u53EF\u5728\u6B64\u7F16\u8F91\u3002\u9762\u677F\u6BCF\u6B21\u5237\u65B0\u65F6\u91CD\u65B0\u626B\u63CF\u6587\u4EF6\u3002",
   ruleHint: "\u4E00\u5230\u4E24\u6761\u7948\u4F7F\u53E5\u3002\u5B83\u4F1A\u6CE8\u5165\u5230\u667A\u80FD\u4F53\u4E0A\u4E0B\u6587\u4E2D\uFF0C\u6240\u4EE5\u8BF7\u4FDD\u6301\u7B80\u77ED\u3002",
   language: "\u8BED\u8A00",
@@ -3321,11 +3485,148 @@ function panelHeader({ h: h2, ui: ui2 }, props) {
   );
 }
 
+// src/client/panel-journal.ts
+function statusKey(status) {
+  if (status === "consolidated") return "journalStatusConsolidated";
+  if (status === "skipped-private") return "journalStatusSkipped";
+  return "journalStatusJournaled";
+}
+function createJournalPane(deps) {
+  const { React: React2, h: h2 } = deps;
+  function JournalPane({ t, narrow, refreshKey }) {
+    const { Button: Button2 } = deps.ui;
+    const [rows, setRows] = React2.useState([]);
+    const [total, setTotal] = React2.useState(0);
+    const [page, setPage] = React2.useState(1);
+    const [pageSize, setPageSize] = React2.useState(25);
+    const [loading, setLoading] = React2.useState(true);
+    const [error, setError] = React2.useState(void 0);
+    const [open, setOpen] = React2.useState(void 0);
+    const [retry, setRetry] = React2.useState(0);
+    const loadGeneration = React2.useRef(0);
+    const loadAbort = React2.useRef(void 0);
+    const sharedDeps = { ...deps, t };
+    const load = React2.useCallback(async () => {
+      const generation = ++loadGeneration.current;
+      loadAbort.current?.abort();
+      const controller = new AbortController();
+      loadAbort.current = controller;
+      try {
+        const query = new URLSearchParams({ limit: String(pageSize), offset: String(offsetFor(page, pageSize)) });
+        const response = await fetch(`${BASE}/journal?${query.toString()}`, {
+          headers: { accept: "application/json" },
+          signal: controller.signal
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error?.message ?? t("requestFailed"));
+        if (generation !== loadGeneration.current) return;
+        const nextTotal = Number(payload.total ?? 0);
+        setRows(Array.isArray(payload.entries) ? payload.entries : []);
+        setTotal(nextTotal);
+        setPage((current) => clampPage(current, nextTotal, pageSize));
+        setError(void 0);
+      } catch (failure) {
+        if (failure?.name === "AbortError" || generation !== loadGeneration.current) return;
+        setError(errorMessage(failure));
+      } finally {
+        if (generation === loadGeneration.current) setLoading(false);
+      }
+    }, [page, pageSize, retry, t]);
+    React2.useEffect(() => {
+      void load();
+      return () => loadAbort.current?.abort();
+    }, [load, refreshKey]);
+    function toggle(id) {
+      setOpen((current) => current === id ? void 0 : id);
+    }
+    return h2(
+      React2.Fragment,
+      null,
+      error === void 0 ? null : h2(
+        "div",
+        { style: { ...styles.error, marginBottom: 10 } },
+        h2("strong", null, t("errorTitle")),
+        h2("p", { style: { margin: "4px 0 0" } }, error),
+        h2(Button2, { variant: "outline", onClick: () => setRetry((value) => value + 1), style: { marginTop: 8 } }, t("retry"))
+      ),
+      loading && rows.length === 0 ? h2("p", { style: styles.note }, t("journalLoading")) : rows.length === 0 ? h2("p", { style: styles.note }, t("journalEmpty")) : h2(
+        "div",
+        null,
+        rows.map((row) => {
+          const expanded = open === row.id;
+          const statusText = t(statusKey(row.status));
+          const categoryNames = row.categories.map((category) => category.name).join(", ");
+          return h2(
+            "div",
+            { key: row.id, style: { ...styles.detail, marginBottom: 8 } },
+            h2(
+              "div",
+              {
+                role: "button",
+                tabIndex: 0,
+                "aria-expanded": expanded,
+                style: { display: "flex", justifyContent: "space-between", gap: 10, flexDirection: narrow ? "column" : "row", cursor: "pointer" },
+                onClick: () => toggle(row.id),
+                onKeyDown: (event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault?.();
+                    toggle(row.id);
+                  }
+                }
+              },
+              h2(
+                "div",
+                null,
+                h2("div", { style: { fontWeight: 600, overflowWrap: "anywhere" } }, row.title),
+                h2(
+                  "div",
+                  { style: { ...styles.mono, color: "var(--dsw-alias-label-secondary)", marginTop: 3, overflowWrap: "anywhere" } },
+                  `${row.id} \xB7 ${row.slug} \xB7 ${row.createdAt}`
+                )
+              ),
+              h2(
+                "div",
+                { style: { display: "flex", alignItems: "flex-start", gap: 6, flexWrap: "wrap", flexShrink: 0 } },
+                h2("span", { style: styles.pill }, statusText),
+                h2("span", { style: styles.pill }, categoryNames || t("journalNoCategories"))
+              )
+            ),
+            row.transcriptTruncated === true ? h2("p", { style: { ...styles.note, margin: "6px 0 0" } }, t("journalTruncated")) : null,
+            row.consolidation !== void 0 && row.consolidation !== null ? h2("p", { style: { ...styles.note, margin: "6px 0 0" } }, t("journalConsolidatedRun", { id: row.consolidation.id })) : null,
+            expanded ? h2(
+              "div",
+              { style: { marginTop: 10, borderTop: "1px solid var(--dsw-alias-border-l1)", paddingTop: 10 } },
+              row.status === "skipped-private" ? h2("p", { style: styles.note }, row.skipReason ?? t("journalSkippedPrivate")) : row.categories.flatMap((category) => [
+                h2("h4", { key: `${category.id}-title`, style: { margin: "8px 0 4px", fontSize: 12.5 } }, category.name),
+                ...category.paragraphs.map(
+                  (paragraph, index) => h2("p", { key: `${category.id}-p-${index}`, style: { margin: "0 0 7px", whiteSpace: "pre-wrap" } }, paragraph)
+                ),
+                ...category.indicators.map(
+                  (indicator) => h2(
+                    "p",
+                    { key: `${category.id}-i-${indicator.id}`, style: { margin: "0 0 5px", fontSize: 12.5 } },
+                    h2("span", { style: { color: "var(--dsw-alias-label-secondary)" } }, `${indicator.question} `),
+                    indicator.answer
+                  )
+                )
+              ])
+            ) : null
+          );
+        })
+      ),
+      rows.length > 0 ? pagination(sharedDeps, { page, pageSize, rowTotal: total, setPage, setPageSize }) : null
+    );
+  }
+  return JournalPane;
+}
+
 // src/client/panel.ts
 function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2, SearchableMultiSelect: SearchableMultiSelect2 }) {
   const { Button: Button2, SegmentedTabs: SegmentedTabs2 } = ui2;
+  const JournalPane = createJournalPane({ React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2, SearchableMultiSelect: SearchableMultiSelect2 });
   function Panel2({ t, refreshSeconds, openSettings }) {
     const [summary, setSummary] = React2.useState(void 0);
+    const [journalRefresh, setJournalRefresh] = React2.useState(0);
     const [rows, setRows] = React2.useState([]);
     const [error, setError] = React2.useState(void 0);
     const [settingsError, setSettingsError] = React2.useState(void 0);
@@ -3398,6 +3699,13 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       loadAbort.current = controller;
       try {
         const base = { headers: { accept: "application/json" }, signal: controller.signal };
+        if (tab === "journal") {
+          const nextSummary2 = await fetch(`${BASE}/summary`, base).then((r) => r.json());
+          if (generation !== loadGeneration.current) return;
+          setSummary(nextSummary2);
+          setError(void 0);
+          return;
+        }
         if (tab === "awaiting") {
           const [nextSummary2, entryList, promoList, nextJudge2, nextRuleset2] = await Promise.all([
             fetch(`${BASE}/summary`, base).then((r) => r.json()),
@@ -3455,7 +3763,10 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
         if (errorName(failure) === "AbortError" || generation !== loadGeneration.current) return;
         setError(errorMessage(failure));
       } finally {
-        if (generation === loadGeneration.current) setLoading(false);
+        if (generation === loadGeneration.current) {
+          setLoading(false);
+          setJournalRefresh((value) => value + 1);
+        }
       }
     }, [tab, page, pageSize, filter.q, filter.type, filter.memory, filter.status, filter.judgement, filter.state, filter.verdict, filter.due]);
     React2.useEffect(() => {
@@ -3529,7 +3840,12 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
     function switchTab(next) {
       if (next === "entries") applyEntries();
       else if (next === "promotions") applyPromotions();
-      else applyAwaiting();
+      else if (next === "journal") {
+        setTab("journal");
+        setPage(1);
+        setOpen(void 0);
+        setDraft(void 0);
+      } else applyAwaiting();
     }
     const meterCards = [
       ...agentMode ? [] : [meter(sharedDeps, t("awaiting"), awaitingCount, { active: awaitingActive, onClick: applyAwaiting })],
@@ -3552,6 +3868,12 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
         label: tabLabel(sharedDeps, t("promotions"), stats?.promotions?.total ?? 0, tab === "promotions"),
         id: "self-improvement-tab-promotions",
         panelId: "self-improvement-panel-promotions"
+      },
+      {
+        value: "journal",
+        label: tabLabel(sharedDeps, t("journal"), summary?.journal?.total ?? 0, tab === "journal"),
+        id: "self-improvement-tab-journal",
+        panelId: "self-improvement-panel-journal"
       },
       ...!agentMode && awaitingCount > 0 ? [
         {
@@ -3723,7 +4045,7 @@ function createPanel({ React: React2, h: h2, ui: ui2, SearchableSelect: Searchab
       h2(
         "div",
         { role: "tabpanel", id: activeTab.panelId, "aria-labelledby": activeTab.id },
-        activeTab.value === "entries" ? entriesPane(sharedDeps, entriesProps) : activeTab.value === "promotions" ? promotionsPane(sharedDeps, promotionsProps) : awaitingView(sharedDeps, awaitingProps)
+        activeTab.value === "journal" ? h2(JournalPane, { t, narrow, refreshSeconds, refreshKey: journalRefresh }) : activeTab.value === "entries" ? entriesPane(sharedDeps, entriesProps) : activeTab.value === "promotions" ? promotionsPane(sharedDeps, promotionsProps) : awaitingView(sharedDeps, awaitingProps)
       ),
       h2("p", { style: styles.note }, t("privacy")),
       h2("p", { style: styles.note }, t("footer"))
@@ -3962,9 +4284,247 @@ function rulesPanel(deps, props) {
   ]);
 }
 
+// src/client/settings-journal.ts
+function createJournalSettings(deps) {
+  const { React: React2, h: h2, ui: ui2 } = deps;
+  const { Button: Button2, Input: Input2 } = ui2;
+  function JournalSettingsPanel(props) {
+    const { journal, toggle, number, t } = props;
+    const settingsDeps = { ...deps, t };
+    const [categories, setCategories] = React2.useState([]);
+    const [suggestions, setSuggestions] = React2.useState([]);
+    const [loading, setLoading] = React2.useState(true);
+    const [saving, setSaving] = React2.useState(false);
+    const [error, setError] = React2.useState(void 0);
+    const [message, setMessage] = React2.useState(void 0);
+    const load = React2.useCallback(async () => {
+      try {
+        const response = await fetch(`${BASE}/journal/config`, { headers: { accept: "application/json" } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error?.message ?? t("requestFailed"));
+        setCategories(Array.isArray(payload.categories) ? payload.categories : []);
+        setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions : []);
+        setError(void 0);
+      } catch (failure) {
+        setError(errorMessage(failure));
+      } finally {
+        setLoading(false);
+      }
+    }, [t]);
+    React2.useEffect(() => {
+      void load();
+    }, [load]);
+    function patchCategory(index, patch) {
+      setCategories((current) => current.map((category, i) => i === index ? { ...category, ...patch } : category));
+      setMessage(void 0);
+    }
+    function patchIndicator(categoryIndex, indicatorIndex, question) {
+      setCategories(
+        (current) => current.map(
+          (category, i) => i === categoryIndex ? {
+            ...category,
+            indicators: category.indicators.map((indicator, j) => j === indicatorIndex ? { ...indicator, question } : indicator)
+          } : category
+        )
+      );
+      setMessage(void 0);
+    }
+    function addCategory() {
+      setCategories((current) => [
+        ...current,
+        { name: "", description: "", indicators: [{ id: "", question: "" }] }
+      ]);
+      setMessage(void 0);
+    }
+    function addSuggestions() {
+      setCategories((current) => {
+        const present = new Set(current.map((category) => category.id).filter((id) => typeof id === "string"));
+        const additions = suggestions.filter((category) => typeof category.id === "string" && !present.has(category.id)).map((category) => ({
+          ...category,
+          indicators: category.indicators.map((indicator) => ({ ...indicator }))
+        }));
+        return [...current, ...additions];
+      });
+      setMessage(void 0);
+    }
+    async function saveCategories(body, savedMessage) {
+      setSaving(true);
+      setMessage(void 0);
+      try {
+        const response = await fetch(`${BASE}/journal/config`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error?.message ?? t("requestFailed"));
+        setCategories(Array.isArray(payload.categories) ? payload.categories : []);
+        setMessage(savedMessage);
+        setError(void 0);
+      } catch (failure) {
+        setError(errorMessage(failure));
+      } finally {
+        setSaving(false);
+      }
+    }
+    const categoryCards = categories.map(
+      (category, index) => h2(
+        "div",
+        { key: category.id ?? `new-${index}`, style: { ...styles.detail, marginBottom: 8 } },
+        h2(
+          "label",
+          { style: styles.field },
+          h2("span", { style: styles.label }, t("journalCategoryName")),
+          h2(Input2, {
+            value: category.name ?? "",
+            placeholder: t("journalCategoryNamePlaceholder"),
+            onChange: (event) => patchCategory(index, { name: event.target.value })
+          })
+        ),
+        h2(
+          "label",
+          { style: styles.field },
+          h2("span", { style: styles.label }, t("journalCategoryDescription")),
+          h2(Input2, {
+            value: category.description ?? "",
+            placeholder: t("journalCategoryDescriptionPlaceholder"),
+            onChange: (event) => patchCategory(index, { description: event.target.value })
+          })
+        ),
+        h2(
+          "div",
+          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "4px 0" } },
+          h2("span", { style: styles.label }, t("journalIndicators")),
+          h2(
+            Button2,
+            {
+              variant: "outline",
+              disabled: saving,
+              onClick: () => patchCategory(index, { indicators: [...category.indicators, { id: "", question: "" }] })
+            },
+            t("journalAddIndicator")
+          )
+        ),
+        ...category.indicators.map(
+          (indicator, indicatorIndex) => h2(
+            "div",
+            { key: indicator.id ?? `new-indicator-${indicatorIndex}`, style: { display: "flex", gap: 8, alignItems: "flex-end", marginBottom: 6 } },
+            h2(
+              "label",
+              { style: { ...styles.field, flex: 1, marginBottom: 0 } },
+              h2("span", { style: styles.label }, t("journalIndicatorQuestion")),
+              h2(Input2, {
+                value: indicator.question ?? "",
+                placeholder: t("journalIndicatorPlaceholder"),
+                onChange: (event) => patchIndicator(index, indicatorIndex, event.target.value)
+              })
+            ),
+            h2(
+              Button2,
+              {
+                variant: "outline",
+                disabled: saving || category.indicators.length <= 1,
+                onClick: () => patchCategory(index, { indicators: category.indicators.filter((_, j) => j !== indicatorIndex) })
+              },
+              t("remove")
+            )
+          )
+        ),
+        h2(
+          "div",
+          { style: { display: "flex", justifyContent: "flex-end", marginTop: 4 } },
+          h2(
+            Button2,
+            {
+              variant: "outline",
+              disabled: saving || categories.length <= 1,
+              onClick: () => {
+                setCategories((current) => current.filter((_, i) => i !== index));
+                setMessage(void 0);
+              }
+            },
+            t("journalRemoveCategory")
+          )
+        )
+      )
+    );
+    return h2(
+      React2.Fragment,
+      null,
+      card(settingsDeps, t("settingsJournal"), [
+        switchRow(settingsDeps, t("settingsJournalEnabled"), journal.enabled !== false, (value) => toggle("journal", "enabled", value)),
+        numberRow(
+          settingsDeps,
+          t("settingsJournalIdle"),
+          journal.idleMinutes ?? 30,
+          1,
+          1440,
+          (value) => number("journal", "idleMinutes", value),
+          (value) => number("journal", "idleMinutes", value, true)
+        ),
+        numberRow(
+          settingsDeps,
+          t("settingsJournalParagraphs"),
+          journal.maxParagraphs ?? 7,
+          1,
+          7,
+          (value) => number("journal", "maxParagraphs", value),
+          (value) => number("journal", "maxParagraphs", value, true)
+        ),
+        numberRow(
+          settingsDeps,
+          t("settingsJournalEvery"),
+          journal.consolidateEvery ?? 10,
+          0,
+          100,
+          (value) => number("journal", "consolidateEvery", value),
+          (value) => number("journal", "consolidateEvery", value, true)
+        ),
+        h2("p", { style: { ...styles.note, marginTop: 4 } }, t("settingsJournalHint"))
+      ]),
+      card(settingsDeps, t("settingsJournalCategories"), [
+        h2("p", { style: { ...styles.note, marginTop: 0 } }, t("settingsJournalCategoriesHint")),
+        error === void 0 ? null : h2("div", { style: { ...styles.error, marginBottom: 8 } }, error),
+        message === void 0 ? null : h2("div", { style: { ...styles.banner, marginBottom: 8 } }, message),
+        loading ? h2("p", { style: styles.note }, t("settingsLoading")) : h2(
+          React2.Fragment,
+          null,
+          ...categoryCards,
+          h2(
+            "div",
+            { style: { ...styles.toolbarRow, marginTop: 8 } },
+            h2(Button2, { variant: "outline", disabled: saving, onClick: addCategory }, t("journalAddCategory")),
+            suggestions.length > 0 ? h2(Button2, { variant: "outline", disabled: saving, onClick: addSuggestions }, t("journalAddSuggestions")) : null,
+            h2(
+              Button2,
+              {
+                variant: "outline",
+                disabled: saving,
+                onClick: () => void saveCategories({ categories }, t("journalCategoriesSaved"))
+              },
+              t("save")
+            ),
+            h2(
+              Button2,
+              {
+                variant: "outline",
+                disabled: saving,
+                onClick: () => void saveCategories({ reset: true }, t("journalCategoriesReset"))
+              },
+              t("journalResetCategories")
+            )
+          )
+        )
+      ])
+    );
+  }
+  return JournalSettingsPanel;
+}
+
 // src/client/settings.ts
 function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2 }) {
   const { Button: Button2, SegmentedTabs: SegmentedTabs2 } = ui2;
+  const JournalSettingsPanel = createJournalSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: SearchableSelect2 });
   function PluginSettings2({ t }) {
     const [summary, setSummary] = React2.useState(void 0);
     const [draft, setDraft] = React2.useState(void 0);
@@ -4053,6 +4613,7 @@ function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: Searc
     const consolidate = section("consolidate");
     const scoped = section("scoped");
     const ruleset = section("ruleset");
+    const journal = section("journal");
     const tabs = [
       {
         value: "general",
@@ -4065,6 +4626,12 @@ function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: Searc
         label: t("tabMemory"),
         id: "self-improvement-settings-tab-memory",
         panelId: "self-improvement-settings-panel-memory"
+      },
+      {
+        value: "journal",
+        label: t("tabJournal"),
+        id: "self-improvement-settings-tab-journal",
+        panelId: "self-improvement-settings-panel-journal"
       },
       {
         value: "review",
@@ -4095,6 +4662,7 @@ function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: Searc
       autoResolve,
       judge,
       ruleset,
+      journal,
       toggle,
       number,
       setTop,
@@ -4102,6 +4670,7 @@ function createSettings({ React: React2, h: h2, ui: ui2, SearchableSelect: Searc
     };
     function activePanel() {
       if (activeTab.value === "memory") return memoryPanel(settingsDeps, panelsProps);
+      if (activeTab.value === "journal") return h2(JournalSettingsPanel, { ...panelsProps, t });
       if (activeTab.value === "review") return reviewPanelContent(settingsDeps, panelsProps);
       if (activeTab.value === "rules") return rulesPanel(settingsDeps, panelsProps);
       return generalPanel(settingsDeps, panelsProps);
@@ -4431,6 +5000,7 @@ function scrollToSettings(documentRef, timeoutMs) {
 var TABS = [
   { value: "general", labelKey: "tabGeneral", id: "self-improvement-settings-tab-general", panelId: "self-improvement-settings-panel-general" },
   { value: "memory", labelKey: "tabMemory", id: "self-improvement-settings-tab-memory", panelId: "self-improvement-settings-panel-memory" },
+  { value: "journal", labelKey: "tabJournal", id: "self-improvement-settings-tab-journal", panelId: "self-improvement-settings-panel-journal" },
   { value: "review", labelKey: "tabReview", id: "self-improvement-settings-tab-review", panelId: "self-improvement-settings-panel-review" },
   { value: "rules", labelKey: "tabRules", id: "self-improvement-settings-tab-rules", panelId: "self-improvement-settings-panel-rules" }
 ];
@@ -4468,6 +5038,11 @@ var FIELDS = [
   { key: "fieldScopedEnabled", path: ["scoped", "enabled"], kind: "boolean", unit: null, category: "memory", defaultValue: true, hidden: true },
   { key: "fieldScopedMaxRules", path: ["scoped", "maxRules"], kind: "number", unit: null, min: 1, max: 5, step: 1, category: "memory", hidden: true },
   { key: "fieldScopedMaxChars", path: ["scoped", "maxChars"], kind: "number", unit: null, min: 200, max: 3e3, step: 1, category: "memory", hidden: true },
+  // Journal: automatic session journaling scalars.
+  { key: "fieldJournalEnabled", path: ["journal", "enabled"], kind: "boolean", unit: null, category: "journal", defaultValue: true, hidden: true },
+  { key: "fieldJournalIdleMinutes", path: ["journal", "idleMinutes"], kind: "number", unit: null, min: 1, max: 1440, step: 1, category: "journal", hidden: true },
+  { key: "fieldJournalMaxParagraphs", path: ["journal", "maxParagraphs"], kind: "number", unit: null, min: 1, max: 7, step: 1, category: "journal", hidden: true },
+  { key: "fieldJournalConsolidateEvery", path: ["journal", "consolidateEvery"], kind: "number", unit: null, min: 0, max: 100, step: 1, category: "journal", hidden: true },
   // Review: accepted-rule review cadence.
   { key: "fieldReviewEnabled", path: ["review", "enabled"], kind: "boolean", unit: null, category: "review", defaultValue: true, hidden: true },
   { key: "fieldReviewMaxPerRun", path: ["review", "maxPerRun"], kind: "number", unit: null, min: 1, max: 20, step: 1, category: "review", hidden: true },

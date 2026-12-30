@@ -8,6 +8,7 @@ import { mount } from './apply-harness.ts';
 test('apply registers the tools, the route and the skill provider', async () => {
   const { tools, route, provider, dir } = mount();
   assert.deepEqual([...tools.keys()].sort(), [
+    'journal_config',
     'learning_consolidate',
     'learning_judge',
     'learning_log',

@@ -1,11 +1,12 @@
 /**
  * Model-callable tools.
  *
- * Four tools, and the names say what they do. The model logs a lesson, searches
- * what is already there, updates an entry or a promotion, and turns a promotion
- * into a rule. In manual mode the promotion tool returns a proposal and a person
- * decides. In agent mode the same tool writes the rule through the validated
- * writer and settles the records, and the panel has no approval controls.
+ * Eight tools, and the names say what they do. The model logs a lesson, searches
+ * what is already there, updates an entry or a promotion, turns a promotion into
+ * a rule, inspects duplicates, asks the judge and edits journal categories. In
+ * manual mode the promotion tool returns a proposal and a person decides. In
+ * agent mode the same tool writes the rule through the validated writer and
+ * settles the records, and the panel has no approval controls.
  *
  * Every tool that writes prose carries the store's language instruction in its
  * description, because that is the text the model reads on each turn.
@@ -17,6 +18,7 @@ import { logTool, searchTool, updateTool } from './tools-entries.js';
 import { promoteTool } from './tools-promote.js';
 import { consolidateTool, mergeTool } from './tools-maintenance.js';
 import { judgeTool } from './tools-judge.js';
+import { journalConfigTool } from './journal/tool.js';
 /** Register the model-callable learning tools and return sync and dispose handles for language changes and teardown. */
 export function registerTools(ctx, deps) {
     if (ctx.tools === undefined)
@@ -40,6 +42,7 @@ export function registerTools(ctx, deps) {
         ];
         if (judge !== undefined)
             tools.push(judgeTool({ judge, configOf, directive }));
+        tools.push(journalConfigTool({ dataDir: store.dir, language }));
         const toolsService = ctx.tools;
         const disposers = tools.map((tool) => toolsService.register(tool));
         disposeMounted = () => {

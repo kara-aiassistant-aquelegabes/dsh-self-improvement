@@ -15,6 +15,7 @@ import type {
   ConsolidateState,
   CreateElement,
   EntryDraft,
+  JournalSettings,
   JudgeConfig,
   JudgeRunResult,
   JudgeSettings,
@@ -222,6 +223,14 @@ export interface PanelRulesetProps {
   send: PanelSend;
 }
 
+/** Props of the journal pane. */
+export interface PanelJournalProps {
+  t: Translate;
+  narrow: boolean;
+  refreshSeconds?: number;
+  refreshKey: number;
+}
+
 /** Props handed to every settings tab panel. */
 export interface SettingsPanelsProps {
   language: string;
@@ -237,6 +246,7 @@ export interface SettingsPanelsProps {
   autoResolve: AutoResolveSettings;
   judge: JudgeSettings;
   ruleset: RulesetSettings;
+  journal: JournalSettings;
   toggle: (key: SettingsSectionName, field: string, value: boolean) => void;
   number: (key: SettingsSectionName, field: string, value: number, commit?: boolean) => void;
   setTop: (key: string, value: unknown) => void;

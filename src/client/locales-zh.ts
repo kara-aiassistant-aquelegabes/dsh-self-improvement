@@ -5,7 +5,10 @@
  * DSH locale ids; the four dictionaries keep full key parity.
  */
 
+import journal from './locales-journal.json' with { type: 'json' };
+
 export const zh: Record<string, string> = {
+  ...journal.zh,
   panel: '学习记录',
   title: '自我改进',
   subtitle: '智能体学到了什么、什么在等待批准，以及哪些需要手动修正。',
@@ -204,7 +207,7 @@ export const zh: Record<string, string> = {
   unreachable: '主机没有响应。',
   updated: '已更新 {value}',
   indexing: '正在读取存储',
-  privacy: '一切都在本机：存储是纯 Markdown，插件不发起网络请求。',
+  privacy: '存储是本机上的纯 Markdown。日志和评审通过你配置的模型发送提示词；隐私标记会跳过匹配项。',
   footer: '可在存储目录手动编辑，也可在此编辑。面板每次刷新时重新扫描文件。',
   ruleHint: '一到两条祈使句。它会注入到智能体上下文中，所以请保持简短。',
   language: '语言',

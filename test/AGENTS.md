@@ -81,6 +81,61 @@
 | --- | --- | --- | --- |
 | `redact` | 158-158 | `text: string` | Replace GitHub-token-shaped strings with a redaction marker. |
 
+### `journal-capture.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `flush` | 13-13 | none | Flush pending microtasks and timer callbacks. |
+| `session` | 16-18 | `id = 's1', extra: Record<string, unknown> = {}` | A session object as session/event delivers it. |
+| `turnStart` | 21-21 | `turn: number` | A turn/start event for the given turn. |
+| `turnEnd` | 23-23 | `turn: number` | A turn/end event for the given turn. |
+| `human` | 25-28 | `text: string, source: Record<string, unknown> = { kind: 'user' }` | A human user/message event with the given source. |
+| `assistant` | 30-33 | `text: string, turn = 1` | An assistant/message event for the given turn. |
+| `toolCall` | 35-38 | `name: string, callId = 'c1'` | A tool/call event for the given tool and call id. |
+| `toolError` | 40-43 | `text: string, callId = 'c1'` | A failed tool/result event for the given call id. |
+| `harness` | 46-104 | `options: { child?: (id: string) => boolean; config?: Record<string, unknown> } = {}` | Fake clock and capture harness. |
+| `harness.behavior` | 53-53 | none | Replace the idle callback's answer in one test. |
+
+### `journal-config.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `temp` | 20-20 | none | Create a fresh temporary directory for one journal config test. |
+| `execute` | 100-101 | `args: Record<string, unknown>` | Execute the tool with the minimal execution context. |
+
+### `journal-consolidate.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `temp` | 15-15 | none | Create a fresh temporary directory for one consolidation test. |
+| `setup` | 48-91 | `options: { mode?: string; every?: number; model?: boolean; text?: string; agentsFile?: string } = {}` | Build one consolidation environment with a fake LLM. |
+| `setup.config` | 68-74 | none | Configuration for the consolidator under test. |
+| `setup.addJournal` | 85-89 | `title: string, iso: string` | Append one journal entry and return its id. |
+
+### `journal-generate.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `temp` | 16-16 | none | Create a fresh temporary directory for one generator test. |
+| `pending` | 21-36 | `overrides: Partial<PendingJournal> = {}` | Pending interaction used by most tests. |
+| `answer` | 39-55 | `overrides: Record<string, unknown> = {}` | Build a valid journal answer with the given overrides. |
+| `setup` | 58-89 | `options: { text?: string; model?: JournalModel \| undefined; scrub?: (text: string) => string } = {}` | Build a generator with a fake LLM stream. |
+
+### `journal-route.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `temp` | 13-13 | none | Create a fresh temporary directory for one route test. |
+| `config` | 22-30 | none | Configuration the journal engine reads during the test. |
+| `append` | 40-44 | `title: string, iso: string` | Append one journal entry and return its id. |
+
+### `journal-store.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `dir` | 9-9 | none | Create a fresh temporary journal store directory. |
+| `append` | 14-19 | `store: ReturnType<typeof openJournalStore>, title: string, now = new Date('2026-12-30T12:00:00-03:00')` | Append one simple journal entry. |
+
 ### `judge-auto.test.ts`
 
 | Function | Lines | Parameters | Description |
@@ -147,13 +202,19 @@
 | --- | --- | --- | --- |
 | `contextWith` | 18-20 | `settings: FakeSettings \| undefined` | A plugin context whose settings service is the given fake, if any. |
 
+### `plugin-ui-journal.test.ts`
+
+| Function | Lines | Parameters | Description |
+| --- | --- | --- | --- |
+| `read` | 11-11 | `file: string` | Read one repository file as UTF-8 text. |
+
 ### `plugin-ui-standards.test.ts`
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
 | `read` | 19-19 | `file: string` | Read one repository file as UTF-8 text. |
 | `constantOf` | 33-37 | `name: string` | Read one single-quoted string constant declared in the client data source. |
-| `placeholders` | 63-65 | `text: string` | List the sorted {name} placeholders in one text. |
+| `placeholders` | 65-67 | `text: string` | List the sorted {name} placeholders in one text. |
 
 ### `recall.test.ts`
 
