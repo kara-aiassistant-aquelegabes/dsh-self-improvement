@@ -190,17 +190,17 @@ var locales_journal_default = {
     journalCategoriesSaved: "Categor\xEDas del diario guardadas.",
     journalCategoriesReset: "Categor\xEDas del diario restauradas a los valores predeterminados.",
     journalTimerScheduled: "Diario en {time}",
-    journalTimerRetrying: "El diario fall\xF3, reintento en {time}",
+    journalTimerRetrying: "Diario fall\xF3, reintento en {time}",
     journalTimerNow: "Diario ahora",
     journalTimerRetryingNow: "Reintentando el diario ahora",
     journalTimerRunning: "Diario en curso",
-    journalTimerFailed: "El diario fall\xF3",
+    journalTimerFailed: "Diario fall\xF3",
     journalTimerMinutes: "{minutes} min",
     journalTimerSeconds: "{seconds} s",
     journalTimerTooltip: "El diario se ejecutar\xE1 a las {time}",
     journalTimerRetryTooltip: "Pr\xF3ximo intento del diario a las {time}",
     journalTimerRunningTooltip: "El diario se est\xE1 generando ahora",
-    journalTimerFailedTooltip: "El diario fall\xF3: {error}",
+    journalTimerFailedTooltip: "Diario fall\xF3: {error}",
     journalTimerPostpone: "Posponer {minutes} min",
     journalTimerRunNow: "Ejecutar ahora",
     journalTimerCancel: "Cancelar diario",
@@ -244,8 +244,8 @@ var locales_journal_default = {
     journalResetCategories: "\u6062\u590D\u9ED8\u8BA4\u503C",
     journalCategoriesSaved: "\u65E5\u5FD7\u5206\u7C7B\u5DF2\u4FDD\u5B58\u3002",
     journalCategoriesReset: "\u65E5\u5FD7\u5206\u7C7B\u5DF2\u6062\u590D\u4E3A\u9ED8\u8BA4\u503C\u3002",
-    journalTimerScheduled: "\u65E5\u5FD7\u5C06\u5728 {time} \u540E\u751F\u6210",
-    journalTimerRetrying: "\u65E5\u5FD7\u5931\u8D25\uFF0C{time} \u540E\u91CD\u8BD5",
+    journalTimerScheduled: "\u65E5\u5FD7\u5C06\u5728 {time}\u540E\u751F\u6210",
+    journalTimerRetrying: "\u65E5\u5FD7\u5931\u8D25\uFF0C{time}\u540E\u91CD\u8BD5",
     journalTimerNow: "\u65E5\u5FD7\u5373\u5C06\u751F\u6210",
     journalTimerRetryingNow: "\u65E5\u5FD7\u6B63\u5728\u91CD\u8BD5",
     journalTimerRunning: "\u6B63\u5728\u751F\u6210\u65E5\u5FD7",
@@ -5114,6 +5114,8 @@ function createJournalTimer(deps) {
     const snapshotRef = React2.useRef(void 0);
     const lastFetchRef = React2.useRef(0);
     const sessionRef = React2.useRef(sessionId);
+    const refreshSeq = React2.useRef(0);
+    const mutationSeq = React2.useRef(0);
     sessionRef.current = sessionId;
     function apply2(session, state) {
       snapshotRef.current = state;
@@ -5123,6 +5125,8 @@ function createJournalTimer(deps) {
       let cancelled = false;
       snapshotRef.current = void 0;
       lastFetchRef.current = 0;
+      refreshSeq.current = 0;
+      mutationSeq.current = 0;
       setLoaded(void 0);
       setActionError(void 0);
       setBusy(false);
@@ -5131,20 +5135,26 @@ function createJournalTimer(deps) {
       async function refresh() {
         if (cancelled) return;
         lastFetchRef.current = Date.now();
+        const refreshToken = ++refreshSeq.current;
+        const mutationToken = mutationSeq.current;
         try {
           const response = await fetch(`${BASE}/journal/timer?session=${encodeURIComponent(sessionId)}`, {
             headers: { accept: "application/json" }
           });
-          if (cancelled) return;
+          if (cancelled || refreshToken !== refreshSeq.current || mutationToken !== mutationSeq.current) return;
           if (!response.ok) {
             apply2(sessionId, void 0);
             return;
           }
-          apply2(sessionId, parseJournalTimerState(await response.json()));
+          const state = parseJournalTimerState(await response.json());
+          if (cancelled || refreshToken !== refreshSeq.current || mutationToken !== mutationSeq.current) return;
+          apply2(sessionId, state);
           setActionError(void 0);
           setNow(Date.now());
         } catch {
-          if (!cancelled) apply2(sessionId, void 0);
+          if (!cancelled && refreshToken === refreshSeq.current && mutationToken === mutationSeq.current) {
+            apply2(sessionId, void 0);
+          }
         }
       }
       void refresh();
@@ -5160,6 +5170,7 @@ function createJournalTimer(deps) {
       };
     }, [sessionId]);
     async function act(action) {
+      const mutationToken = ++mutationSeq.current;
       setOpen(false);
       setBusy(true);
       try {
@@ -5170,12 +5181,16 @@ function createJournalTimer(deps) {
         });
         if (!response.ok) throw new Error(`journal timer action failed: ${response.status}`);
         const state = parseJournalTimerState(await response.json());
-        if (sessionRef.current !== sessionId) return;
+        if (sessionRef.current !== sessionId || mutationToken !== mutationSeq.current) return;
         apply2(sessionId, state);
         setActionError(void 0);
         setNow(Date.now());
+        mutationSeq.current += 1;
       } catch {
-        if (sessionRef.current === sessionId) setActionError(t("journalTimerActionFailed"));
+        if (sessionRef.current === sessionId && mutationToken === mutationSeq.current) {
+          setActionError(t("journalTimerActionFailed"));
+          mutationSeq.current += 1;
+        }
       } finally {
         if (sessionRef.current === sessionId) setBusy(false);
       }

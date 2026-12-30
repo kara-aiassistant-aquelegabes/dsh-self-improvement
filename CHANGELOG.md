@@ -3,7 +3,7 @@
 ## 0.11.0 - 2026-12-30
 
 Composer journal timer (issue #46): a countdown pill in the composer dock with
-postpone, run now and per-session cancel controls. 346 tests in 0.10.0; 357
+postpone, run now and per-session cancel controls. 346 tests in 0.10.0; 360
 after this release.
 
 ### Added

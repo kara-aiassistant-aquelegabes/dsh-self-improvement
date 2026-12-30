@@ -19,7 +19,6 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
     id: string;
     label: string;
     disabled?: boolean;
-    disabledReason?: string;
     danger?: boolean;
   }
 
@@ -28,10 +27,18 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
     id: string;
   }
 
+  export interface MenuLabel {
+    type: 'label';
+    id: string;
+    text: string;
+  }
+
+  export type MenuEntry = MenuItem | MenuSeparator | MenuLabel;
+
   export interface MenuProps {
     open: boolean;
     anchor: React.ReactNode;
-    items: readonly (MenuItem | MenuSeparator)[];
+    items: readonly MenuEntry[];
     selectedId?: string;
     onSelect: (id: string) => void;
     onClose: () => void;

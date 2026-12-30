@@ -48,6 +48,8 @@ export function createJournalTimer(deps: JournalTimerDeps): (props: JournalTimer
     const snapshotRef = React.useRef<JournalTimerState | undefined>(undefined);
     const lastFetchRef = React.useRef(0);
     const sessionRef = React.useRef(sessionId);
+    const refreshSeq = React.useRef(0);
+    const mutationSeq = React.useRef(0);
     sessionRef.current = sessionId;
 
     /** Store the snapshot for the session that produced it. */
@@ -60,6 +62,8 @@ export function createJournalTimer(deps: JournalTimerDeps): (props: JournalTimer
       let cancelled = false;
       snapshotRef.current = undefined;
       lastFetchRef.current = 0;
+      refreshSeq.current = 0;
+      mutationSeq.current = 0;
       setLoaded(undefined);
       setActionError(undefined);
       setBusy(false);
@@ -70,20 +74,26 @@ export function createJournalTimer(deps: JournalTimerDeps): (props: JournalTimer
       async function refresh(): Promise<void> {
         if (cancelled) return;
         lastFetchRef.current = Date.now();
+        const refreshToken = ++refreshSeq.current;
+        const mutationToken = mutationSeq.current;
         try {
           const response = await fetch(`${BASE}/journal/timer?session=${encodeURIComponent(sessionId)}`, {
             headers: { accept: 'application/json' },
           });
-          if (cancelled) return;
+          if (cancelled || refreshToken !== refreshSeq.current || mutationToken !== mutationSeq.current) return;
           if (!response.ok) {
             apply(sessionId, undefined);
             return;
           }
-          apply(sessionId, parseJournalTimerState(await response.json()));
+          const state = parseJournalTimerState(await response.json());
+          if (cancelled || refreshToken !== refreshSeq.current || mutationToken !== mutationSeq.current) return;
+          apply(sessionId, state);
           setActionError(undefined);
           setNow(Date.now());
         } catch {
-          if (!cancelled) apply(sessionId, undefined);
+          if (!cancelled && refreshToken === refreshSeq.current && mutationToken === mutationSeq.current) {
+            apply(sessionId, undefined);
+          }
         }
       }
 
@@ -102,6 +112,7 @@ export function createJournalTimer(deps: JournalTimerDeps): (props: JournalTimer
 
     /** Post one action and adopt the Host's returned state. */
     async function act(action: TimerAction): Promise<void> {
+      const mutationToken = ++mutationSeq.current;
       setOpen(false);
       setBusy(true);
       try {
@@ -112,12 +123,16 @@ export function createJournalTimer(deps: JournalTimerDeps): (props: JournalTimer
         });
         if (!response.ok) throw new Error(`journal timer action failed: ${response.status}`);
         const state = parseJournalTimerState(await response.json());
-        if (sessionRef.current !== sessionId) return;
+        if (sessionRef.current !== sessionId || mutationToken !== mutationSeq.current) return;
         apply(sessionId, state);
         setActionError(undefined);
         setNow(Date.now());
+        mutationSeq.current += 1;
       } catch {
-        if (sessionRef.current === sessionId) setActionError(t('journalTimerActionFailed'));
+        if (sessionRef.current === sessionId && mutationToken === mutationSeq.current) {
+          setActionError(t('journalTimerActionFailed'));
+          mutationSeq.current += 1;
+        }
       } finally {
         if (sessionRef.current === sessionId) setBusy(false);
       }

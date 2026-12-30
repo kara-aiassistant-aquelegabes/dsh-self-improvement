@@ -32,11 +32,11 @@
 
 | Function | Lines | Parameters | Description |
 | --- | --- | --- | --- |
-| `createJournalTimer` | 37-183 | `deps: JournalTimerDeps` | Build the composer journal timer component. |
-| `createJournalTimer.JournalTimer` | 42-180 | `{ sessionId, t }: JournalTimerProps` | Render the composer journal timer pill and its action menu. |
-| `createJournalTimer.JournalTimer.apply` | 54-57 | `session: string, state: JournalTimerState \| undefined` | Store the snapshot for the session that produced it. |
-| `createJournalTimer.JournalTimer.refresh` | 70-88 | none | Fetch the current timer state for this session. |
-| `createJournalTimer.JournalTimer.act` | 104-124 | `action: TimerAction` | Post one action and adopt the Host's returned state. |
+| `createJournalTimer` | 37-198 | `deps: JournalTimerDeps` | Build the composer journal timer component. |
+| `createJournalTimer.JournalTimer` | 42-195 | `{ sessionId, t }: JournalTimerProps` | Render the composer journal timer pill and its action menu. |
+| `createJournalTimer.JournalTimer.apply` | 56-59 | `session: string, state: JournalTimerState \| undefined` | Store the snapshot for the session that produced it. |
+| `createJournalTimer.JournalTimer.refresh` | 74-98 | none | Fetch the current timer state for this session. |
+| `createJournalTimer.JournalTimer.act` | 114-139 | `action: TimerAction` | Post one action and adopt the Host's returned state. |
 
 ### `logic.ts`
 

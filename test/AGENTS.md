@@ -145,8 +145,8 @@
 | `session` | 16-18 | `id = 's1'` | A session object as session/event delivers it. |
 | `human` | 21-24 | `text: string` | A human user/message event. |
 | `turnEnd` | 27-27 | `turn: number` | A turn/end event for the given turn. |
-| `harness` | 30-89 | `options: { config?: Record<string, unknown>; dir?: string; startNow?: number } = {}` | Fake clock and capture harness for timer tests. |
-| `harness.behavior` | 37-37 | none | Replace the idle callback's answer in one test. |
+| `harness` | 30-103 | `options: { config?: Record<string, unknown>; dir?: string; startNow?: number } = {}` | Fake clock and capture harness for timer tests. |
+| `harness.behavior` | 43-43 | none | Replace the idle callback's answer in one test. |
 
 ### `journal-timer.test.ts`
 

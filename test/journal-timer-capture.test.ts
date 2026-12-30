@@ -29,6 +29,12 @@ const turnEnd = (turn: number) => ({ type: 'turn/end', data: { turn } });
 /** Fake clock and capture harness for timer tests. */
 function harness(options: { config?: Record<string, unknown>; dir?: string; startNow?: number } = {}) {
   const dir = options.dir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'journal-timer-capture-'));
+  const config = {
+    enabled: options.config?.enabled !== false,
+    idleMinutes: typeof options.config?.idleMinutes === 'number' ? options.config.idleMinutes : 30,
+    maxParagraphs: 7,
+    consolidateEvery: 0,
+  };
   const timers = new Map<number, { at: number; callback: () => void }>();
   let now = options.startNow ?? 0;
   let seq = 0;
@@ -62,7 +68,7 @@ function harness(options: { config?: Record<string, unknown>; dir?: string; star
     configOf: () =>
       ({
         language: 'en',
-        journal: { enabled: true, idleMinutes: 30, maxParagraphs: 7, consolidateEvery: 0, ...(options.config ?? {}) },
+        journal: { ...config },
       }) as unknown as ConfigShape,
     dataDir: dir,
     now: () => now,
@@ -83,6 +89,14 @@ function harness(options: { config?: Record<string, unknown>; dir?: string; star
     /** Replace the idle callback's answer in one test. */
     setBehavior: (fn: typeof behavior) => {
       behavior = fn;
+    },
+    /** Change the idle window for the next timer calculation. */
+    setIdleMinutes: (minutes: number) => {
+      config.idleMinutes = minutes;
+    },
+    /** Toggle journaling for the next capture action. */
+    setEnabled: (enabled: boolean) => {
+      config.enabled = enabled;
     },
     pending: (id = 's1') => capture.pendingOf(id),
   };
@@ -116,11 +130,20 @@ test('timer actions stay scoped to one session', async () => {
   h.capture.observe(session('s2'), turnEnd(1));
   assert.equal(h.capture.timerState('s1').phase, 'scheduled');
   assert.equal(h.capture.timerState('s2').phase, 'scheduled');
+  const before = h.capture.timerState('s2');
+  assert.equal(h.capture.postpone('s1').phase, 'scheduled');
+  assert.equal(h.capture.timerState('s2').remainingMs, before.remainingMs);
+  assert.equal(h.capture.runNow('s1').phase, 'running');
+  assert.equal(h.capture.timerState('s2').phase, 'scheduled');
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0]!.pending.sessionId, 's1');
   h.capture.cancel('s2');
   assert.equal(h.capture.timerState('s2').phase, 'idle');
-  assert.equal(h.capture.timerState('s1').phase, 'scheduled');
+  assert.equal(h.capture.timerState('s1').phase, 'running');
   assert.ok(h.pending('s1') !== undefined);
   assert.equal(h.pending('s2'), undefined);
+  await flush();
+  assert.equal(h.capture.timerState('s1').phase, 'idle');
 });
 
 test('run now starts immediately and replaces a waiting timer', async () => {
@@ -205,6 +228,47 @@ test('a postponed deadline survives a restart', async () => {
   await recovered.time.advance(60_000);
   assert.equal(recovered.calls.length, 1);
   recovered.capture.dispose();
+});
+
+test('postpone never shortens a live timer when idleMinutes changes', async () => {
+  const h = harness();
+  h.capture.observe(session(), human('hello'));
+  h.capture.observe(session(), turnEnd(1));
+  await h.time.advance(2 * 60_000);
+  assert.equal(h.capture.timerState('s1').remainingMs, 28 * 60_000);
+  h.setIdleMinutes(5);
+  const postponed = h.capture.postpone('s1');
+  assert.equal(postponed.phase, 'scheduled');
+  assert.equal(postponed.remainingMs, 28 * 60_000);
+});
+
+test('postpone over a retry moves the next attempt without losing retry state', async () => {
+  const h = harness();
+  h.setBehavior(async () => ({ ok: false, error: 'model unavailable' }));
+  h.capture.observe(session(), human('hello'));
+  h.capture.observe(session(), turnEnd(1));
+  await h.time.advance(30 * 60_000);
+  const before = h.capture.timerState('s1');
+  assert.equal(before.phase, 'retrying');
+  assert.equal(before.remainingMs, 5 * 60_000);
+  const postponed = h.capture.postpone('s1');
+  assert.equal(postponed.phase, 'retrying');
+  assert.equal(postponed.remainingMs, 30 * 60_000);
+  await h.time.advance(5 * 60_000);
+  assert.equal(h.calls.length, 1, 'the retry deadline was moved');
+  await h.time.advance(25 * 60_000);
+  assert.equal(h.calls.length, 2);
+});
+
+test('cancel clears a pending buffer even when journaling is disabled', async () => {
+  const h = harness();
+  h.capture.observe(session(), human('hello'));
+  h.capture.observe(session(), turnEnd(1));
+  h.setEnabled(false);
+  assert.equal(h.capture.timerState('s1').enabled, false);
+  const state = h.capture.cancel('s1');
+  assert.equal(state.enabled, false);
+  assert.equal(h.pending(), undefined);
 });
 
 test('disabled journaling reports an idle timer and ignores postpone and run now', async () => {

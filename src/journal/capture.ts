@@ -307,7 +307,7 @@ export function createJournalCapture(deps: JournalCaptureDeps): JournalCapture {
     const pending = sessions.get(sessionId);
     if (pending === undefined || inFlight.has(sessionId)) return timerState(sessionId);
     if (pending.attempts >= LIMITS.journal.maxAttempts) return timerState(sessionId);
-    pending.deferUntil = Math.max(dueOf(pending), now() + idleMs());
+    pending.deferUntil = Math.max(dueOf(pending), timers.get(sessionId)?.dueAt ?? 0, now() + idleMs());
     persist();
     scheduleFromState(sessionId);
     return timerState(sessionId);
